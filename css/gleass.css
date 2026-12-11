@@ -1,0 +1,18 @@
+/*
+ * gleass's prebuilt CSS, for pages that don't run Tailwind: `npm run build:css`
+ * writes it to priv/static/gleass.css. It holds the theme and the utilities the
+ * kit's Gleam files use, and Tailwind's reset (preflight) for the kit's own
+ * elements only (css/kit-reset.css), so it leaves the rest of the page alone.
+ *
+ * Dark looks follow a `dark` class on an ancestor (on <html>, say), as in
+ * shadcn/ui, not the system's theme.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./kit-reset.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "../src/gleass";
+
+@custom-variant dark (&:where(.dark, .dark *));

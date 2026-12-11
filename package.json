@@ -13,16 +13,21 @@
     "port:date-reel": "python3 -I scripts/port-glass-date-reel.py",
     "port:carousel": "python3 -I scripts/port-glass-carousel.py",
     "build:core": "esbuild js/index.ts --bundle --format=esm --target=es2022 --outfile=src/gleass/glass_core.mjs --log-level=warning",
-    "check": "tsc -p tsconfig.json && gleam format --check src test && gleam test",
+    "build:css": "node scripts/build-css.mjs",
+    "e2e": "playwright test",
+    "check": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && gleam format --check src test && gleam test",
     "dev": "npm run build:core && cd examples/gallery && vite",
-    "build": "npm run build:core && cd examples/gallery && vite build"
+    "build": "npm run build:core && npm run build:css && cd examples/gallery && vite build"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.13",
     "@ui-sdk/web": "0.1.0-beta.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^20.19.43",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.0",

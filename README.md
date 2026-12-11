@@ -1,24 +1,187 @@
 # gleass
 
 [![Package Version](https://img.shields.io/hexpm/v/gleass)](https://hex.pm/packages/gleass)
-[![Hex Docs](https://img.shields.io/badge/hex-docs-ffaff3)](https://gleass.hexdocs.pm/)
+[![Hex Docs](https://img.shields.io/badge/hex-docs-ffaff3)](https://hexdocs.pm/gleass/)
+
+Liquid glass for [Lustre](https://hexdocs.pm/lustre/). gleass is a port of
+[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass), a
+React kit, to Gleam. It keeps that kit's WebGL2 engine and its components:
+glass that bends and frosts the page behind it, swells under the pointer and
+stretches like gel when you drag it. What the components do (focus, keys, ARIA,
+popups) comes from the web components of [UI SDK](https://ui-sdk.dev), as
+the original's comes from UI SDK's React components.
+
+```gleam
+button.new()
+|> button.on_press(UserClickedStart)
+|> button.view([], [html.text("Get started")])
+```
+
+gleass runs in the browser only (Gleam's JavaScript target), through a bundler
+that resolves npm packages, such as [Vite](https://vite.dev) with
+[vite-gleam](https://www.npmjs.com/package/vite-gleam).
+
+## Installation
 
 ```sh
-gleam add gleass@1
+gleam add gleass
+npm install @ui-sdk/web@0.1.0-beta.13 @ui-sdk/core@0.1.0-beta.13
 ```
+
+UI SDK is in beta, so gleass pins the exact version that the original kit pins.
+
+Call `gleass.register()` once, before you start your app. It puts the kit's
+CSS on the page, registers the UI SDK elements, and starts watching the page
+for glass:
+
 ```gleam
 import gleass
+import lustre
 
-pub fn main() -> Nil {
-  // TODO: An example of the project in use
+pub fn main() {
+  gleass.register()
+  let app = lustre.application(init, update, view)
+  let assert Ok(_) = lustre.start(app, "#app", Nil)
 }
 ```
 
-Further documentation can be found at <https://gleass.hexdocs.pm/>.
+### Styles
+
+The components are styled with [Tailwind CSS](https://tailwindcss.com) v4
+classes. Pick one of two setups.
+
+**With Tailwind.** Point Tailwind at the package's source, relative to your CSS
+file:
+
+```css
+@import "tailwindcss";
+@source "../build/packages/gleass/src";
+
+/* Optional: dark looks follow a `dark` class instead of the system's theme. */
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
+**Without Tailwind.** Load the prebuilt `build/packages/gleass/priv/static/gleass.css`.
+You can copy it next to your page, or import it through your bundler:
+
+```js
+import "../build/packages/gleass/priv/static/gleass.css"
+```
+
+The prebuilt CSS holds the classes the kit uses and Tailwind's reset (preflight).
+The reset is scoped to the kit's own elements, so the rest of your page is left
+as it is. Two things to know:
+
+- **Dark looks.** They follow a `dark` class on an ancestor, such as `<html class="dark">`.
+- **Cascade layers.** The kit's CSS sits in cascade layers (`theme`, `base`,
+  `utilities`), and CSS outside a layer always wins over CSS inside one. A rule
+  of your own on a bare element, such as `button { padding: 1rem }`, would
+  restyle the kit's buttons. Scope those rules with a class, or put them in a
+  layer.
+
+## Components
+
+Each module's documentation shows its use.
+
+| Module | What it is | In the original kit |
+| --- | --- | --- |
+| `gleass/glass` | The glass layer on any element; text that swaps letter by letter; a word revealed beside an icon; the kit's tempo; following and lighting the glass from `update` | GlassLayer, GlassSwap, GlassReveal, `followGlass`, `setGlassTempo`, `lightGlass` |
+| `gleass/optics` | Fine-tuning of the glass: tint, rim, light, shadow, bend | GlassOptics |
+| `gleass/button` | A button of glass | GlassButton |
+| `gleass/card` | A card the page frosts behind | GlassCard |
+| `gleass/badge` | A small tinted drop with text flowing through it | GlassBadge |
+| `gleass/tabs` | A segmented control whose selection is a lens | GlassTabs, GlassLens |
+| `gleass/dialog` | A pane over the dimmed page, and the alert dialog | GlassDialog |
+| `gleass/switch` | An on/off switch whose knob is a lens | Switch |
+| `gleass/checkbox` | A checkbox under a cap of glass | Checkbox |
+| `gleass/range_slider` | A slider whose thumb is a lens | RangeSlider |
+| `gleass/input`, `gleass/field` | A text field whose clear button is a droplet, with its label, description and errors | GlassInput |
+| `gleass/action_button` | A button for one async action, its arrow a separate droplet | GlassActionButton |
+| `gleass/slide_to_confirm` | A track to slide across to confirm | GlassSlideToConfirm |
+| `gleass/popup` | The gooey popup the next four are made of | GlassPopup |
+| `gleass/select` | A select whose list swells out of its button | GlassSelect |
+| `gleass/dropdown_menu` | A menu of actions on its control | GlassDropdownMenu |
+| `gleass/popover` | A surface its button unfolds into | GlassPopover |
+| `gleass/menu` | A menu its button grows into, with submenus | GlassMenu |
+| `gleass/button_group` | Related actions in one body of glass | GlassButtonGroup |
+| `gleass/accordion` | Pills that grow into cards, or tiles that part to open | GlassAccordion |
+| `gleass/search` | A search field that looks in several layers at once | GlassSearch |
+| `gleass/toast` | Notifications in a stack that opens into a list | GlassToast |
+| `gleass/date_reel` | A date and time picker of wheels | GlassDateReel |
+| `gleass/carousel` | A row of slides under glass controls | GlassCarousel |
+| `gleass/sweep` | The wave that turns the page when an action lands | `sweepPage` |
+
+A few things work differently from React.
+
+- **The model owns the state.** Components never keep state of their own. Your
+  model holds it, and the view renders it: the open card, the chosen layer, an
+  action button's `Pending` and `Success`.
+- **Imperative calls are effects.** Showing a toast, following the glass and
+  turning the page are `Effect`s you return from `update`.
+- **Turning the page.** A turn is begun at an action button and landed with
+  the message that changes the page, so the change happens behind the wave.
+  `gleass/sweep` and `gleass/action_button` show how.
+
+## The gallery
+
+`examples/gallery` shows every component, with its model, in one Lustre app:
+
+```sh
+npm install
+npm run dev
+```
+
+Then open http://localhost:5199.
+
+## How it works
+
+The engine has no React in it, so it is not ported. It is copied as it is into
+`vendor/liquid-glass`, pinned to an upstream commit (see `UPSTREAM.md` there).
+It is bundled with the bridges in `js/` into `src/gleass/glass_core.mjs`.
+
+- **Lustre renders, the bridges animate.** Lustre renders plain markup. A glass
+  host has a `<canvas data-glass-layer data-layer-…>` as its first child, and
+  components name their parts with `data-glass-…` attributes. One
+  `MutationObserver` (`js/watch.ts`) attaches the engine and each component's
+  bridge as those elements come and go.
+- **The React effects are ported by script.** The scripts in `scripts/` copy
+  each upstream effect and assert every replacement they make, so a change
+  upstream shows up as a failed port rather than silent drift.
+- **What JavaScript writes, Lustre never renders.** That covers the host's
+  `style` and a few attributes. Otherwise Lustre's next render would undo the
+  motion.
 
 ## Development
 
 ```sh
-gleam run   # Run the project
-gleam test  # Run the tests
+npm install
+npm run check   # TypeScript, gleam format, unit tests
+npm run e2e     # Playwright, on the built gallery
+npm run build   # glass_core.mjs, priv/static/gleass.css, the gallery
 ```
+
+`npm run e2e` runs in the Chrome installed on your machine. To run it in
+Playwright's own Chromium instead, run `npx playwright install chromium`, then
+set `E2E_CHANNEL=chromium`.
+
+Which command rebuilds what:
+
+- **`npm run build:core`** rebuilds `src/gleass/glass_core.mjs` from `js/` and
+  `vendor/`.
+- **`npm run build:css`** rebuilds the prebuilt CSS.
+- **`npm run port:<name>`** regenerates one ported effect. The ported files say
+  so in their first line: `GENERATED by scripts/…`.
+
+To follow upstream:
+
+1. Copy its `src/components/liquid-glass/` into `vendor/liquid-glass`.
+2. Note the commit in `UPSTREAM.md`.
+3. Run the `port:*` scripts, then `npm run build`.
+
+## Licence
+
+gleass is licensed under the GNU GPL v3 (`LICENSE`). It includes:
+
+- the liquid-glass engine and effects, © Bilal Abdullah Gürşen, MIT
+  (`vendor/liquid-glass/LICENSE`), bundled into `src/gleass/glass_core.mjs`;
+- Tailwind CSS's preflight, © Tailwind Labs, MIT, in `priv/static/gleass.css`.
