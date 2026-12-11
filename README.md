@@ -187,8 +187,8 @@ package to Hex, with its docs on hexdocs.pm, when a version tag is pushed.
 2. Tag that commit with the same version, and push the tag:
 
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
 
 Before it publishes, the workflow checks that:

@@ -1,8 +1,8 @@
 # Publishes gleass to Hex (https://hex.pm/packages/gleass) when a version tag
 # is pushed. Set `version` in gleam.toml, commit, then tag that commit:
 #
-#   git tag v0.1.0
-#   git push origin v0.1.0
+#   git tag v1.0.0
+#   git push origin v1.0.0
 #
 # The tag must name gleam.toml's version. First the package is checked: Hex
 # gets the files as they are committed, so the generated ones (glass_core.mjs,
@@ -103,3 +103,18 @@ jobs:
       - run: gleam publish --yes
         env:
           HEXPM_API_KEY: ${{ secrets.HEXPM_API_KEY }}
+
+      # When gleam publish declines (it says "Not publishing."), it still exits
+      # with 0: only Hex can say whether the release is there.
+      - name: The release is on Hex
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for attempt in 1 2 3 4 5 6; do
+            if curl -sf "https://hex.pm/api/packages/gleass/releases/$version" > /dev/null; then
+              echo "gleass $version is on Hex: https://hex.pm/packages/gleass/$version"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::gleass $version is not on Hex: see gleam publish's output above"
+          exit 1

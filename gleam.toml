@@ -1,5 +1,5 @@
 name = "gleass"
-version = "0.1.0"
+version = "1.0.0"
 description = "Liquid glass for Lustre: a port of the liquid-glass React kit, drawn by its WebGL2 engine, with UI SDK's web components"
 licences = ["GPL-3.0-only"]
 repository = { type = "github", user = "cleissonbarbosa", repo = "gleass" }
