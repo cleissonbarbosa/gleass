@@ -20,18 +20,28 @@
 // control), a Popover, a Menu its button grows into (checkbox, radios, a
 // submenu), and ButtonGroups (nested, an icon that shows its word, and one that
 // a menu swells out of).
+//
+// Phase 5, the heavy ones: an Accordion of pills that grow into cards (with its
+// up, down and close buttons) and one of tiles that part; a Search over three
+// layers, one of which answers late (a timer stands in for a server); toasts of
+// every kind on a stack that opens into a list under its header; DateReels
+// (date and time, the date alone, the time alone on a five-minute step).
 
 import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/string
 import gleass
+import gleass/accordion
 import gleass/action_button
 import gleass/badge
 import gleass/button
 import gleass/button_group
 import gleass/card
+import gleass/carousel
 import gleass/checkbox
+import gleass/date_reel
 import gleass/dialog
 import gleass/dropdown_menu
 import gleass/field
@@ -41,10 +51,13 @@ import gleass/menu
 import gleass/popover
 import gleass/popup
 import gleass/range_slider
+import gleass/search
 import gleass/select
 import gleass/slide_to_confirm
+import gleass/sweep
 import gleass/switch
 import gleass/tabs
+import gleass/toast
 import lustre
 import lustre/attribute.{attribute}
 import lustre/effect.{type Effect}
@@ -90,6 +103,21 @@ type Model {
     density: String,
     reminded: String,
     pressed: String,
+    opened: List(String),
+    query: String,
+    layer: Option(String),
+    found: List(#(String, String)),
+    looking: Bool,
+    opened_result: String,
+    toasted: String,
+    toasts: Int,
+    toasts_below: Bool,
+    picked: String,
+    slide: Int,
+    settled: Int,
+    sign: action_button.State,
+    turned: Int,
+    unlock: slide_to_confirm.State,
   )
 }
 
@@ -124,6 +152,21 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       density: "comfortable",
       reminded: "nada",
       pressed: "nada",
+      opened: [],
+      query: "",
+      layer: None,
+      found: [],
+      looking: False,
+      opened_result: "nada",
+      toasted: "nada",
+      toasts: 0,
+      toasts_below: False,
+      picked: "2026-12-10T09:00",
+      slide: 1,
+      settled: 1,
+      sign: action_button.Idle,
+      turned: 0,
+      unlock: slide_to_confirm.Idle,
     ),
     effect.none(),
   )
@@ -163,6 +206,27 @@ type Msg {
   UserPickedDensity(String)
   UserReminded(String)
   UserPressedItem(String)
+  UserOpened(List(String))
+  UserTyped(String)
+  UserChoseLayer(Option(String))
+  ServerFound(String, List(#(String, String)))
+  UserOpenedResult(String, String)
+  UserToasted(toast.Kind)
+  UserUndid
+  UserDismissedToast
+  UploadFinished
+  UserClearedToasts
+  UserFlippedToasts
+  UserPickedDate(Option(String))
+  UserTurnedSlide(Int)
+  UserPressedSign
+  SignFinished
+  PageSigned
+  UserResetSign
+  UserConfirmedUnlock
+  UnlockFinished
+  PageUnlocked
+  SlidesSettled(Int)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -236,6 +300,119 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     UserPickedDensity(density) -> #(Model(..model, density:), effect.none())
     UserReminded(reminded) -> #(Model(..model, reminded:), effect.none())
     UserPressedItem(pressed) -> #(Model(..model, pressed:), effect.none())
+    UserOpened(opened) -> #(Model(..model, opened:), effect.none())
+    UserTyped(query) -> #(
+      Model(..model, query:, looking: query != ""),
+      case query {
+        "" -> effect.none()
+        _ -> later(600, ServerFound(query, people(query)))
+      },
+    )
+    UserChoseLayer(layer) -> #(Model(..model, layer:), effect.none())
+    // Only the answer to what is typed now counts.
+    ServerFound(query, found) ->
+      case query == model.query {
+        True -> #(Model(..model, found:, looking: False), effect.none())
+        False -> #(model, effect.none())
+      }
+    UserOpenedResult(item, layer) -> #(
+      Model(..model, opened_result: layer <> ":" <> item, query: ""),
+      effect.none(),
+    )
+    UserToasted(kind) -> {
+      let count = model.toasts + 1
+      let model = Model(..model, toasts: count)
+      case kind {
+        toast.Loading -> #(
+          model,
+          effect.batch([
+            toast.new("Enviando fotos…")
+              |> toast.kind(toast.Loading)
+              |> toast.id("upload")
+              |> toast.show,
+            later(2000, UploadFinished),
+          ]),
+        )
+        toast.Plain -> #(
+          model,
+          toast.new("Evento criado")
+            |> toast.description("Sexta, 12 de junho, às 10:00")
+            |> toast.action("Desfazer", UserUndid)
+            |> toast.show,
+        )
+        toast.Error -> #(
+          model,
+          toast.new("Não foi possível salvar")
+            |> toast.kind(toast.Error)
+            |> toast.description("Sem conexão com o servidor.")
+            |> toast.cancel("Dispensar", UserDismissedToast)
+            |> toast.persistent
+            |> toast.show,
+        )
+        kind -> #(
+          model,
+          toast.new(kind_word(kind) <> " #" <> int.to_string(count))
+            |> toast.kind(kind)
+            |> toast.description("Um aviso de exemplo.")
+            |> toast.show,
+        )
+      }
+    }
+    UserUndid -> #(Model(..model, toasted: "desfeito"), effect.none())
+    UserDismissedToast -> #(
+      Model(..model, toasted: "dispensado"),
+      effect.none(),
+    )
+    UploadFinished -> #(
+      Model(..model, toasted: "enviado"),
+      toast.new("Fotos enviadas")
+        |> toast.kind(toast.Success)
+        |> toast.id("upload")
+        |> toast.show,
+    )
+    UserClearedToasts -> #(model, toast.dismiss_all())
+    UserPickedDate(value) -> #(
+      Model(..model, picked: option.unwrap(value, "vazio")),
+      effect.none(),
+    )
+    UserTurnedSlide(slide) -> #(Model(..model, slide:), effect.none())
+    UserPressedSign -> #(
+      Model(..model, sign: action_button.Pending),
+      effect.batch([
+        later(1200, SignFinished),
+        sweep.new()
+          |> sweep.from(sweep.Center)
+          |> sweep.begin("sign", at: "#demo-sweep-sign"),
+      ]),
+    )
+    SignFinished -> #(model, sweep.land("sign", PageSigned))
+    PageSigned -> #(
+      Model(..model, sign: action_button.Success, turned: model.turned + 1),
+      effect.none(),
+    )
+    UserResetSign -> #(
+      Model(..model, sign: action_button.Idle, unlock: slide_to_confirm.Idle),
+      effect.none(),
+    )
+    UserConfirmedUnlock -> #(
+      Model(..model, unlock: slide_to_confirm.Pending),
+      effect.batch([
+        later(900, UnlockFinished),
+        sweep.new()
+          |> sweep.from(sweep.Left)
+          |> sweep.begin("unlock", at: "#demo-sweep-slide"),
+      ]),
+    )
+    UnlockFinished -> #(model, sweep.land("unlock", PageUnlocked))
+    PageUnlocked -> #(
+      Model(..model, unlock: slide_to_confirm.Success, turned: model.turned + 1),
+      effect.none(),
+    )
+    SlidesSettled(slide) -> #(Model(..model, settled: slide), effect.none())
+    UserFlippedToasts -> #(
+      Model(..model, toasts_below: !model.toasts_below),
+      toast.dismiss_all(),
+    )
     UserToggledTempo -> {
       let quick = !model.quick
       #(
@@ -275,6 +452,12 @@ fn view(model: Model) -> Element(Msg) {
         controls_stage(model),
         heading("Fase 4 · Popups"),
         popups_stage(model),
+        heading("Fase 5 · Accordion, Search, Toast, DateReel, Carousel e Sweep"),
+        heavy_stage(model),
+        toast_stage(model),
+        reel_stage(model),
+        carousel_stage(model),
+        sweep_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -902,6 +1085,324 @@ fn popups_stage(model: Model) -> Element(Msg) {
   ])
 }
 
+fn heavy_stage(model: Model) -> Element(Msg) {
+  let pills =
+    accordion.new()
+    |> accordion.value(model.opened)
+    |> accordion.on_change(UserOpened)
+  let drinks = [
+    #("cafe", "Café", "Torrado médio, moído na hora e passado no coador."),
+    #(
+      "cha",
+      "Chá",
+      "Folhas inteiras de chá verde, em água a 80 °C por três minutos.",
+    ),
+    #(
+      "mate",
+      "Mate",
+      "Erva-mate gelada com limão, o tereré das tardes quentes.",
+    ),
+    #(
+      "chocolate",
+      "Chocolate quente",
+      "Cacau 70%, leite integral e uma pitada de canela, mexido até engrossar.",
+    ),
+  ]
+  let faq =
+    accordion.new()
+    |> accordion.variant(accordion.Tiles)
+    |> accordion.default_value(["horario"])
+  html.section([attribute.class("flex flex-col items-center gap-8")], [
+    html.div(
+      [
+        attribute.id("demo-accordion"),
+        attribute.class(
+          "relative isolate flex min-h-[26rem] w-full items-start justify-center overflow-hidden rounded-3xl bg-white p-8",
+        ),
+      ],
+      [
+        backdrop(),
+        accordion.view(pills |> accordion.class("max-w-xl"), [
+          html.div([attribute.class("mb-4 flex gap-2")], [
+            accordion.previous("Anterior", ""),
+            accordion.next("Próximo", ""),
+            accordion.close("Fechar", ""),
+          ]),
+          accordion.pills(
+            "",
+            list.map(drinks, fn(drink) {
+              accordion.item(pills, drink.0, [html.text(drink.1)], [
+                html.p([], [html.text(drink.2)]),
+              ])
+            }),
+          ),
+        ]),
+      ],
+    ),
+    html.div(
+      [
+        attribute.id("demo-tiles"),
+        attribute.class(
+          "relative isolate flex w-full justify-center overflow-hidden rounded-3xl bg-white p-8",
+        ),
+      ],
+      [
+        backdrop(),
+        html.div([attribute.class("relative w-full max-w-md")], [
+          accordion.view(faq, [
+            accordion.item(faq, "horario", [html.text("Quando a loja abre?")], [
+              html.text("De segunda a sábado, das 9h às 19h."),
+            ]),
+            accordion.item(faq, "entrega", [html.text("Vocês entregam?")], [
+              html.text("Sim, no mesmo dia para pedidos feitos até as 14h."),
+            ]),
+            accordion.disabled_item(
+              faq,
+              "troca",
+              [html.text("Posso trocar um presente?")],
+              [html.text("Em até 30 dias, com a nota.")],
+            ),
+            accordion.item(faq, "cartao", [html.text("Aceitam cartão?")], [
+              html.text("Crédito, débito e Pix."),
+            ]),
+          ]),
+        ]),
+      ],
+    ),
+    html.div(
+      [
+        attribute.id("demo-search"),
+        attribute.class(
+          "relative isolate flex min-h-[30rem] w-full justify-center overflow-hidden rounded-3xl bg-white pt-10",
+        ),
+      ],
+      [
+        backdrop(),
+        search.new("Buscar", query: model.query, on_query: UserTyped)
+          |> search.placeholder("Buscar apps, arquivos e pessoas")
+          |> search.layers([
+            search.layer("apps", "Apps", grid_icon(), [
+              search.item("notas", "Notas"),
+              search.item("calendario", "Calendário"),
+              search.item("musica", "Música") |> search.keywords(["som"]),
+              search.item("fotos", "Fotos"),
+            ]),
+            search.layer("arquivos", "Arquivos", folder_icon(), [
+              search.item("notas-reuniao", "Notas da reunião.pdf")
+                |> search.description("Documentos"),
+              search.item("orcamento", "Orçamento 2026.xlsx")
+                |> search.description("Planilhas"),
+            ]),
+            search.layer("pessoas", "Pessoas", person_icon(), [])
+              |> search.results(
+                list.map(model.found, fn(person) {
+                  search.item(person.0, person.1)
+                }),
+              )
+              |> search.pending(model.looking),
+          ])
+          |> search.chosen(model.layer, UserChoseLayer)
+          |> search.on_action(UserOpenedResult)
+          |> search.empty([html.text("Nada encontrado")])
+          |> search.layers_after(800)
+          |> search.class("w-96")
+          |> search.view,
+      ],
+    ),
+    html.p(
+      [attribute.id("heavy-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "aberto: "
+          <> string.join(model.opened, ",")
+          <> " · busca: "
+          <> model.query
+          <> " · resultado: "
+          <> model.opened_result,
+        ),
+      ],
+    ),
+  ])
+}
+
+fn toast_stage(model: Model) -> Element(Msg) {
+  let kinds = [
+    toast.Plain,
+    toast.Success,
+    toast.Info,
+    toast.Warning,
+    toast.Error,
+    toast.Loading,
+  ]
+  html.section([attribute.class("flex flex-col items-center gap-4")], [
+    html.div(
+      [
+        attribute.id("demo-toast"),
+        attribute.class("flex flex-wrap justify-center gap-2"),
+      ],
+      list.append(
+        list.map(kinds, fn(kind) {
+          button.new()
+          |> button.on_press(UserToasted(kind))
+          |> button.view([attribute("data-kind", kind_word(kind))], [
+            html.text(kind_word(kind)),
+          ])
+        }),
+        [
+          button.new()
+            |> button.on_press(UserClearedToasts)
+            |> button.view([], [html.text("Limpar")]),
+          button.new()
+            |> button.on_press(UserFlippedToasts)
+            |> button.view([attribute.id("toast-side")], [
+              html.text(case model.toasts_below {
+                True -> "Embaixo"
+                False -> "Em cima"
+              }),
+            ]),
+        ],
+      ),
+    ),
+    html.p(
+      [attribute.id("toast-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "toasts: "
+          <> int.to_string(model.toasts)
+          <> " · último: "
+          <> model.toasted,
+        ),
+      ],
+    ),
+    toast.toaster()
+      |> toast.side(case model.toasts_below {
+        True -> toast.Bottom
+        False -> toast.Top
+      })
+      |> toast.title("Notificações")
+      |> toast.labels(less: "Mostrar menos", clear: "Limpar", close: "Fechar")
+      |> toast.label("Notificações")
+      |> toast.view,
+  ])
+}
+
+fn reel_stage(model: Model) -> Element(Msg) {
+  html.section([attribute.class("flex flex-col items-center gap-6")], [
+    html.div(
+      [
+        attribute.id("demo-reel"),
+        attribute.class(
+          "flex w-full flex-wrap items-start justify-center gap-8 rounded-3xl bg-white p-8",
+        ),
+      ],
+      [
+        date_reel.new()
+          |> date_reel.label("Enviar em")
+          |> date_reel.default_value("2026-12-10T09:00")
+          |> date_reel.locale("pt-BR")
+          |> date_reel.on_change(UserPickedDate)
+          |> date_reel.class("demo-reel-datetime")
+          |> date_reel.view,
+        date_reel.new()
+          |> date_reel.mode(date_reel.Date)
+          |> date_reel.label("Data")
+          |> date_reel.default_value("2026-06-12")
+          |> date_reel.min("2026-01-01")
+          |> date_reel.max("2027-12-31")
+          |> date_reel.locale("en-US")
+          |> date_reel.class("demo-reel-date")
+          |> date_reel.view,
+        date_reel.new()
+          |> date_reel.mode(date_reel.Time)
+          |> date_reel.label("Hora")
+          |> date_reel.default_value("18:30")
+          |> date_reel.minute_step(5)
+          |> date_reel.hour_cycle(12)
+          |> date_reel.locale("en-US")
+          |> date_reel.class("demo-reel-time")
+          |> date_reel.view,
+      ],
+    ),
+    html.p([attribute.id("reel-status"), attribute.class("font-mono text-sm")], [
+      html.text("data: " <> model.picked),
+    ]),
+  ])
+}
+
+fn kind_word(kind: toast.Kind) -> String {
+  case kind {
+    toast.Plain -> "Simples"
+    toast.Success -> "Sucesso"
+    toast.Info -> "Info"
+    toast.Warning -> "Atenção"
+    toast.Error -> "Erro"
+    toast.Loading -> "Carregando"
+  }
+}
+
+/// The people a slow server finds for what was typed.
+fn people(query: String) -> List(#(String, String)) {
+  [#("ana", "Ana Souza"), #("bruno", "Bruno Lima"), #("carla", "Carla Nunes")]
+  |> list.filter(fn(person) {
+    string.contains(string.lowercase(person.1), string.lowercase(query))
+  })
+}
+
+fn grid_icon() -> Element(msg) {
+  icon([
+    svg.rect([
+      attribute("x", "3"),
+      attribute("y", "3"),
+      attribute("width", "7"),
+      attribute("height", "7"),
+      attribute("rx", "1.5"),
+    ]),
+    svg.rect([
+      attribute("x", "14"),
+      attribute("y", "3"),
+      attribute("width", "7"),
+      attribute("height", "7"),
+      attribute("rx", "1.5"),
+    ]),
+    svg.rect([
+      attribute("x", "3"),
+      attribute("y", "14"),
+      attribute("width", "7"),
+      attribute("height", "7"),
+      attribute("rx", "1.5"),
+    ]),
+    svg.rect([
+      attribute("x", "14"),
+      attribute("y", "14"),
+      attribute("width", "7"),
+      attribute("height", "7"),
+      attribute("rx", "1.5"),
+    ]),
+  ])
+}
+
+fn folder_icon() -> Element(msg) {
+  icon([
+    svg.path([
+      attribute(
+        "d",
+        "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+      ),
+    ]),
+  ])
+}
+
+fn person_icon() -> Element(msg) {
+  icon([
+    svg.circle([
+      attribute("cx", "12"),
+      attribute("cy", "8"),
+      attribute("r", "4"),
+    ]),
+    svg.path([attribute("d", "M4 21a8 8 0 0 1 16 0")]),
+  ])
+}
+
 fn ellipsis_icon() -> Element(msg) {
   icon([
     svg.circle([
@@ -1172,5 +1673,141 @@ fn tinted_row() -> Element(Msg) {
       |> button.on_press(UserPressedTinted(b.0))
       |> button.view([], [html.text(b.0)])
     }),
+  )
+}
+
+/// Gradient slides, numbered.
+fn carousel_slides(count: Int) -> List(Element(Msg)) {
+  let looks = [
+    "from-sky-400 to-indigo-600",
+    "from-amber-300 to-rose-500",
+    "from-emerald-300 to-teal-700",
+    "from-fuchsia-400 to-purple-700",
+    "from-orange-300 to-red-600",
+    "from-cyan-300 to-blue-700",
+  ]
+  list.take(looks, count)
+  |> list.index_map(fn(look, i) {
+    html.div(
+      [
+        attribute.class(
+          "grid aspect-[4/3] size-full place-items-center rounded-[20px] bg-linear-to-br text-3xl font-semibold text-white "
+          <> look,
+        ),
+      ],
+      [html.text(int.to_string(i + 1))],
+    )
+  })
+}
+
+fn carousel_stage(model: Model) -> Element(Msg) {
+  html.section([attribute.class("flex w-full flex-col items-center gap-6")], [
+    html.div(
+      [
+        attribute.id("demo-carousel"),
+        attribute.class("w-full max-w-2xl rounded-3xl bg-white p-6"),
+      ],
+      [
+        carousel.new()
+        |> carousel.label("Destaques")
+        |> carousel.interval(4000)
+        |> carousel.loop(True)
+        |> carousel.on_page_change(UserTurnedSlide)
+        |> carousel.on_page_settle(SlidesSettled)
+        |> carousel.dot_label(fn(n) { "Slide " <> int.to_string(n) })
+        |> carousel.play_labels(play: "Girar slides", pause: "Pausar slides")
+        |> carousel.step_labels(
+          previous: "Slide anterior",
+          next: "Próximo slide",
+        )
+        |> carousel.view(carousel_slides(6)),
+      ],
+    ),
+    html.p(
+      [attribute.id("carousel-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "slide: "
+          <> int.to_string(model.slide)
+          <> " · repouso: "
+          <> int.to_string(model.settled),
+        ),
+      ],
+    ),
+    html.div(
+      [
+        attribute.id("demo-carousel-bend"),
+        attribute.class("w-full max-w-2xl rounded-3xl bg-neutral-900 p-6"),
+      ],
+      [
+        carousel.new()
+        |> carousel.label("Vidro nas pontas")
+        |> carousel.bend(carousel.glass_ends())
+        |> carousel.default_page(2)
+        |> carousel.view(carousel_slides(5)),
+      ],
+    ),
+    html.div(
+      [
+        attribute.id("demo-carousel-vertical"),
+        attribute.class("w-full max-w-md rounded-3xl bg-white p-6"),
+      ],
+      [
+        carousel.new()
+        |> carousel.label("Em pé")
+        |> carousel.orientation(carousel.Vertical)
+        |> carousel.height("26rem")
+        |> carousel.slide_size("min(60cqh, 220px)")
+        |> carousel.view(carousel_slides(4)),
+      ],
+    ),
+  ])
+}
+
+/// The page sweep: a button and a slide that turn the page behind a wave.
+fn sweep_stage(model: Model) -> Element(Msg) {
+  let page = case model.turned % 2 {
+    0 -> "bg-white"
+    _ -> "bg-linear-to-br from-sky-100 to-indigo-200"
+  }
+  html.section(
+    [
+      attribute.id("demo-sweep"),
+      attribute.class(
+        "flex w-full max-w-2xl flex-col items-center gap-6 rounded-3xl p-8 "
+        <> page,
+      ),
+    ],
+    [
+      html.p(
+        [attribute.id("sweep-status"), attribute.class("font-mono text-sm")],
+        [
+          html.text("páginas viradas: " <> int.to_string(model.turned)),
+        ],
+      ),
+      html.div([attribute.class("flex flex-wrap items-center gap-4")], [
+        action_button.new("Assinar")
+          |> action_button.state(model.sign)
+          |> action_button.pending_label("Assinando")
+          |> action_button.success_label("Assinado")
+          |> action_button.on_press(UserPressedSign)
+          |> action_button.view([attribute.id("demo-sweep-sign")]),
+        button.new()
+          |> button.size(button.Sm)
+          |> button.on_press(UserResetSign)
+          |> button.view([attribute.id("demo-sweep-reset")], [
+            html.text("De novo"),
+          ]),
+      ]),
+      slide_to_confirm.new("Deslize para desbloquear")
+        |> slide_to_confirm.state(model.unlock)
+        |> slide_to_confirm.pending_label("Desbloqueando")
+        |> slide_to_confirm.success_label("Desbloqueado")
+        |> slide_to_confirm.on_confirm(UserConfirmedUnlock)
+        |> slide_to_confirm.view([
+          attribute.id("demo-sweep-slide"),
+          sweep.new() |> sweep.from(sweep.Left) |> sweep.pull,
+        ]),
+    ],
   )
 }

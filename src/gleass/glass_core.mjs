@@ -9,7 +9,7 @@ var __export = (target, all) => {
 };
 
 // vendor/liquid-glass/engine.ts
-function stepSpring2(s, target, { omega, zeta }, dt) {
+function stepSpring(s, target, { omega, zeta }, dt) {
   const d = s.x - target;
   if (zeta > 0.9995) {
     const b = s.v + omega * d;
@@ -34,9 +34,9 @@ function stepSpring2(s, target, { omega, zeta }, dt) {
   }
   return !settled;
 }
-function cohesionSoftness(height) {
+function cohesionSoftness(height2) {
   if (!COHESION.on) return 0;
-  return Math.min(Math.max(COHESION.reach * height, COHESION.reachMin), Math.max(COHESION.reachMin, COHESION.reachMax));
+  return Math.min(Math.max(COHESION.reach * height2, COHESION.reachMin), Math.max(COHESION.reachMin, COHESION.reachMax));
 }
 function setGlassTempo(tempo) {
   tempoNow = tempo;
@@ -61,28 +61,28 @@ function createEngine() {
   const glCanvas = document.createElement("canvas");
   const gl = glCanvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
-  const compile = (type, src) => {
+  const compile2 = (type, src) => {
     const s = gl.createShader(type);
     if (!s) return null;
     gl.shaderSource(s, src);
     gl.compileShader(s);
     return s;
   };
-  const vs = compile(gl.VERTEX_SHADER, VERTEX);
-  const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT);
-  const program = gl.createProgram();
-  if (!vs || !fs || !program) return null;
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  const vs = compile2(gl.VERTEX_SHADER, VERTEX);
+  const fs = compile2(gl.FRAGMENT_SHADER, FRAGMENT);
+  const program2 = gl.createProgram();
+  if (!vs || !fs || !program2) return null;
+  gl.attachShader(program2, vs);
+  gl.attachShader(program2, fs);
+  gl.linkProgram(program2);
+  if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
     for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("[liquid-glass] shader failed to compile", gl.getShaderInfoLog(s));
     return null;
   }
-  gl.useProgram(program);
+  gl.useProgram(program2);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const attr = gl.getAttribLocation(program, "a");
+  const attr = gl.getAttribLocation(program2, "a");
   gl.enableVertexAttribArray(attr);
   gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0);
   const layer = () => {
@@ -212,7 +212,7 @@ function createEngine() {
   const mixerOf = () => {
     if (mixer !== void 0) return mixer;
     mixer = null;
-    const shader = compile(gl.FRAGMENT_SHADER, MIX);
+    const shader = compile2(gl.FRAGMENT_SHADER, MIX);
     const mixing = gl.createProgram();
     const fbo = gl.createFramebuffer();
     if (!shader || !mixing || !fbo) return null;
@@ -224,7 +224,7 @@ function createEngine() {
     gl.useProgram(mixing);
     gl.uniform1i(gl.getUniformLocation(mixing, "uWas"), 4);
     gl.uniform1i(gl.getUniformLocation(mixing, "uNext"), 5);
-    gl.useProgram(program);
+    gl.useProgram(program2);
     return mixer = { program: mixing, at: gl.getUniformLocation(mixing, "uMix"), fbo, sure: false };
   };
   const settle = (a) => {
@@ -256,7 +256,7 @@ function createEngine() {
     gl.uniform4f(m.at, a.dx, a.dy, share, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.useProgram(program);
+    gl.useProgram(program2);
     gl.viewport(0, 0, devW, devH);
     gl.generateMipmap(gl.TEXTURE_2D);
   };
@@ -272,12 +272,12 @@ function createEngine() {
   const POINTER_NEAR = { reach: 48, after: 600 };
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.uniform1i(gl.getUniformLocation(program, "uBack"), 0);
-  gl.uniform1i(gl.getUniformLocation(program, "uFront"), 1);
-  gl.uniform1i(gl.getUniformLocation(program, "uAround"), 2);
+  gl.uniform1i(gl.getUniformLocation(program2, "uBack"), 0);
+  gl.uniform1i(gl.getUniformLocation(program2, "uFront"), 1);
+  gl.uniform1i(gl.getUniformLocation(program2, "uAround"), 2);
   const FROST_PASS = { area: 15e4, sigma: 5, texel: 2.5, most: 3 };
-  gl.uniform1i(gl.getUniformLocation(program, "uFrostPic"), 3);
-  const frostPassAt = gl.getUniformLocation(program, "uFrostPass");
+  gl.uniform1i(gl.getUniformLocation(program2, "uFrostPic"), 3);
+  const frostPassAt = gl.getUniformLocation(program2, "uFrostPass");
   let frostPassHeld = 0;
   const frostPic = { tex: null, fbo: null, w: 0, h: 0, broken: false };
   const frostRoom = (w, h) => {
@@ -302,7 +302,7 @@ function createEngine() {
   };
   const locations = /* @__PURE__ */ new Map();
   const u = (name) => {
-    if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
+    if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program2, name));
     return locations.get(name) ?? null;
   };
   const sent = [];
@@ -392,7 +392,7 @@ function createEngine() {
       s.glow.v = 0;
       return changed;
     }
-    return stepSpring2(s.glow, target, held2 ? { omega: 2 * Math.PI / Math.max(LIGHT.rise, 0.01), zeta: clamp(1 - LIGHT.riseBounce, 0.05, 1) } : { omega: 2 * Math.PI / Math.max(LIGHT.fade, 0.01), zeta: 1 }, dt);
+    return stepSpring(s.glow, target, held2 ? { omega: 2 * Math.PI / Math.max(LIGHT.rise, 0.01), zeta: clamp(1 - LIGHT.riseBounce, 0.05, 1) } : { omega: 2 * Math.PI / Math.max(LIGHT.fade, 0.01), zeta: 1 }, dt);
   };
   const CHOICES = ":is([role=option],[role=menuitem],[data-glass-item],[data-glass-pick])";
   const flashes = /* @__PURE__ */ new Map();
@@ -401,7 +401,7 @@ function createEngine() {
     if (small <= 0) return GLOW;
     if (small >= 1) return GLOW_SMALL;
     const mixed = { ...GLOW };
-    for (const name of Object.keys(mixed)) mixed[name] = lerp2(GLOW[name], GLOW_SMALL[name], small);
+    for (const name of Object.keys(mixed)) mixed[name] = lerp(GLOW[name], GLOW_SMALL[name], small);
     return mixed;
   };
   const flash = (v, x, y, choice, on, halo = false, brief = false) => {
@@ -436,8 +436,8 @@ function createEngine() {
     const holding = f.hold > 0;
     f.hold = Math.max(0, f.hold - dt);
     const tune = flashTune(f.small, f.brief);
-    const a = stepSpring2(f.glow, lit ? f.level : 0, { omega: lit ? tune.riseSpeed : tune.fadeSpeed, zeta: 1 }, dt);
-    const b = stepSpring2(f.spread, lit || f.glow.x > 4e-3 ? 1 : 0, { omega: tune.spreadSpeed, zeta: 1 }, dt);
+    const a = stepSpring(f.glow, lit ? f.level : 0, { omega: lit ? tune.riseSpeed : tune.fadeSpeed, zeta: 1 }, dt);
+    const b = stepSpring(f.spread, lit || f.glow.x > 4e-3 ? 1 : 0, { omega: tune.spreadSpeed, zeta: 1 }, dt);
     return holding || a || b && f.glow.x > 4e-3;
   };
   const flashOf = (v) => {
@@ -449,27 +449,27 @@ function createEngine() {
     const reach = f.choice ? tune.selectReach + tune.selectSpread * far : tune.reach + tune.spread * far;
     return { x: f.x / k, y: f.y / k, r: f.height * reach, amount: Math.max(0, f.glow.x) * tune.amount, blob: 1, halo: f.halo ? { around: "body", amount: tune.halo } : void 0 };
   };
-  const pulls = /* @__PURE__ */ new Map();
+  const pulls2 = /* @__PURE__ */ new Map();
   const pulledOf = (v) => {
-    let p = pulls.get(v);
-    if (!p) pulls.set(v, p = { x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, by: null, driftX: 0, driftY: 0, own: null, moved: "", scaled: "" });
+    let p = pulls2.get(v);
+    if (!p) pulls2.set(v, p = { x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, by: null, driftX: 0, driftY: 0, own: null, moved: "", scaled: "" });
     return p;
   };
   const restOf = (host, p) => {
     const r = host.getBoundingClientRect();
     return { x: r.left + r.width / 2 - p.x.x, y: r.top + r.height / 2 - p.y.x };
   };
-  const letGo = (v, p) => {
+  const letGo2 = (v, p) => {
     p.by = null;
     v.held = false;
   };
   const stepPull = (v, dt, still2) => {
-    const p = pulls.get(v);
+    const p = pulls2.get(v);
     if (!p && v.grow === void 0) return false;
     const host = hostOf(v);
     if (!host) return false;
     const s = p ?? pulledOf(v);
-    if (s.by && (v.pull !== true || !PULL.on)) letGo(v, s);
+    if (s.by && (v.pull !== true || !PULL.on)) letGo2(v, s);
     let sx = 1;
     let sy = 1;
     let moving = false;
@@ -478,8 +478,8 @@ function createEngine() {
     } else if (s.by || s.x.x !== 0 || s.y.x !== 0 || s.x.v !== 0 || s.y.v !== 0 || s.driftX !== 0 || s.driftY !== 0) {
       const w = Math.max(host.offsetWidth, 1);
       const h = Math.max(host.offsetHeight, 1);
-      const size = Math.max(w, h);
-      const small = size <= PULL.smallUntil;
+      const size2 = Math.max(w, h);
+      const small = size2 <= PULL.smallUntil;
       let tx = 0;
       let ty = 0;
       const by = s.by;
@@ -487,7 +487,7 @@ function createEngine() {
         const at2 = restOf(host, s);
         const dx = small ? by.nowX - by.x - (at2.x - by.cx) : by.nowX - clamp(by.nowX, at2.x - w / 2, at2.x + w / 2);
         const dy = small ? by.nowY - by.y - (at2.y - by.cy) : by.nowY - clamp(by.nowY, at2.y - h / 2, at2.y + h / 2);
-        const limit = small ? PULL.smallReach + PULL.smallReachPerPx * size : Math.min(PULL.reachMax, PULL.reach + PULL.reachPerPx * size);
+        const limit = small ? PULL.smallReach + PULL.smallReachPerPx * size2 : Math.min(PULL.reachMax, PULL.reach + PULL.reachPerPx * size2);
         tx = rubberBand(dx, limit, PULL.resistance);
         ty = rubberBand(dy, limit, PULL.resistance);
         if (dt > 0) {
@@ -500,9 +500,9 @@ function createEngine() {
         s.driftX = Math.abs(s.driftX) < 1 ? 0 : s.driftX * Math.exp(-dt * PULL.driftOut);
         s.driftY = Math.abs(s.driftY) < 1 ? 0 : s.driftY * Math.exp(-dt * PULL.driftOut);
       }
-      const spring = by ? { omega: 2 * Math.PI / (PULL.follow + PULL.followPerPx * by.size), zeta: 1 } : { omega: 2 * Math.PI / PULL.release, zeta: 1 - PULL.releaseBounce };
-      const mx = stepSpring2(s.x, tx, spring, dt);
-      const my = stepSpring2(s.y, ty, spring, dt);
+      const spring2 = by ? { omega: 2 * Math.PI / (PULL.follow + PULL.followPerPx * by.size), zeta: 1 } : { omega: 2 * Math.PI / PULL.release, zeta: 1 - PULL.releaseBounce };
+      const mx = stepSpring(s.x, tx, spring2, dt);
+      const my = stepSpring(s.y, ty, spring2, dt);
       const most = small ? PULL.smallStretchMax : PULL.stretchMax;
       const along2 = (pull, length, drift) => Math.min(most, PULL.stretch * Math.abs(pull.x) / length + PULL.stretchPerSpeed * Math.abs(pull.v) + PULL.stretchPerDrift * Math.abs(drift));
       const kx = along2(s.x, w, s.driftX);
@@ -512,9 +512,9 @@ function createEngine() {
       moving = !!by || mx || my || s.driftX !== 0 || s.driftY !== 0;
     }
     const on = Math.abs(s.x.x) > 0.01 || Math.abs(s.y.x) > 0.01;
-    const px = `${s.x.x.toFixed(3)}px`;
+    const px2 = `${s.x.x.toFixed(3)}px`;
     const py = `${s.y.x.toFixed(3)}px`;
-    const moved = !on ? "" : s.own ? `calc(${s.own[0]} + ${px}) calc(${s.own[1] ?? "0px"} + ${py})` : `${px} ${py}`;
+    const moved = !on ? "" : s.own ? `calc(${s.own[0]} + ${px2}) calc(${s.own[1] ?? "0px"} + ${py})` : `${px2} ${py}`;
     const grow = v.grow ?? 1;
     const even = Math.abs(sx - 1) < 1e-4 && Math.abs(sy - 1) < 1e-4;
     const scaled = even ? grow === 1 ? "" : grow.toFixed(4) : `${(grow * sx).toFixed(5)} ${(grow * sy).toFixed(5)}`;
@@ -533,8 +533,8 @@ function createEngine() {
     const dy = pointer2.y - m.screenY;
     const d = Math.hypot(dx, dy);
     const mix2 = m.cursorLight ? pointer2.mix : 0;
-    const aim = mix2 > 0 && d > 0.5 ? Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) * Math.PI / 360 : -Math.PI / 2;
-    return { aim, mix: mix2 };
+    const aim2 = mix2 > 0 && d > 0.5 ? Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) * Math.PI / 360 : -Math.PI / 2;
+    return { aim: aim2, mix: mix2 };
   };
   const shineOf = (lit, m) => {
     const shine = LIGHT.on && m.pointerLight !== false ? clamp(lit.glow.x) : 0;
@@ -542,14 +542,14 @@ function createEngine() {
     const pageL = 0.2126 * m.surface[0] + 0.7152 * m.surface[1] + 0.0722 * m.surface[2];
     const side = lit.onBlob && lit.blob ? Math.max(lit.blob.hx, lit.blob.hy) : Math.max(m.hx, m.hy);
     const span = clamp(LIGHT.size * 2 * side, LIGHT.sizeMin, Math.max(LIGHT.sizeMin, LIGHT.sizeMax));
-    return [lit.x, lit.y, span, shine * clamp(lerp2(LIGHT.strengthDark, LIGHT.strength, smooth(0.25, 0.6, pageL)))];
+    return [lit.x, lit.y, span, shine * clamp(lerp(LIGHT.strengthDark, LIGHT.strength, smooth(0.25, 0.6, pageL)))];
   };
-  const NEAR = 4;
+  const NEAR2 = 4;
   const NEAR_NAMES = Array.from(
-    { length: NEAR },
+    { length: NEAR2 },
     (_, i) => ["uNear", "uNearShape", "uNearTint", "uNearLine", "uNearLook", "uNearShade", "uNearMirror", "uNearGlow", "uNearLight"].map((name) => `${name}[${i}]`)
   );
-  const NEAR_PAIR = Array.from({ length: NEAR }, (_, i) => `uNearPair[${i}]`);
+  const NEAR_PAIR = Array.from({ length: NEAR2 }, (_, i) => `uNearPair[${i}]`);
   const NEAR_VALUES = NEAR_NAMES[0].length * 4 + 2;
   const mirrorOf = (m) => m.refraction ? m.strength * Math.max(0, m.tune?.mirror ?? 1) * clamp((1 - m.refraction.frost) / 0.4) : 0;
   const mirrorShapeOf = (m) => {
@@ -565,7 +565,7 @@ function createEngine() {
     if (!host || !m || m.width < 2 || m.height < 2) return null;
     const g = m.scale && m.scale > 0 ? m.scale : 1;
     const radius = Math.max(0, Math.min(m.radius, m.hx - 0.5, m.hy - 0.5));
-    const band = m.refraction ? (m.band ?? 0) * m.unit : 0;
+    const band2 = m.refraction ? (m.band ?? 0) * m.unit : 0;
     return {
       v,
       m,
@@ -578,7 +578,7 @@ function createEngine() {
       hx: Math.max(m.hx, 0.5 * m.unit) * g,
       hy: Math.max(m.hy, 0.5 * m.unit) * g,
       r: radius * g,
-      fr: Math.min(Math.max(radius, band), Math.max(0, Math.min(m.hx, m.hy) - 0.5)) * g,
+      fr: Math.min(Math.max(radius, band2), Math.max(0, Math.min(m.hx, m.hy) - 0.5)) * g,
       rest: DESIGN_HEIGHT * m.unit * g,
       du: m.unit * g
     };
@@ -637,7 +637,7 @@ function createEngine() {
       found.sort((p, q) => p.gap - q.gap);
       const values = [];
       const hosts = [];
-      for (const { b, k, join } of found.slice(0, NEAR)) {
+      for (const { b, k, join } of found.slice(0, NEAR2)) {
         nearValues(a, b, k, join, values);
         hosts.push(b.host);
       }
@@ -673,11 +673,11 @@ function createEngine() {
     const push = Math.abs(r.refract) * (1 + 0.35 * Math.abs(r.dispersion)) * unit;
     const lod = Math.max(r.blurCenter, r.blurEdge) + Math.log2(Math.max(unit * dpr / 2.27, 1e-3));
     const reach = 2 ** (Math.ceil(Math.max(lod, 0)) + 2) + 4;
-    const span = (lo, hi, size) => {
-      const from = Math.max(0, Math.floor(clamp(lo * dpr, 0, size) - reach));
-      const to = Math.min(size, Math.ceil(clamp(hi * dpr, 0, size) + reach));
-      const length = Math.min(size, Math.ceil((to - from) / PART.grain) * PART.grain);
-      return [Math.max(0, Math.min(from, size - length)), length];
+    const span = (lo, hi, size2) => {
+      const from = Math.max(0, Math.floor(clamp(lo * dpr, 0, size2) - reach));
+      const to = Math.min(size2, Math.ceil(clamp(hi * dpr, 0, size2) + reach));
+      const length = Math.min(size2, Math.ceil((to - from) / PART.grain) * PART.grain);
+      return [Math.max(0, Math.min(from, size2 - length)), length];
     };
     const [x, w] = span(m.cx + Math.min(0, s * (m.bodyX - hx)) - push, m.cx + Math.max(0, s * (m.bodyX + hx)) + push, devW);
     const [y, h] = span(m.cy - s * hy - push, m.cy + s * hy + push, devH);
@@ -711,8 +711,8 @@ function createEngine() {
     if (!(x1 > x0 && y1 > y0)) return null;
     return (x1 - x0) * (y1 - y0) < SHOWN.most * devW * devH ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   };
-  const draw = (v, refresh, repaint, read2, kept = false, lightOnly = false) => {
-    const m = read2 !== void 0 ? read2 : v.lens(refresh);
+  const draw = (v, refresh, repaint, read3, kept = false, lightOnly = false) => {
+    const m = read3 !== void 0 ? read3 : v.lens(refresh);
     let on = shown.get(v);
     if (!on) shown.set(v, on = { sent: [], box: "" });
     if (!m || m.width < 2 || m.height < 2) {
@@ -910,13 +910,13 @@ function createEngine() {
     set("uHalf", Math.max(m.hx / unit, 0.5), Math.max(m.hy / unit, 0.5));
     const radius = Math.max(0, Math.min(m.radius, m.hx - 0.5, m.hy - 0.5) / unit);
     set("uRadius", radius);
-    const band = r ? bezel ? bezel.depth / unit : m.band ?? 0 : 0;
-    set("uBand", band);
-    const field = (corner) => Math.min(Math.max(corner, band), Math.max(0, (Math.min(m.hx, m.hy) - 0.5) / unit));
-    set("uFieldRadius", field(radius));
+    const band2 = r ? bezel ? bezel.depth / unit : m.band ?? 0 : 0;
+    set("uBand", band2);
+    const field2 = (corner) => Math.min(Math.max(corner, band2), Math.max(0, (Math.min(m.hx, m.hy) - 0.5) / unit));
+    set("uFieldRadius", field2(radius));
     const [tl, tr, br, bl] = m.corners ? m.corners.map((corner) => Math.max(0, Math.min(corner, m.hx - 0.5, m.hy - 0.5) / unit)) : [radius, radius, radius, radius];
     set("uCorners", tl, tr, br, bl);
-    set("uFieldCorners", field(tl), field(tr), field(br), field(bl));
+    set("uFieldCorners", field2(tl), field2(tr), field2(br), field2(bl));
     set("uBodyX", m.bodyX / unit);
     set("uDrop", (m.droplet?.x ?? 0) / unit, (m.droplet?.r ?? 0) / unit, (m.droplet?.k ?? 0) / unit);
     const drops = m.droplets;
@@ -968,8 +968,8 @@ function createEngine() {
     set("uOutline", ...m.outline?.color ?? m.color, outlined ? clamp(m.outline.alpha) : 0);
     set("uOutlineWidth", outlined / unit);
     set("uBorderAlpha", clamp(m.borderAlpha ?? 1));
-    const { aim, mix: lightMix } = aimOf(m);
-    set("uLightDir", Math.cos(aim), Math.sin(aim));
+    const { aim: aim2, mix: lightMix } = aimOf(m);
+    set("uLightDir", Math.cos(aim2), Math.sin(aim2));
     set("uLightMix", lightMix);
     const glow = m.glow ?? flashOf(v);
     set("uGlow", (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0));
@@ -1006,7 +1006,7 @@ function createEngine() {
     if (light) set("uLight", light[0] / unit, light[1] / unit, light[2] / unit, light[3]);
     else set("uLight", 0, 0, 1, 0);
     const near = v.button === true && COHESION.on ? nears.get(v) : void 0;
-    const count = near ? Math.min(NEAR, near.length / NEAR_VALUES) : 0;
+    const count = near ? Math.min(NEAR2, near.length / NEAR_VALUES) : 0;
     set("uNearCount", count);
     if (count) set("uNearFade", Math.max(0.01, COHESION.lightFade));
     for (let i = 0; i < count; i++) {
@@ -1085,9 +1085,9 @@ function createEngine() {
   const drivers = /* @__PURE__ */ new Set();
   const stepDrivers = (dt) => {
     let moving = false;
-    for (const step of [...drivers]) {
-      if (step(dt)) moving = true;
-      else drivers.delete(step);
+    for (const step2 of [...drivers]) {
+      if (step2(dt)) moving = true;
+      else drivers.delete(step2);
     }
     return moving;
   };
@@ -1119,9 +1119,9 @@ function createEngine() {
     if (Math.abs(pointer2.mix - target) < 2e-3) pointer2.mix = target;
     const relight = pointer2.moved || pointer2.mix !== before;
     pointer2.moved = false;
-    let running = pointer2.mix !== target;
-    busy = ranLast || running;
-    if (stepDrivers(dt)) running = busy = true;
+    let running2 = pointer2.mix !== target;
+    busy = ranLast || running2;
+    if (stepDrivers(dt)) running2 = busy = true;
     const melting = COHESION.on;
     if (!melting && nears.size) {
       for (const v of nears.keys()) {
@@ -1137,12 +1137,12 @@ function createEngine() {
     meltsChanged = false;
     for (const v of views) {
       const stepped = v.step(dt, still2);
-      const pulled = stepPull(v, dt, still2);
-      const moving = stepped || pulled;
+      const pulled2 = stepPull(v, dt, still2);
+      const moving = stepped || pulled2;
       const lit = stepLight(v, dt, still2);
       const flashing = stepFlash(v, dt, still2);
       const glowing = lit || flashing;
-      if (moving || glowing) running = busy = true;
+      if (moving || glowing) running2 = busy = true;
       const melts = melting && v.button === true;
       if (melts && v.visible !== shownButtons.has(v)) regroup = true;
       let fading = turning.delete(v);
@@ -1173,12 +1173,12 @@ function createEngine() {
       for (const d of due) draw(d.v, d.refresh, d.repaint || regrouped.has(d.v), lensOf.get(d.v), d.kept, d.lightOnly && !changed.has(d.v) && !regrouped.has(d.v));
       for (const v of changed) if (v.visible && !due.some((d) => d.v === v)) draw(v, false, regrouped.has(v), lensOf.get(v));
     }
-    if (relit) running = true;
+    if (relit) running2 = true;
     relit = false;
-    if (running) for (const a of pictured) a.busy = true;
+    if (running2) for (const a of pictured) a.busy = true;
     pictured.length = 0;
-    ranLast = running;
-    if (running) wake();
+    ranLast = running2;
+    if (running2) wake();
     else {
       if (!raf) last = 0;
       let again = false;
@@ -1204,9 +1204,9 @@ function createEngine() {
   const AROUND_REST = 120;
   const scrolling = { at: 0, timer: 0, boxes: /* @__PURE__ */ new Set(), beside: /* @__PURE__ */ new Set() };
   const rested = () => {
-    const left = AROUND_REST - (performance.now() - scrolling.at);
-    if (left > 1) {
-      scrolling.timer = window.setTimeout(rested, left);
+    const left2 = AROUND_REST - (performance.now() - scrolling.at);
+    if (left2 > 1) {
+      scrolling.timer = window.setTimeout(rested, left2);
       return;
     }
     scrolling.timer = 0;
@@ -1268,7 +1268,7 @@ function createEngine() {
       for (const v of views) {
         const host = hostOf(v);
         if (v.pull !== true || !host || !host.contains(e.target) || host.matches(':disabled, [data-disabled], [aria-disabled="true"]')) continue;
-        if (pulls.get(v)?.by) return;
+        if (pulls2.get(v)?.by) return;
         if (!heldHost || heldHost.contains(host)) {
           held2 = v;
           heldHost = host;
@@ -1291,7 +1291,7 @@ function createEngine() {
   window.addEventListener(
     "pointermove",
     (e) => {
-      for (const p of pulls.values()) {
+      for (const p of pulls2.values()) {
         if (p.by?.id !== e.pointerId) continue;
         p.by.nowX = e.clientX;
         p.by.nowY = e.clientY;
@@ -1301,9 +1301,9 @@ function createEngine() {
     { passive: true, capture: true }
   );
   const unhold = (e) => {
-    for (const [v, p] of pulls) {
+    for (const [v, p] of pulls2) {
       if (p.by?.id !== e.pointerId) continue;
-      letGo(v, p);
+      letGo2(v, p);
       wake();
     }
   };
@@ -1456,13 +1456,13 @@ function createEngine() {
       v.lost();
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
     }
-    for (const [v, p] of pulls) {
+    for (const [v, p] of pulls2) {
       const host = hostOf(v);
       v.held = false;
       if (host && p.moved) host.style.translate = "";
       if (host && p.scaled) host.style.scale = "";
     }
-    pulls.clear();
+    pulls2.clear();
     startCoast();
     engine = void 0;
   });
@@ -1483,13 +1483,13 @@ function createEngine() {
       nears.delete(v);
       shownButtons.delete(v);
       v.near = void 0;
-      const pulled = pulls.get(v);
-      if (pulled) {
-        pulls.delete(v);
+      const pulled2 = pulls2.get(v);
+      if (pulled2) {
+        pulls2.delete(v);
         v.held = false;
         const host = hostOf(v);
-        if (host && pulled.moved) host.style.translate = "";
-        if (host && pulled.scaled) host.style.scale = "";
+        if (host && pulled2.moved) host.style.translate = "";
+        if (host && pulled2.scaled) host.style.scale = "";
       }
       const a = mirrored.get(v);
       if (a) {
@@ -1512,11 +1512,11 @@ function createEngine() {
       else flash(v, void 0, void 0, how?.on ?? hostOf(v) ?? void 0, void 0, false, how?.brief);
     },
     lit: (v) => (flashes.get(v)?.glow.x ?? 0) > 4e-3 || (lights.get(v)?.glow.x ?? 0) > 4e-3,
-    drive: (step) => {
-      drivers.add(step);
+    drive: (step2) => {
+      drivers.add(step2);
       if (dead) startCoast();
       else wake();
-      return () => void drivers.delete(step);
+      return () => void drivers.delete(step2);
     },
     resolveColor
   };
@@ -1526,7 +1526,7 @@ function getGlassEngine() {
   if (engine === void 0) engine = createEngine();
   return engine;
 }
-var GLOW, MIRROR, GLOW_SMALL, GLOW_BRIEF, MORPH_GLOW, MORPH_GLOW_SMALL, LIGHT, SPRINGS, PULL, COHESION, BUD, HANDED_ON, QUICK, tempoNow, tempoListeners, glassTempo, tempoOf, TEMPO_CSS, GOOEY, MORPH, MENU, lerp2, clamp, smooth, mixRgb, rgbCss, isVisibleColor, DESIGN_HEIGHT, DROP_NAMES, VERTEX, MIX, FRAGMENT, engine;
+var GLOW, MIRROR, GLOW_SMALL, GLOW_BRIEF, MORPH_GLOW, MORPH_GLOW_SMALL, LIGHT, SPRINGS, PULL, COHESION, BUD, HANDED_ON, QUICK, tempoNow, tempoListeners, glassTempo, tempoOf, TEMPO_CSS, GOOEY, MORPH, MENU, lerp, clamp, smooth, mixRgb, rgbCss, isVisibleColor, DESIGN_HEIGHT, DROP_NAMES, VERTEX, MIX, FRAGMENT, engine;
 var init_engine = __esm({
   "vendor/liquid-glass/engine.ts"() {
     "use strict";
@@ -1895,13 +1895,13 @@ var init_engine = __esm({
       frostFrom: 0,
       frostTo: 0.3
     };
-    lerp2 = (a, b, t) => a + (b - a) * t;
+    lerp = (a, b, t) => a + (b - a) * t;
     clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
     smooth = (a, b, v) => {
       const t = clamp((v - a) / (b - a));
       return t * t * (3 - 2 * t);
     };
-    mixRgb = (a, b, t) => [lerp2(a[0], b[0], t), lerp2(a[1], b[1], t), lerp2(a[2], b[2], t)];
+    mixRgb = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
     rgbCss = (c) => `rgb(${Math.round(c[0] * 255)} ${Math.round(c[1] * 255)} ${Math.round(c[2] * 255)})`;
     isVisibleColor = (c) => !!c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c) && !/\/\s*0\)$/.test(c);
     DESIGN_HEIGHT = 120;
@@ -2758,41 +2758,41 @@ async function createRuntime() {
   let block = new Float32Array(0);
   let alive = false;
   function setUp() {
-    const compile = (type, src) => {
+    const compile2 = (type, src) => {
       const sh = gl.createShader(type);
       gl.shaderSource(sh, src);
       gl.compileShader(sh);
       return sh;
     };
-    const vs = compile(gl.VERTEX_SHADER, VERTEX2);
-    const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT2);
-    const program = gl.createProgram();
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.bindAttribLocation(program, 0, "aPos");
-    gl.bindAttribLocation(program, 1, "aUv");
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const vs = compile2(gl.VERTEX_SHADER, VERTEX2);
+    const fs = compile2(gl.FRAGMENT_SHADER, FRAGMENT2);
+    const program2 = gl.createProgram();
+    gl.attachShader(program2, vs);
+    gl.attachShader(program2, fs);
+    gl.bindAttribLocation(program2, 0, "aPos");
+    gl.bindAttribLocation(program2, 1, "aUv");
+    gl.linkProgram(program2);
+    if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
       if (gl.isContextLost()) return false;
       for (const sh of [vs, fs]) if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.warn("[liquid-glass] control shader failed to compile", gl.getShaderInfoLog(sh));
       throw new Error("The glass shader did not link");
     }
-    gl.useProgram(program);
+    gl.useProgram(program2);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, QUAD, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
-    const lens = gl.getUniformBlockIndex(program, "Lens");
-    gl.uniformBlockBinding(program, lens, 0);
-    const offsets = gl.getActiveUniforms(program, gl.getUniformIndices(program, [...UNIFORMS]), gl.UNIFORM_OFFSET);
+    const lens = gl.getUniformBlockIndex(program2, "Lens");
+    gl.uniformBlockBinding(program2, lens, 0);
+    const offsets = gl.getActiveUniforms(program2, gl.getUniformIndices(program2, [...UNIFORMS]), gl.UNIFORM_OFFSET);
     at = Object.fromEntries(UNIFORMS.map((name, i) => [name, offsets[i] / 4]));
-    block = new Float32Array(gl.getActiveUniformBlockParameter(program, lens, gl.UNIFORM_BLOCK_DATA_SIZE) / 4);
+    block = new Float32Array(gl.getActiveUniformBlockParameter(program2, lens, gl.UNIFORM_BLOCK_DATA_SIZE) / 4);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, gl.createBuffer());
     gl.bufferData(gl.UNIFORM_BUFFER, block.byteLength, gl.DYNAMIC_DRAW);
-    gl.uniform1i(gl.getUniformLocation(program, "uBack"), 0);
-    gl.uniform1i(gl.getUniformLocation(program, "uFront"), 1);
+    gl.uniform1i(gl.getUniformLocation(program2, "uBack"), 0);
+    gl.uniform1i(gl.getUniformLocation(program2, "uFront"), 1);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -2974,14 +2974,14 @@ async function createRuntime() {
       l.glow.x = target;
       l.glow.v = 0;
     } else {
-      moving = stepSpring2(l.glow, target, held ? { omega: 2 * Math.PI / Math.max(LIGHT.rise, 0.01), zeta: Math.min(1, Math.max(0.05, 1 - LIGHT.riseBounce)) } : { omega: 2 * Math.PI / Math.max(LIGHT.fade, 0.01), zeta: 1 }, dt);
+      moving = stepSpring(l.glow, target, held ? { omega: 2 * Math.PI / Math.max(LIGHT.rise, 0.01), zeta: Math.min(1, Math.max(0.05, 1 - LIGHT.riseBounce)) } : { omega: 2 * Math.PI / Math.max(LIGHT.fade, 0.01), zeta: 1 }, dt);
     }
     const shine = Math.min(1, Math.max(0, l.glow.x));
     const strength = themeOf(v.canvas) === "dark" ? LIGHT.strengthDark : LIGHT.strength;
     const span = Math.min(Math.max(LIGHT.sizeMin, LIGHT.sizeMax), Math.max(LIGHT.sizeMin, LIGHT.size * 2 * Math.max(v.lensHx, v.lensHy) * spec.unit));
-    const next = shine > 0 ? [l.x / spec.unit, l.y / spec.unit, span / spec.unit, shine * Math.min(1, Math.max(0, strength))] : [0, 0, 1, 0];
-    const changed = next[0] !== u[0] || next[1] !== u[1] || next[2] !== u[2] || next[3] !== u[3];
-    if (changed) for (let i = 0; i < 4; i++) u[i] = next[i];
+    const next2 = shine > 0 ? [l.x / spec.unit, l.y / spec.unit, span / spec.unit, shine * Math.min(1, Math.max(0, strength))] : [0, 0, 1, 0];
+    const changed = next2[0] !== u[0] || next2[1] !== u[1] || next2[2] !== u[2] || next2[3] !== u[3];
+    if (changed) for (let i = 0; i < 4; i++) u[i] = next2[i];
     return { changed, moving };
   }
   function aimLight(v, spec) {
@@ -2989,13 +2989,13 @@ async function createRuntime() {
     const dx = pointer2.x - (rect.left + v.lensX * spec.unit);
     const dy = pointer2.y - (rect.top + v.lensY * spec.unit);
     const d = Math.hypot(dx, dy);
-    const aim = d > 0.5 ? Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) : v.aim;
+    const aim2 = d > 0.5 ? Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) : v.aim;
     const mix = spec.cursorLight ? pointer2.mix : 0;
-    const same = mix === v.u.lightMix && (mix === 0 || aim === v.aim);
-    if (aim !== v.aim) {
-      v.aim = aim;
-      v.u.lightDir[0] = Math.cos(aim * Math.PI / 360);
-      v.u.lightDir[1] = Math.sin(aim * Math.PI / 360);
+    const same = mix === v.u.lightMix && (mix === 0 || aim2 === v.aim);
+    if (aim2 !== v.aim) {
+      v.aim = aim2;
+      v.u.lightDir[0] = Math.cos(aim2 * Math.PI / 360);
+      v.u.lightDir[1] = Math.sin(aim2 * Math.PI / 360);
     }
     v.u.lightMix = mix;
     return !same;
@@ -3048,7 +3048,7 @@ async function createRuntime() {
     v.ctx.clearRect(0, 0, v.devW, v.devH);
     v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH);
   }
-  function render(v, refresh) {
+  function render2(v, refresh) {
     const t0 = performance.now();
     const spec = v.spec();
     resizeLayers(v, spec);
@@ -3121,19 +3121,19 @@ async function createRuntime() {
     if (Math.abs(pointer2.mix - mixTarget) < 2e-3) pointer2.mix = mixTarget;
     const relight = pointer2.moved || pointer2.mix !== mixBefore;
     pointer2.moved = false;
-    let running = pointer2.mix !== mixTarget;
+    let running2 = pointer2.mix !== mixTarget;
     for (const v of views) {
       const spec = v.spec();
       const moving = spec.step?.(dt, reducedMotion.matches) ?? false;
-      if (moving) running = true;
+      if (moving) running2 = true;
       if (!v.visible) continue;
       const lit = pointerLight(v, spec, dt, reducedMotion.matches);
-      if (lit.moving) running = true;
+      if (lit.moving) running2 = true;
       if (moving || v.dirty || spec.alwaysRender) {
         const refresh = v.dirty;
         v.dirty = false;
-        render(v, refresh);
-        if (spec.alwaysRender) running = true;
+        render2(v, refresh);
+        if (spec.alwaysRender) running2 = true;
       } else if (relight && v.devW > 0) {
         const spec2 = v.spec();
         if (spec2.cursorLight && aimLight(v, spec2) || lit.changed) present(v);
@@ -3141,7 +3141,7 @@ async function createRuntime() {
         present(v);
       }
     }
-    if (running) raf = requestAnimationFrame(tick);
+    if (running2) raf = requestAnimationFrame(tick);
     else last = 0;
   }
   wake();
@@ -3429,699 +3429,11 @@ void main() {
   }
 });
 
-// vendor/liquid-glass/controls/glass/draw.ts
-function roundRect(ctx, x, y, w, h, r) {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  ctx.roundRect(x, y, Math.max(w, 0), Math.max(h, 0), rr);
-}
-function drawTrack(ctx, o) {
-  const { x, y, length, height, fillEnd } = o;
-  roundRect(ctx, x, y - height / 2, length, height, height / 2);
-  ctx.fillStyle = o.track;
-  ctx.fill();
-  const end = Math.max(x + height, fillEnd);
-  if (fillEnd <= x || (o.fillOpacity ?? 1) <= 0) return;
-  ctx.save();
-  ctx.globalAlpha = o.fillOpacity ?? 1;
-  roundRect(ctx, x, y - height / 2, end - x, height, height / 2);
-  ctx.fillStyle = o.accent;
-  ctx.fill();
-  ctx.restore();
-}
-function scaleOptics(o, k) {
-  return {
-    ...o,
-    refraction: o.refraction * k,
-    restRefraction: o.restRefraction * k,
-    bevelWidth: o.bevelWidth * k,
-    shadowSoftness: o.shadowSoftness * k,
-    shadowOffset: o.shadowOffset * k
-  };
-}
+// js/accordion.ts
+init_engine();
 
-// vendor/liquid-glass/controls/glass/physics.ts
-function stepSpring(s, target, omega, zeta, dt) {
-  const d = s.x - target;
-  if (zeta > 0.9995) {
-    const b = s.v + omega * d;
-    const e = Math.exp(-omega * dt);
-    s.x = target + (d + b * dt) * e;
-    s.v = (s.v - omega * b * dt) * e;
-  } else {
-    const wd = omega * Math.sqrt(1 - zeta * zeta);
-    const b = (s.v + zeta * omega * d) / wd;
-    const e = Math.exp(-zeta * omega * dt);
-    const cos = Math.cos(wd * dt);
-    const sin = Math.sin(wd * dt);
-    const x = (d * cos + b * sin) * e;
-    s.x = target + x;
-    s.v = e * wd * (b * cos - d * sin) - zeta * omega * x;
-  }
-  const settled = Math.abs(s.x - target) < 5e-4 * Math.max(1, Math.abs(target)) && Math.abs(s.v) < 5e-3;
-  if (settled) {
-    s.x = target;
-    s.v = 0;
-  }
-  return !settled;
-}
-var PRESS = { omega: 16, zeta: 0.6 };
-var lerp = (a, b, t) => a + (b - a) * t;
-var saturate = (v) => Math.max(0, Math.min(1, v));
-var sliderOptics = {
-  refraction: 37,
-  restRefraction: 6,
-  bevelWidth: 62,
-  cornerRadius: 126,
-  magnification: 0,
-  dispersion: 0.12,
-  blurCenter: 0.35,
-  blurEdge: 2.2,
-  frostBlur: 4,
-  rimIntensity: 0.55,
-  topReflection: 0.3,
-  innerShading: 0.1,
-  causticStrength: 0.08,
-  shadowOpacity: 0.12,
-  shadowSoftness: 34,
-  shadowOffset: 22
-};
-function pressedLens(press, rest, lens, frostAtRest, o = sliderOptics) {
-  const p = Math.max(-0.12, Math.min(1.15, press));
-  const pc = saturate(press);
-  const hx = lerp(rest.w / 2, lens.w / 2, p);
-  const hy = lerp(rest.h / 2, lens.h / 2, p);
-  const frost = frostAtRest * (1 - pc);
-  const clear = 1 - frost;
-  return {
-    hx,
-    hy,
-    radius: Math.min(lerp(rest.h / 2, o.cornerRadius, pc), Math.min(hx, hy) - 1),
-    bevel: Math.max(lerp(rest.h * 0.42, o.bevelWidth, pc), 2),
-    refract: lerp(o.restRefraction, o.refraction, pc) * lerp(0.06, 1, clear),
-    mag: o.magnification * pc,
-    disp: o.dispersion * clear,
-    blurCenter: lerp(o.blurCenter, o.frostBlur, frost),
-    blurEdge: lerp(o.blurEdge, o.frostBlur, frost),
-    frost,
-    rim: o.rimIntensity * lerp(0.04, 1, clear),
-    caustic: o.causticStrength * clear,
-    // A fully frosted (white) pill is flat: no inner shading bands or top dimming.
-    inner: o.innerShading * clear,
-    topRefl: o.topReflection * clear,
-    // Only clear glass casts a shadow; a frosted pill sits flat.
-    shadowOpacity: o.shadowOpacity * lerp(0.55, 1, pc) * clear,
-    shadowSoftness: o.shadowSoftness * lerp(0.6, 1, pc),
-    shadowOffset: o.shadowOffset * lerp(0.5, 1, pc)
-  };
-}
-
-// js/controls.ts
-var SWITCH = "canvas[data-glass-switch]";
-var CHECKBOX = "canvas[data-glass-checkbox]";
-var RANGE = "canvas[data-glass-range]";
-var ALL = `${SWITCH}, ${CHECKBOX}, ${RANGE}`;
-var SWITCH_PROPS = ["data-switch-size", "data-switch-color", "data-switch-lens-scale", "data-switch-refraction", "data-switch-knob-bounce"];
-var CHECKBOX_PROPS = ["data-checkbox-size", "data-checkbox-shape", "data-checkbox-color", "data-checkbox-swell"];
-var RANGE_PROPS = [
-  "data-range-size",
-  "data-range-color",
-  "data-range-rest-frost",
-  "data-range-lens-scale",
-  "data-range-refraction",
-  "data-range-dispersion",
-  "data-range-rim-intensity",
-  "data-range-magnification",
-  "data-range-motion-stretch",
-  "data-range-motion-smoothing",
-  "data-range-press-speed",
-  "data-range-press-bounce"
-];
-var CONTROL_ATTRIBUTES = ["data-glass-switch", "data-glass-checkbox", "data-glass-range", ...SWITCH_PROPS, ...CHECKBOX_PROPS, ...RANGE_PROPS, "data-checked", "value", "min", "max"];
-var CONTROL_CSS = `${ALL}{position:absolute;pointer-events:none;max-width:none}`;
-var attached = /* @__PURE__ */ new Map();
-var number = (c, name, fallback) => {
-  const v = c.getAttribute(name);
-  const n = v === null || v.trim() === "" ? NaN : Number(v);
-  return Number.isFinite(n) ? n : fallback;
-};
-var text = (c, name) => {
-  const v = c.getAttribute(name);
-  return v === null || v === "" ? void 0 : v;
-};
-var oneOf = (v, of, fallback) => of.includes(v) ? v : fallback;
-var disabledOf = (el) => el.hasAttribute("data-disabled");
-function glassCanvas(canvas, spec) {
-  let disposed = false;
-  let handle = null;
-  Promise.resolve().then(() => (init_runtime(), runtime_exports)).then(({ getGlassRuntime: getGlassRuntime2 }) => getGlassRuntime2()).then((runtime2) => runtime2.createView(canvas, spec)).then((view) => {
-    if (disposed) view.dispose();
-    else handle = view;
-  }).catch((error) => console.warn("Liquid glass renderer unavailable", error));
-  return {
-    invalidate: () => handle?.invalidate(),
-    dispose: () => {
-      disposed = true;
-      handle?.dispose();
-      handle = null;
-    }
-  };
-}
-function place(canvas, left, top, width, height) {
-  const st = canvas.style;
-  st.left = `${left}px`;
-  st.top = `${top}px`;
-  st.width = `${width}px`;
-  st.height = `${height}px`;
-}
-function listen(el, on, options) {
-  for (const [type, fn] of Object.entries(on)) el.addEventListener(type, fn, options);
-  return () => {
-    for (const [type, fn] of Object.entries(on)) el.removeEventListener(type, fn, options);
-  };
-}
-var pointer = (fn) => fn;
-var S_TRACK = { w: 137, h: 60 };
-var S_KNOB = { w: 81, h: 51 };
-var S_PAD = (S_TRACK.h - S_KNOB.h) / 2;
-var S_MARGIN = { x: 60, top: 50, bottom: 130 };
-var switchHeights = { sm: 22, md: 28, lg: 36 };
-var FLICK = { speed: 0.11, window: 80 };
-function attachSwitch(canvas, control) {
-  const read2 = () => ({
-    size: oneOf(canvas.getAttribute("data-switch-size"), ["sm", "md", "lg"], "md"),
-    color: text(canvas, "data-switch-color"),
-    lensScale: number(canvas, "data-switch-lens-scale", 1.55),
-    refraction: number(canvas, "data-switch-refraction", 26),
-    knobBounce: number(canvas, "data-switch-knob-bounce", 0.3)
-  });
-  let p = read2();
-  const on = () => control.checked === true;
-  const travel = S_TRACK.w - S_KNOB.w - S_PAD * 2;
-  const unitOf = () => switchHeights[p.size] / S_TRACK.h;
-  const sim = {
-    pos: { x: on() ? 1 : 0, v: 0 },
-    press: { x: 0, v: 0 },
-    pressed: false,
-    dragPos: null
-  };
-  let drag = null;
-  let pointerToggled = false;
-  const view = glassCanvas(canvas, () => {
-    const unit = unitOf();
-    const w = S_TRACK.w * unit;
-    const h = S_TRACK.h * unit;
-    return {
-      width: (S_TRACK.w + S_MARGIN.x * 2) * unit,
-      height: (S_TRACK.h + S_MARGIN.top + S_MARGIN.bottom) * unit,
-      unit,
-      cursorLight: true,
-      step(dt, reduced2) {
-        const s = sim;
-        const target = s.dragPos ?? (on() ? 1 : 0);
-        if (reduced2) {
-          s.pos = { x: target, v: 0 };
-          s.press = { x: s.pressed ? 1 : 0, v: 0 };
-          return false;
-        }
-        const travelling = s.dragPos === null && Math.abs(s.pos.x - target) > 0.08;
-        const a = s.dragPos !== null ? stepSpring(s.pos, target, 40, 1, dt) : stepSpring(s.pos, target, 15, 1 - p.knobBounce, dt);
-        const b = stepSpring(s.press, s.pressed || travelling ? 1 : 0, PRESS.omega, PRESS.zeta, dt);
-        return a || b;
-      },
-      draw(bg, _fg, tokens) {
-        const s = sim;
-        drawTrack(bg, {
-          x: S_MARGIN.x * unit,
-          y: (S_MARGIN.top + S_TRACK.h / 2) * unit,
-          length: w,
-          height: h,
-          fillEnd: (S_MARGIN.x + S_TRACK.w) * unit,
-          track: tokens.track,
-          accent: p.color ?? tokens.accent,
-          fillOpacity: saturate(s.pos.x)
-        });
-        const k = S_KNOB.h * p.lensScale / 120;
-        const o = { ...scaleOptics(sliderOptics, k), refraction: p.refraction, cornerRadius: 999 };
-        const lens = pressedLens(s.press.x, S_KNOB, { w: S_KNOB.w * p.lensScale, h: S_KNOB.h * p.lensScale }, 1, o);
-        return {
-          ...lens,
-          x: S_MARGIN.x + S_PAD + S_KNOB.w / 2 + s.pos.x * travel,
-          y: S_MARGIN.top + S_TRACK.h / 2,
-          stretchX: 1,
-          stretchY: 1,
-          shiftX: 0,
-          // The resting knob stays a white pill in both themes.
-          frostCenter: "#ffffff",
-          frostEdge: "#e9ebef"
-        };
-      }
-    };
-  });
-  const layout = () => {
-    const unit = unitOf();
-    place(canvas, -S_MARGIN.x * unit, -S_MARGIN.top * unit, (S_TRACK.w + S_MARGIN.x * 2) * unit, (S_TRACK.h + S_MARGIN.top + S_MARGIN.bottom) * unit);
-  };
-  layout();
-  const localX = (e) => e.clientX - control.getBoundingClientRect().left;
-  const onPointerDown = (e) => {
-    if (disabledOf(control) || e.button !== 0 || drag) return;
-    control.setPointerCapture(e.pointerId);
-    pointerToggled = false;
-    sim.pressed = true;
-    drag = { id: e.pointerId, startX: localX(e), startPos: on() ? 1 : 0, moved: false, trail: [{ x: localX(e), t: e.timeStamp }] };
-    view.invalidate();
-  };
-  const onPointerMove = (e) => {
-    const d = drag;
-    if (!d || e.pointerId !== d.id) return;
-    d.trail.push({ x: localX(e), t: e.timeStamp });
-    while (d.trail.length > 2 && e.timeStamp - d.trail[0].t > FLICK.window) d.trail.shift();
-    const dx = localX(e) - d.startX;
-    if (!d.moved && Math.abs(dx) < 3) return;
-    d.moved = true;
-    sim.dragPos = saturate(d.startPos + dx / (travel * unitOf()));
-    view.invalidate();
-  };
-  const onPointerUp = (e) => {
-    const d = drag;
-    if (d && e.pointerId !== d.id) return;
-    drag = null;
-    const s = sim;
-    s.pressed = false;
-    view.invalidate();
-    if (!d) return;
-    if (e.type === "pointercancel") {
-      s.dragPos = null;
-      return;
-    }
-    const first = d.trail[0];
-    const span = e.timeStamp - first.t;
-    const speed = span > 0 && span <= FLICK.window * 2 ? (localX(e) - first.x) / span : 0;
-    const next = !d.moved ? !on() : Math.abs(speed) >= FLICK.speed ? speed > 0 : (s.dragPos ?? 0) > 0.5;
-    s.dragPos = null;
-    pointerToggled = true;
-    if (next !== on()) control.api?.setChecked(next, { reason: "press", event: e });
-  };
-  const onCheckedChange = (e) => {
-    const cause = e.detail?.event;
-    if (!pointerToggled || cause?.type !== "click") return;
-    pointerToggled = false;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  };
-  const stop = [
-    listen(control, { pointerdown: pointer(onPointerDown), pointermove: pointer(onPointerMove), pointerup: pointer(onPointerUp), pointercancel: pointer(onPointerUp) }),
-    listen(control, { checkedchange: onCheckedChange }, { capture: true }),
-    listen(control, { keydown: () => pointerToggled = false })
-  ];
-  return {
-    kind: "switch",
-    control,
-    update: () => {
-      p = read2();
-      layout();
-      view.invalidate();
-    },
-    wake: view.invalidate,
-    dispose: () => {
-      stop.forEach((s) => s());
-      view.dispose();
-    }
-  };
-}
-var boxSizes = { sm: 18, md: 22, lg: 28 };
-var BOX = 100;
-var C_MARGIN = { x: 40, top: 40, bottom: 120 };
-var CAP = 1.2;
-var REST_BEND = 0.55;
-function attachCheckbox(canvas, control) {
-  const read2 = () => {
-    const shape = oneOf(canvas.getAttribute("data-checkbox-shape"), ["rounded", "circle"], "rounded");
-    return {
-      box: boxSizes[oneOf(canvas.getAttribute("data-checkbox-size"), ["sm", "md", "lg"], "md")],
-      radius: shape === "circle" ? BOX / 2 : 30,
-      color: text(canvas, "data-checkbox-color"),
-      swell: number(canvas, "data-checkbox-swell", 1.18)
-    };
-  };
-  let p = read2();
-  const on = () => control.checked === true;
-  let pressed = false;
-  const sim = { fill: { x: on() ? 1 : 0, v: 0 }, press: { x: 0, v: 0 } };
-  const sizeOf = () => {
-    const unit = p.box / BOX;
-    return { unit, width: (BOX + C_MARGIN.x * 2) * unit, height: (BOX + C_MARGIN.top + C_MARGIN.bottom) * unit };
-  };
-  const view = glassCanvas(canvas, () => {
-    const { box, radius, swell, color } = p;
-    const { unit, width, height } = sizeOf();
-    return {
-      width,
-      height,
-      unit,
-      cursorLight: true,
-      step(dt, reduced2) {
-        const s = sim;
-        if (reduced2) {
-          s.fill = { x: on() ? 1 : 0, v: 0 };
-          s.press = { x: pressed ? 1 : 0, v: 0 };
-          return false;
-        }
-        const a = stepSpring(s.fill, on() ? 1 : 0, 18, 1, dt);
-        const b = stepSpring(s.press, pressed ? 1 : 0, PRESS.omega, PRESS.zeta, dt);
-        return a || b;
-      },
-      draw(bg, _fg, tokens) {
-        const s = sim;
-        const x = C_MARGIN.x * unit;
-        const y = C_MARGIN.top * unit;
-        const r = radius / BOX * box;
-        roundRect(bg, x, y, box, box, r);
-        bg.fillStyle = tokens.well;
-        bg.fill();
-        const progress = saturate(s.fill.x);
-        if (progress > 0) {
-          bg.save();
-          bg.globalAlpha = progress;
-          roundRect(bg, x, y, box, box, r);
-          bg.fillStyle = color ?? tokens.accent;
-          bg.fill();
-          drawCheck(bg, progress, x + box / 2, y + box / 2, box);
-          bg.restore();
-        }
-        const scaled = scaleOptics(sliderOptics, BOX * CAP * swell / 120);
-        const o = { ...scaled, restRefraction: scaled.refraction * REST_BEND, cornerRadius: radius * CAP * swell };
-        const lens = pressedLens(s.press.x, { w: BOX * CAP, h: BOX * CAP }, { w: BOX * CAP * swell, h: BOX * CAP * swell }, 0, o);
-        lens.radius = radius * (lens.hy / (BOX / 2));
-        return { ...lens, x: C_MARGIN.x + BOX / 2, y: C_MARGIN.top + BOX / 2, stretchX: 1, stretchY: 1, shiftX: 0 };
-      }
-    };
-  });
-  const layout = () => {
-    const { unit, width, height } = sizeOf();
-    place(canvas, -C_MARGIN.x * unit, -C_MARGIN.top * unit, width, height);
-  };
-  layout();
-  const press = (to) => () => {
-    if (pressed === to) return;
-    pressed = to;
-    view.invalidate();
-  };
-  const stop = listen(control, { pointerdown: press(true), pointerup: press(false), pointerleave: press(false), pointercancel: press(false) });
-  return {
-    kind: "checkbox",
-    control,
-    update: () => {
-      p = read2();
-      layout();
-      view.invalidate();
-    },
-    wake: view.invalidate,
-    dispose: () => {
-      stop();
-      view.dispose();
-    }
-  };
-}
-function drawCheck(ctx, progress, cx, cy, b) {
-  if (progress <= 0.02) return;
-  const pts = [
-    [-0.27, 0.02],
-    [-0.08, 0.2],
-    [0.29, -0.2]
-  ].map(([px, py]) => [cx + px * b, cy + py * b]);
-  const l1 = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
-  const l2 = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]);
-  ctx.save();
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = b * 0.13;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.setLineDash([l1 + l2, l1 + l2]);
-  ctx.lineDashOffset = (l1 + l2) * (1 - progress);
-  ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  ctx.lineTo(pts[1][0], pts[1][1]);
-  ctx.lineTo(pts[2][0], pts[2][1]);
-  ctx.stroke();
-  ctx.restore();
-}
-var R_TRACK = 32;
-var LENS = { w: 245, h: 120 };
-var REST = { w: 132, h: 68 };
-var PRESS_LEAD = 22;
-var MIN_LENS = REST.h / LENS.h;
-var R_MARGIN = { x: 80, top: 80, bottom: 220 };
-var trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 };
-var rangeAreaHeight = (size) => REST.h * (trackHeights[size] / R_TRACK) + 8;
-function attachRange(canvas, area, slider) {
-  const read2 = () => ({
-    size: oneOf(canvas.getAttribute("data-range-size"), ["sm", "md", "lg", "xl"], "md"),
-    color: text(canvas, "data-range-color"),
-    restFrost: number(canvas, "data-range-rest-frost", 1),
-    lensScale: number(canvas, "data-range-lens-scale", 1),
-    refraction: number(canvas, "data-range-refraction", 37),
-    dispersion: number(canvas, "data-range-dispersion", 0.12),
-    rimIntensity: number(canvas, "data-range-rim-intensity", 0.55),
-    magnification: number(canvas, "data-range-magnification", 0),
-    motionStretch: number(canvas, "data-range-motion-stretch", 3),
-    motionSmoothing: number(canvas, "data-range-motion-smoothing", 30),
-    pressSpeed: number(canvas, "data-range-press-speed", PRESS.omega),
-    pressBounce: number(canvas, "data-range-press-bounce", 1 - PRESS.zeta)
-  });
-  let p = read2();
-  let areaW = area.offsetWidth;
-  const bounds = () => ({ min: number(slider, "min", 0), max: number(slider, "max", 100), step: number(slider, "step", 1) });
-  const current = () => {
-    const v = slider.value;
-    return Number(Array.isArray(v) ? v[0] : v);
-  };
-  const fractionOf = () => {
-    const { min, max } = bounds();
-    return max > min ? saturate((current() - min) / (max - min)) : 0;
-  };
-  const unitOf = () => trackHeights[p.size] / R_TRACK;
-  const lengthOf2 = () => Math.max(areaW / unitOf(), 1);
-  const look = () => {
-    const scale = Math.min(1, Math.max(MIN_LENS, p.lensScale)) || 1;
-    const full = { ...sliderOptics, refraction: p.refraction, dispersion: p.dispersion, rimIntensity: p.rimIntensity, magnification: p.magnification };
-    const optics = scale === 1 ? full : scaleOptics(full, scale);
-    const held = scale === 1 ? LENS : { w: LENS.w * scale, h: LENS.h * scale };
-    return { scale, optics, held };
-  };
-  const sim = { value: { x: fractionOf(), v: 0 }, press: { x: 0, v: 0 }, stretch: 0, pressed: false };
-  let drag = null;
-  const glassCenter = () => {
-    const s = sim;
-    const { scale, optics, held } = look();
-    const length = lengthOf2();
-    const lens = pressedLens(s.press.x, REST, held, p.restFrost, optics);
-    const pc = saturate(s.press.x);
-    const inset = lens.hx * (1 - 0.44 * pc);
-    return { lens, x: Math.min(length - inset, Math.max(inset, s.value.x * length - PRESS_LEAD * scale * pc)) };
-  };
-  const view = glassCanvas(canvas, () => {
-    const unit = unitOf();
-    const length = lengthOf2();
-    const fraction = fractionOf();
-    return {
-      width: areaW + R_MARGIN.x * 2 * unit,
-      height: (R_MARGIN.top + R_MARGIN.bottom) * unit,
-      unit,
-      cursorLight: true,
-      step(dt, reduced2) {
-        const s = sim;
-        const pressTarget = s.pressed ? 1 : 0;
-        if (reduced2) {
-          s.value = { x: fraction, v: 0 };
-          s.press = { x: pressTarget, v: 0 };
-          s.stretch = 0;
-          return false;
-        }
-        const moving = stepSpring(s.value, fraction, Math.max(p.motionSmoothing, 0.01), 1, dt);
-        const speed = s.value.v * length;
-        const stretch = Math.max(-0.04, Math.min(0.04, speed * 3e-5 * p.motionStretch));
-        s.stretch += (stretch - s.stretch) * Math.min(1, dt * 18);
-        const zeta = Math.min(1, Math.max(0.05, 1 - p.pressBounce));
-        const pressing = stepSpring(s.press, pressTarget, Math.max(p.pressSpeed, 0.01), zeta, dt);
-        return moving || pressing || Math.abs(s.stretch) > 1e-4;
-      },
-      draw(bg, _fg, tokens) {
-        const s = sim;
-        drawTrack(bg, {
-          x: R_MARGIN.x * unit,
-          y: R_MARGIN.top * unit,
-          length: areaW,
-          height: R_TRACK * unit,
-          fillEnd: (R_MARGIN.x + s.value.x * length) * unit,
-          track: tokens.track,
-          accent: p.color ?? tokens.accent
-        });
-        const { lens, x } = glassCenter();
-        return {
-          ...lens,
-          x: R_MARGIN.x + x,
-          y: R_MARGIN.top,
-          stretchX: 1 + Math.abs(s.stretch),
-          stretchY: 1 - Math.abs(s.stretch) * 0.45,
-          shiftX: s.stretch * -60,
-          // The resting thumb is a white pill in both themes; it turns to glass only while held.
-          frostCenter: "#ffffff",
-          frostEdge: "#e9ebef"
-        };
-      }
-    };
-  });
-  const layout = () => {
-    const unit = unitOf();
-    const areaH = rangeAreaHeight(p.size);
-    place(canvas, -R_MARGIN.x * unit, areaH / 2 - R_MARGIN.top * unit, areaW + R_MARGIN.x * 2 * unit, (R_MARGIN.top + R_MARGIN.bottom) * unit);
-  };
-  layout();
-  const ro2 = new ResizeObserver(() => {
-    if (area.offsetWidth === areaW) return;
-    areaW = area.offsetWidth;
-    layout();
-    view.invalidate();
-  });
-  ro2.observe(area);
-  const setValue = (v, e) => {
-    const { min, max, step } = bounds();
-    slider.api?.setValue(Math.min(max, Math.max(min, Math.round(v / step) * step)), { reason: "drag", event: e });
-  };
-  const setFraction = (f, e) => {
-    const { min, max } = bounds();
-    setValue(min + saturate(f) * (max - min), e);
-  };
-  const localX = (e) => e.clientX - area.getBoundingClientRect().left;
-  const onPointerDown = (e) => {
-    if (e.button !== 0 || drag || disabledOf(slider)) return;
-    area.setPointerCapture(e.pointerId);
-    sim.pressed = true;
-    const x = localX(e);
-    const { lens, x: gx } = glassCenter();
-    let start = fractionOf();
-    if (Math.abs(x / unitOf() - gx) > lens.hx + 8) {
-      start = x / areaW;
-      setFraction(start, e);
-    }
-    drag = { id: e.pointerId, startX: x, startFraction: start, before: current(), moved: false };
-    e.preventDefault();
-    view.invalidate();
-  };
-  const onPointerMove = (e) => {
-    const d = drag;
-    if (!d || e.pointerId !== d.id) return;
-    const dx = localX(e) - d.startX;
-    if (Math.abs(dx) > 3) d.moved = true;
-    setFraction(d.startFraction + dx / areaW, e);
-  };
-  const onPointerUp = (e) => {
-    const d = drag;
-    if (d && e.pointerId !== d.id) return;
-    if (d && e.type === "pointercancel" && !d.moved) setValue(d.before, e);
-    drag = null;
-    sim.pressed = false;
-    view.invalidate();
-  };
-  const onValueChange = () => queueMicrotask(view.invalidate);
-  const stop = [
-    listen(area, { pointerdown: pointer(onPointerDown), pointermove: pointer(onPointerMove), pointerup: pointer(onPointerUp), pointercancel: pointer(onPointerUp) }),
-    listen(slider, { valuechange: onValueChange })
-  ];
-  return {
-    kind: "range",
-    control: slider,
-    update: () => {
-      p = read2();
-      layout();
-      view.invalidate();
-    },
-    wake: view.invalidate,
-    dispose: () => {
-      stop.forEach((s) => s());
-      ro2.disconnect();
-      view.dispose();
-    }
-  };
-}
-var kindOf = (c) => c.matches(SWITCH) ? "switch" : c.matches(CHECKBOX) ? "checkbox" : c.matches(RANGE) ? "range" : null;
-function controlOf(c, kind) {
-  const parent = c.parentElement;
-  if (!parent) return null;
-  if (kind === "switch") return parent.localName === "ui-switch" ? parent : null;
-  if (kind === "checkbox") return parent.localName === "ui-checkbox" ? parent : null;
-  return parent.closest("ui-slider");
-}
-function attach(c, kind, control) {
-  const a = kind === "switch" ? attachSwitch(c, control) : kind === "checkbox" ? attachCheckbox(c, control) : attachRange(c, c.parentElement, control);
-  attached.set(c, a);
-}
-function detach(c) {
-  const a = attached.get(c);
-  if (!a) return;
-  attached.delete(c);
-  a.dispose();
-}
-function syncControl(c) {
-  const a = attached.get(c);
-  const kind = c.isConnected ? kindOf(c) : null;
-  const control = kind ? controlOf(c, kind) : null;
-  if (!kind || !control) return detach(c);
-  if (!a) return attach(c, kind, control);
-  if (a.kind !== kind || a.control !== control) {
-    detach(c);
-    return attach(c, kind, control);
-  }
-  a.update();
-}
-function wakeControl(el) {
-  if (!(el.localName === "ui-switch" || el.localName === "ui-checkbox" || el.localName === "ui-slider")) return;
-  for (const a of attached.values()) if (a.control === el) a.wake();
-}
-function controlsIn(node, into) {
-  if (!(node instanceof Element)) return;
-  if (node instanceof HTMLCanvasElement && kindOf(node)) into.add(node);
-  for (const c of node.querySelectorAll(ALL)) into.add(c);
-}
-
-// js/fit.ts
-var FIT = "[data-glass-fit]";
-var SIZER = ":scope > [data-glass-fit-sizer]";
-var fade = (to) => `linear-gradient(${to},transparent,#000 8px,#000 calc(100% - 8px),transparent)`;
-var FIT_CSS = `[data-glass-action-label]{mask-image:${fade("to right")},${fade("to bottom")};mask-composite:intersect;-webkit-mask-image:${fade("to right")},${fade("to bottom")};-webkit-mask-composite:source-in;scale:var(--glass-bend,1)}
-[data-glass-action] [data-glass-drop]{scale:var(--glass-bend,1)}`;
-var fitted = /* @__PURE__ */ new Map();
-var ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
-  for (const entry of entries) {
-    const box = fitted.get(entry.target);
-    if (box && entry.target instanceof HTMLElement) box.style.width = `${entry.target.offsetWidth}px`;
-  }
-});
-function syncFit(box) {
-  const sizer = box.isConnected && box.matches(FIT) ? box.querySelector(SIZER) : null;
-  for (const [s, b] of fitted) {
-    if (b === box && s !== sizer) {
-      fitted.delete(s);
-      ro?.unobserve(s);
-    }
-  }
-  if (!sizer || fitted.has(sizer)) return;
-  fitted.set(sizer, box);
-  ro?.observe(sizer);
-}
-function fitsIn(node, into) {
-  const el = node instanceof Element ? node : node.parentElement;
-  if (!el) return;
-  const around = el.closest(FIT);
-  if (around) into.add(around);
-  for (const box of el.querySelectorAll(FIT)) into.add(box);
-  for (const [s, b] of fitted) if (!b.isConnected) {
-    fitted.delete(s);
-    ro?.unobserve(s);
-  }
-}
+// js/accordion-effect.ts
+init_engine();
 
 // vendor/liquid-glass/dom-snapshot.ts
 var CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
@@ -4300,37 +3612,37 @@ function parseImage(text3, currentColor) {
   const repeating = !!gradient[1];
   const args = splitTop(gradient[3], ",");
   const first = args[0] ?? "";
-  const head = first.replace(/\bin\s+[\w-]+(\s+\w+\s+hue)?/i, "").trim();
-  const spaceOnly = head === "" && first !== "";
+  const head2 = first.replace(/\bin\s+[\w-]+(\s+\w+\s+hue)?/i, "").trim();
+  const spaceOnly = head2 === "" && first !== "";
   if (gradient[2] === "linear") {
     let angle = Math.PI;
     let corner = "";
     let isDirection = spaceOnly;
-    if (/^to\s/.test(head)) {
-      const v = /top/.test(head) ? "t" : /bottom/.test(head) ? "b" : "";
-      const hz = /left/.test(head) ? "l" : /right/.test(head) ? "r" : "";
+    if (/^to\s/.test(head2)) {
+      const v = /top/.test(head2) ? "t" : /bottom/.test(head2) ? "b" : "";
+      const hz = /left/.test(head2) ? "l" : /right/.test(head2) ? "r" : "";
       if (v && hz) corner = v + hz;
       else angle = { t: 0, r: Math.PI / 2, b: Math.PI, l: Math.PI * 1.5 }[v || hz] ?? Math.PI;
       isDirection = true;
-    } else if (/^-?[\d.]+(deg|grad|rad|turn)$/.test(head)) {
-      const n = parseFloat(head);
-      angle = head.endsWith("turn") ? n * Math.PI * 2 : head.endsWith("grad") ? n * Math.PI / 200 : head.endsWith("rad") ? n : n * Math.PI / 180;
+    } else if (/^-?[\d.]+(deg|grad|rad|turn)$/.test(head2)) {
+      const n = parseFloat(head2);
+      angle = head2.endsWith("turn") ? n * Math.PI * 2 : head2.endsWith("grad") ? n * Math.PI / 200 : head2.endsWith("rad") ? n : n * Math.PI / 180;
       isDirection = true;
     }
     const stops2 = parseStops(isDirection ? args.slice(1) : args, currentColor);
     return stops2 && { kind: "linear", repeating, stops: stops2, angle, corner };
   }
-  const isShape = spaceOnly || /^(circle|ellipse|closest-|farthest-|at\s|-?[\d.]+(px|%))/.test(head);
-  const [shape = "", at = "center"] = isShape ? head.split(/\s*\bat\s+/) : [];
-  const size = shape.match(/-?[\d.]+(px|%)/g) ?? [];
+  const isShape = spaceOnly || /^(circle|ellipse|closest-|farthest-|at\s|-?[\d.]+(px|%))/.test(head2);
+  const [shape = "", at = "center"] = isShape ? head2.split(/\s*\bat\s+/) : [];
+  const size2 = shape.match(/-?[\d.]+(px|%)/g) ?? [];
   const stops = parseStops(isShape ? args.slice(1) : args, currentColor);
   return stops && {
     kind: "radial",
     repeating,
     stops,
-    circle: /circle/.test(shape) || size.length === 1,
+    circle: /circle/.test(shape) || size2.length === 1,
     extent: /(closest|farthest)-(side|corner)/.exec(shape)?.[0] ?? "farthest-corner",
-    size,
+    size: size2,
     at
   };
 }
@@ -4371,9 +3683,9 @@ function rampOf(stops, length, repeating, reach = 1) {
     const p = at[i];
     const before = stops[i - 1];
     const after = stops[i + 1];
-    const fades = !isVisibleColor2(stop.color);
-    const fromBefore = fades && !!before && isVisibleColor2(before.color);
-    const toAfter = fades && !!after && isVisibleColor2(after.color);
+    const fades2 = !isVisibleColor2(stop.color);
+    const fromBefore = fades2 && !!before && isVisibleColor2(before.color);
+    const toAfter = fades2 && !!after && isVisibleColor2(after.color);
     if (fromBefore) list.push([p, clearOf(before.color)]);
     if (toAfter) list.push([p, clearOf(after.color)]);
     if (!fromBefore && !toAfter) list.push([p, stop.color]);
@@ -4458,13 +3770,13 @@ function paintBackgrounds(ctx, style, area, bounds, onStale) {
       tw = source.naturalWidth;
       th = source.naturalHeight;
     }
-    const size = sizes[n % sizes.length] ?? "auto";
-    if (size === "cover" || size === "contain") {
-      const k = (size === "cover" ? Math.max : Math.min)(area.w / tw, area.h / th);
+    const size2 = sizes[n % sizes.length] ?? "auto";
+    if (size2 === "cover" || size2 === "contain") {
+      const k = (size2 === "cover" ? Math.max : Math.min)(area.w / tw, area.h / th);
       tw *= k;
       th *= k;
     } else {
-      const [sw = "auto", sh = "auto"] = splitTop(size, " ");
+      const [sw = "auto", sh = "auto"] = splitTop(size2, " ");
       const ratio = tw / th;
       if (sw !== "auto") tw = lengthOf(sw, area.w);
       if (sh !== "auto") th = lengthOf(sh, area.h);
@@ -4522,16 +3834,16 @@ function drawText(ctx, node, style, originX, originY, lang, isVisible, range) {
   const descent = metrics.fontBoundingBoxDescent;
   const space = ctx.measureText(" ").width;
   const words = text3.split(" ");
-  let next = 0;
+  let next2 = 0;
   lines.forEach((rect, i) => {
     let line = "";
-    if (i === lines.length - 1) line = words.slice(next).join(" ");
+    if (i === lines.length - 1) line = words.slice(next2).join(" ");
     else {
-      while (next < words.length) {
-        const candidate = line ? `${line} ${words[next]}` : words[next];
+      while (next2 < words.length) {
+        const candidate = line ? `${line} ${words[next2]}` : words[next2];
         if (line && ctx.measureText(candidate).width > rect.width + 1) break;
         line = candidate;
-        next++;
+        next2++;
       }
     }
     if (!line || !isVisible(rect)) return;
@@ -4545,9 +3857,9 @@ function blurBackdrop(ctx, box, radius, blurPx) {
   const matrix = ctx.getTransform();
   const scale = matrix.a;
   const scaleY = matrix.d;
-  const left = Math.max(0, Math.floor(box.x * scale + matrix.e));
+  const left2 = Math.max(0, Math.floor(box.x * scale + matrix.e));
   const top = Math.max(0, Math.floor(box.y * scaleY + matrix.f));
-  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + matrix.e)) - left;
+  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + matrix.e)) - left2;
   const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scaleY + matrix.f)) - top;
   if (w < 1 || h < 1) return;
   const pad = Math.ceil(blurPx * scale * 3);
@@ -4557,7 +3869,7 @@ function blurBackdrop(ctx, box, radius, blurPx) {
   const copy = scratch.getContext("2d");
   if (!copy) return;
   copy.imageSmoothingEnabled = false;
-  copy.drawImage(ctx.canvas, left, top, w, h, pad, pad, w, h);
+  copy.drawImage(ctx.canvas, left2, top, w, h, pad, pad, w, h);
   copy.drawImage(scratch, pad, pad, 1, h, 0, pad, pad, h);
   copy.drawImage(scratch, pad + w - 1, pad, 1, h, pad + w, pad, pad, h);
   copy.drawImage(scratch, 0, pad, w + 2 * pad, 1, 0, 0, w + 2 * pad, pad);
@@ -4568,21 +3880,21 @@ function blurBackdrop(ctx, box, radius, blurPx) {
   ctx.clip();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.clearRect(left, top, w, h);
+  ctx.clearRect(left2, top, w, h);
   ctx.filter = `blur(${blurPx * scale}px)`;
-  ctx.drawImage(scratch, left - pad, top - pad);
+  ctx.drawImage(scratch, left2 - pad, top - pad);
   ctx.restore();
 }
 function maskOf(style, box) {
   const value = style.maskImage || style.webkitMaskImage;
   if (!value || value === "none" || !value.includes("gradient(")) return null;
   if (splitTop(value, ",").length !== 1) return null;
-  const size = style.maskSize || "auto";
+  const size2 = style.maskSize || "auto";
   const place2 = style.maskPosition || "0% 0%";
-  if (size !== "auto" && size !== "auto auto" || !/^(0%|0px) (0%|0px)$/.test(place2)) return null;
+  if (size2 !== "auto" && size2 !== "auto auto" || !/^(0%|0px) (0%|0px)$/.test(place2)) return null;
   const sideways = /gradient\(\s*(to\s+(left|right)\s*,|(90|270|-90)deg)/.test(value);
   const span = sideways ? box.w : box.h;
-  const text3 = value.replace(/calc\(\s*(-?[\d.]+)%\s*([+-])\s*([\d.]+)px\s*\)/g, (_, share, sign, px) => `${span * Number(share) / 100 + (sign === "-" ? -1 : 1) * Number(px)}px`);
+  const text3 = value.replace(/calc\(\s*(-?[\d.]+)%\s*([+-])\s*([\d.]+)px\s*\)/g, (_, share, sign, px2) => `${span * Number(share) / 100 + (sign === "-" ? -1 : 1) * Number(px2)}px`);
   if (text3.includes("calc(")) return null;
   const image = parseImage(text3, style.color);
   return image && image.kind !== "url" ? image : null;
@@ -4591,9 +3903,9 @@ var maskScratch = [];
 var maskDepth = 0;
 function paintMasked(ctx, box, mask, paint) {
   const matrix = ctx.getTransform();
-  const left = Math.max(0, Math.floor(box.x * matrix.a + matrix.e));
+  const left2 = Math.max(0, Math.floor(box.x * matrix.a + matrix.e));
   const top = Math.max(0, Math.floor(box.y * matrix.d + matrix.f));
-  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * matrix.a + matrix.e)) - left;
+  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * matrix.a + matrix.e)) - left2;
   const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * matrix.d + matrix.f)) - top;
   if (w < 1 || h < 1) return;
   const pair = maskScratch[maskDepth] ??= [document.createElement("canvas"), document.createElement("canvas")];
@@ -4604,7 +3916,7 @@ function paintMasked(ctx, box, mask, paint) {
   });
   const [before, after] = contexts;
   if (!before || !after) return void paint();
-  before.drawImage(ctx.canvas, left, top, w, h, 0, 0, w, h);
+  before.drawImage(ctx.canvas, left2, top, w, h, 0, 0, w, h);
   ctx.save();
   ctx.beginPath();
   ctx.rect(box.x, box.y, box.w, box.h);
@@ -4616,14 +3928,14 @@ function paintMasked(ctx, box, mask, paint) {
     maskDepth--;
     ctx.restore();
   }
-  after.drawImage(ctx.canvas, left, top, w, h, 0, 0, w, h);
+  after.drawImage(ctx.canvas, left2, top, w, h, 0, 0, w, h);
   try {
     for (const [side, mode] of [
       [before, "destination-out"],
       [after, "destination-in"]
     ]) {
       side.globalCompositeOperation = mode;
-      side.setTransform(matrix.a, 0, 0, matrix.d, matrix.e - left + box.x * matrix.a, matrix.f - top + box.y * matrix.d);
+      side.setTransform(matrix.a, 0, 0, matrix.d, matrix.e - left2 + box.x * matrix.a, matrix.f - top + box.y * matrix.d);
       fillGradient(side, mask, box.w, box.h);
       side.setTransform(1, 0, 0, 1, 0, 0);
       side.globalCompositeOperation = "source-over";
@@ -4635,10 +3947,10 @@ function paintMasked(ctx, box, mask, paint) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.filter = "none";
-  ctx.clearRect(left, top, w, h);
-  ctx.drawImage(pair[0], left, top);
+  ctx.clearRect(left2, top, w, h);
+  ctx.drawImage(pair[0], left2, top);
   ctx.globalCompositeOperation = "lighter";
-  ctx.drawImage(pair[1], left, top);
+  ctx.drawImage(pair[1], left2, top);
   ctx.restore();
 }
 function layerOf(style, inFlexOrGrid) {
@@ -4664,11 +3976,11 @@ function clipShape(value, box) {
   const top = length(t[0], box.h);
   const right = length(t[1] ?? t[0], box.w);
   const bottom = length(t[2] ?? t[0], box.h);
-  const left = length(t[3] ?? t[1] ?? t[0], box.w);
-  const w = Math.max(0, box.w - left - right);
+  const left2 = length(t[3] ?? t[1] ?? t[0], box.w);
+  const w = Math.max(0, box.w - left2 - right);
   const h = Math.max(0, box.h - top - bottom);
   const shape = new Path2D();
-  shape.roundRect(box.x + left, box.y + top, w, h, Math.min(round ? length(round.trim().split(/\s+/)[0], Math.min(w, h)) : 0, w / 2, h / 2));
+  shape.roundRect(box.x + left2, box.y + top, w, h, Math.min(round ? length(round.trim().split(/\s+/)[0], Math.min(w, h)) : 0, w / 2, h / 2));
   return shape;
 }
 var SIDES = ["Top", "Right", "Bottom", "Left"];
@@ -4693,7 +4005,7 @@ function drawDom(ctx, root, options) {
   const intersects = (rect) => !region || rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom;
   const lang = localeOf(document.documentElement.lang);
   const range = document.createRange();
-  const walk = (element, parentOpacity, isDeferred = false, style = getComputedStyle(element), measured) => {
+  const walk2 = (element, parentOpacity, isDeferred = false, style = getComputedStyle(element), measured) => {
     if (skip?.(element)) return;
     if (style.display === "none" || style.visibility === "hidden") return;
     const opacity = parentOpacity * Number(style.opacity);
@@ -4725,7 +4037,7 @@ function drawDom(ctx, root, options) {
       }
       children.sort((a, b) => a.layer - b.layer || a.z - b.z);
       for (const { node, childStyle, rect: rect2 } of children) {
-        if (childStyle) walk(node, opacity, false, childStyle, rect2);
+        if (childStyle) walk2(node, opacity, false, childStyle, rect2);
         else if (node.nodeType === Node.TEXT_NODE) {
           ctx.globalAlpha = opacity;
           drawText(ctx, node, style, originX, originY, lang, intersects, range);
@@ -4789,10 +4101,10 @@ function drawDom(ctx, root, options) {
     }
     if (style.borderWidth !== "0px") {
       const sides = SIDES.map((side) => ({ width: parseFloat(style[`border${side}Width`]) || 0, line: style[`border${side}Style`], color: style[`border${side}Color`] }));
-      const [top, right, bottom, left] = sides.map((side) => side.width);
+      const [top, right, bottom, left2] = sides.map((side) => side.width);
       const even = sides.every((side) => side.width === top && side.line === sides[0].line && side.color === sides[0].color);
       const outer = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
-      const inner = [[box.x + left, box.y + top], [box.x + box.w - right, box.y + top], [box.x + box.w - right, box.y + box.h - bottom], [box.x + left, box.y + box.h - bottom]];
+      const inner = [[box.x + left2, box.y + top], [box.x + box.w - right, box.y + top], [box.x + box.w - right, box.y + box.h - bottom], [box.x + left2, box.y + box.h - bottom]];
       sides.forEach(({ width, line, color }, i) => {
         if (!(width > 0) || line === "none" || !isVisibleColor2(color) || even && i > 0) return;
         ctx.save();
@@ -4849,13 +4161,13 @@ function drawDom(ctx, root, options) {
     drawChildren();
     if (clips) ctx.restore();
   };
-  walk(root, 1);
+  walk2(root, 1);
   for (let i = 0; i < deferred.length; i++) {
     if (pinnedIn) {
       const rect = deferred[i].element.getBoundingClientRect();
       if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue;
     }
-    walk(deferred[i].element, deferred[i].opacity, true);
+    walk2(deferred[i].element, deferred[i].opacity, true);
   }
   ctx.globalAlpha = 1;
 }
@@ -4885,8 +4197,8 @@ var settleFrom = 0;
 var movedAt = 0;
 function whenSettled(hold, take) {
   const settle = () => {
-    const wait = Math.max(settleFrom, movedAt + SETTLE.after) - performance.now();
-    if (wait > 0) return hold(window.setTimeout(settle, wait));
+    const wait2 = Math.max(settleFrom, movedAt + SETTLE.after) - performance.now();
+    if (wait2 > 0) return hold(window.setTimeout(settle, wait2));
     settleFrom = performance.now() + SETTLE.apart;
     hold(0);
     take();
@@ -5026,13 +4338,13 @@ function attachLayer(canvas, shape, opts) {
   const drop = { x: 0, v: 0 };
   let buds = [];
   const rode = [];
-  const ride = (i, dx, size, out) => {
-    const key = `${dx.toFixed(1)}|${size.toFixed(3)}|${out.toFixed(3)}`;
+  const ride = (i, dx, size2, out) => {
+    const key = `${dx.toFixed(1)}|${size2.toFixed(3)}|${out.toFixed(3)}`;
     if (rode[i] === key) return;
     rode[i] = key;
     const style = buds[i].el.style;
     style.setProperty("--glass-drop-x", `${dx.toFixed(1)}px`);
-    style.setProperty("--glass-drop-size", size.toFixed(3));
+    style.setProperty("--glass-drop-size", size2.toFixed(3));
     style.setProperty("--glass-drop-out", out.toFixed(3));
   };
   let budPull = 0;
@@ -5056,10 +4368,10 @@ function attachLayer(canvas, shape, opts) {
   let bent = "";
   let unstretched = "";
   let unstretchedAt = "";
-  const setBend = (next) => {
-    if (bent === next) return;
-    bent = next;
-    if (next) host.style.setProperty("--glass-bend", next);
+  const setBend = (next2) => {
+    if (bent === next2) return;
+    bent = next2;
+    if (next2) host.style.setProperty("--glass-bend", next2);
     else host.style.removeProperty("--glass-bend");
   };
   const maxScale = () => 1 + 2 * MAX_GROW_PX / Math.max(w, 1);
@@ -5101,17 +4413,17 @@ function attachLayer(canvas, shape, opts) {
       const hov = hovered || greeting || nodding ? 1 : 0;
       const down = pressed || swell && view.held === true || greeting;
       const target2 = down ? Math.min(PRESS_SCALE, maxScale()) : hov ? Math.min(HOVER_SCALE, maxScale()) : 1;
-      const a = stepSpring2(press, down ? 1 : 0, SPRINGS.press, dt);
-      const b = stepSpring2(growX, hov, SPRINGS.hoverX, dt);
-      const c = stepSpring2(growY, hov, SPRINGS.hoverY, dt);
-      const d = stepSpring2(scale, target2, SPRINGS.press, dt);
+      const a = stepSpring(press, down ? 1 : 0, SPRINGS.press, dt);
+      const b = stepSpring(growX, hov, SPRINGS.hoverX, dt);
+      const c = stepSpring(growY, hov, SPRINGS.hoverY, dt);
+      const d = stepSpring(scale, target2, SPRINGS.press, dt);
       const apart = opts.droplet === "apart" && view.visible && !pressed;
       const row = buds.length > 0;
-      let e = hasDroplet ? stepSpring2(drop, apart ? 1 : 0, row ? apart ? SPRINGS.budBody : SPRINGS.budIn : apart ? SPRINGS.dropletOut : SPRINGS.dropletIn, dt) : false;
+      let e = hasDroplet ? stepSpring(drop, apart ? 1 : 0, row ? apart ? SPRINGS.budBody : SPRINGS.budIn : apart ? SPRINGS.dropletOut : SPRINGS.dropletIn, dt) : false;
       budClock = row && apart ? budClock + dt : 0;
       for (let i = 0; i < buds.length; i++) {
         const out = apart && budClock >= BUD.wait + (i ? BUD.lead + (i - 1) * BUD.stagger : 0);
-        if (stepSpring2(budSprings[i] ??= { x: 0, v: 0 }, out ? 1 : 0, out ? SPRINGS.budOut : SPRINGS.budIn, dt) || apart && !out) e = true;
+        if (stepSpring(budSprings[i] ??= { x: 0, v: 0 }, out ? 1 : 0, out ? SPRINGS.budOut : SPRINGS.budIn, dt) || apart && !out) e = true;
       }
       closing2 = clamp(closing2 + (apart ? -1 : 1) * dt * 12);
       if (nodDue && (apart || drop.x < NOD_AT)) playNod();
@@ -5131,10 +4443,10 @@ function attachLayer(canvas, shape, opts) {
         h = host.offsetHeight;
         const style = getComputedStyle(host);
         const pxOf = (rounding) => rounding.endsWith("%") ? Math.min(w, h) * parseFloat(rounding) / 100 : parseFloat(rounding) || 0;
-        const px2 = pxOf(style.borderTopLeftRadius);
-        corner = px2 >= Math.min(w, h) / 2 - 0.5 ? null : px2;
-        const four = [px2, pxOf(style.borderTopRightRadius), pxOf(style.borderBottomRightRadius), pxOf(style.borderBottomLeftRadius)];
-        corners = corner !== null && four.some((r) => Math.abs(r - px2) > 0.01) ? four : null;
+        const px3 = pxOf(style.borderTopLeftRadius);
+        corner = px3 >= Math.min(w, h) / 2 - 0.5 ? null : px3;
+        const four = [px3, pxOf(style.borderTopRightRadius), pxOf(style.borderBottomRightRadius), pxOf(style.borderBottomLeftRadius)];
+        corners = corner !== null && four.some((r) => Math.abs(r - px3) > 0.01) ? four : null;
         const had = hasDroplet;
         const marked = opts.droplet === "none" ? [] : [...host.children].filter((c) => c.hasAttribute("data-glass-drop"));
         hasDroplet = marked.length > 0;
@@ -5181,13 +4493,13 @@ function attachLayer(canvas, shape, opts) {
             void getComputedStyle(host).backgroundColor;
           }
           host.style.transition = transition;
-          const next = mixRgb(surface, [fill[0], fill[1], fill[2]], fill[3]);
-          const nextBorder = bw > 0 && bc[3] > 0.02 ? mixRgb(next, [bc[0], bc[1], bc[2]], bc[3]) : null;
+          const next2 = mixRgb(surface, [fill[0], fill[1], fill[2]], fill[3]);
+          const nextBorder = bw > 0 && bc[3] > 0.02 ? mixRgb(next2, [bc[0], bc[1], bc[2]], bc[3]) : null;
           unpaintable = cannot || fill[3] < 0.02 && !nextBorder;
-          const now2 = sampled ? mixRgb(color[0], color[1], colorT) : next;
-          const nowBorder = sampled && border ? mixRgb(border[0], border[1], colorT) : nextBorder ?? next;
-          const changed = sampled && (now2.some((v, i) => Math.abs(v - next[i]) > 4e-3) || !!border !== !!nextBorder);
-          color = [now2, next];
+          const now2 = sampled ? mixRgb(color[0], color[1], colorT) : next2;
+          const nowBorder = sampled && border ? mixRgb(border[0], border[1], colorT) : nextBorder ?? next2;
+          const changed = sampled && (now2.some((v, i) => Math.abs(v - next2[i]) > 4e-3) || !!border !== !!nextBorder);
+          color = [now2, next2];
           border = nextBorder ? [nowBorder, nextBorder] : null;
           colorT = changed ? 0 : 1;
           sampled = true;
@@ -5204,7 +4516,7 @@ function attachLayer(canvas, shape, opts) {
       }
       const p = clamp(press.x, -0.12, 1.15);
       const s = Math.max(0.5, scale.x);
-      const k = lerp2(1, Math.min(PRESS_SCALE, maxScale()), p) / s;
+      const k = lerp(1, Math.min(PRESS_SCALE, maxScale()), p) / s;
       const grow = h * HOVER_GROW / s;
       const row = buds.length > 0;
       const t = hasDroplet ? clamp(drop.x, 0, row ? 1.2 : 1.06) : 0;
@@ -5214,12 +4526,12 @@ function attachLayer(canvas, shape, opts) {
       const sideways = Math.sign(budSide);
       const sh = Math.max(1, opts.restHeight ?? h);
       const hy = h / 2 * k + grow * growY.x;
-      const dropX = (w / 2 - h / 2) * k + grow * lerp2(growX.x - growY.x, growX.x * 0.5, smooth(0, 0.15, t));
+      const dropX = (w / 2 - h / 2) * k + grow * lerp(growX.x - growY.x, growX.x * 0.5, smooth(0, 0.15, t));
       const swing = row ? Math.ceil((buds[buds.length - 1].x - (w / 2 - budPull)) * BUD.overshoot) + 2 : 0;
       const reach = Math.max(w / 2 * k + grow * growX.x, !row && t > 1e-3 ? dropX + hy : 0);
-      const px = view.pulled?.sx ?? 1;
+      const px2 = view.pulled?.sx ?? 1;
       const py = view.pulled?.sy ?? 1;
-      const most = px === 1 && py === 1 ? 0 : Math.max(w, h) <= PULL.smallUntil ? PULL.smallStretchMax : PULL.stretchMax;
+      const most = px2 === 1 && py === 1 ? 0 : Math.max(w, h) <= PULL.smallUntil ? PULL.smallStretchMax : PULL.stretchMax;
       const melt = swell ? Math.ceil(cohesionSoftness(h) / 4) + 3 : 0;
       const tuned = opts.optics;
       const cast = (tuned?.shadow ?? 1) > 0;
@@ -5235,7 +4547,7 @@ function attachLayer(canvas, shape, opts) {
       const padTop = above + (roomX > 0 || roomY > 0 ? (GROW - (Math.ceil(h) + above + padBottom) % GROW) % GROW : 0);
       const spare = roomX > 0 && !fixedWidth ? (GROW_WIDE - (Math.ceil(w) + 2 * padX) % GROW_WIDE) % GROW_WIDE : 0;
       const origin = `${padX + w / 2}px ${padTop + h / 2}px`;
-      const undo = px === 1 && py === 1 ? "" : `${(1 / px).toFixed(6)} ${(1 / py).toFixed(6)}`;
+      const undo = px2 === 1 && py === 1 ? "" : `${(1 / px2).toFixed(6)} ${(1 / py).toFixed(6)}`;
       if (undo !== unstretched || undo && origin !== unstretchedAt) {
         canvas.style.transformOrigin = unstretchedAt = origin;
         canvas.style.scale = unstretched = undo;
@@ -5243,21 +4555,21 @@ function attachLayer(canvas, shape, opts) {
       const rect = host.getBoundingClientRect();
       const pc = clamp(press.x);
       const unit = sh / DESIGN_HEIGHT;
-      const bevel = lerp2(DESIGN_HEIGHT * 0.42, 62, pc);
+      const bevel = lerp(DESIGN_HEIGHT * 0.42, 62, pc);
       const radius = corner === null ? 999 : corner * (hy / (h / 2));
       const each = corners ? corners.map((r) => r * (hy / (h / 2))) : void 0;
       const { tint, blur, optics: o } = opts;
       const strength = Math.max(clamp(o?.light ?? 1, 0, 3), 1e-4);
       const bridge = h * 0.34 * py * smooth(0, 0.15, t) * (1 - smooth(0.8, 1, t));
-      const dip = Math.hypot(hy * py, pull2 * k * px / 2) - hy * py;
+      const dip = Math.hypot(hy * py, pull2 * k * px2 / 2) - hy * py;
       const droplets = !row ? void 0 : buds.flatMap((b, i) => {
         const d = Math.min(budSprings[i]?.x ?? 0, 1 + BUD.overshoot);
-        const size = lerp2(BUD.seed, 1, smooth(0, Math.min(1, BUD.grown + i * BUD.grownStep), d));
-        const x = lerp2(lerp2(buds[0].x, b.x, clamp(BUD.from)), b.x, d);
-        ride(i, x - b.x, size, clamp(d));
+        const size2 = lerp(BUD.seed, 1, smooth(0, Math.min(1, BUD.grown + i * BUD.grownStep), d));
+        const x = lerp(lerp(buds[0].x, b.x, clamp(BUD.from)), b.x, d);
+        ride(i, x - b.x, size2, clamp(d));
         if (d <= 1e-3) return [];
         const soft = sh * BUD.softness * smooth(0, 0.15, d) * (1 - smooth(0.8, 1, d));
-        return [{ x, y: b.y + rise / 2, r: b.r * size, k: soft * (1 - 0.6 * closing2) }];
+        return [{ x, y: b.y + rise / 2, r: b.r * size2, k: soft * (1 - 0.6 * closing2) }];
       });
       return {
         // The canvas is placed against the padding box; the glass is measured on the border box.
@@ -5268,24 +4580,24 @@ function attachLayer(canvas, shape, opts) {
         unit,
         cx: padX + w / 2,
         cy: padTop + h / 2 - rise / 2,
-        hx: ((w / 2 - pull2 / 2) * k + grow * growX.x) * px + aside / 2,
+        hx: ((w / 2 - pull2 / 2) * k + grow * growX.x) * px2 + aside / 2,
         hy: hy * py + rise / 2,
         radius,
         corners: each,
-        bodyX: -pull2 / 2 * k * px + sideways * aside / 2,
+        bodyX: -pull2 / 2 * k * px2 + sideways * aside / 2,
         droplets,
         droplet: !row && t > 1e-3 ? {
-          x: dropX * px,
+          x: dropX * px2,
           r: hy * py,
-          k: lerp2(bridge, Math.min(bridge, 4 * dip), closing2)
+          k: lerp(bridge, Math.min(bridge, 4 * dip), closing2)
         } : void 0,
         // Shading bands deeper than a square corner would meet in diagonal seams: the bevel
         // stays within the corner, and the bend keeps the depth it has on a pill.
         bevel: (corner === null ? bevel : Math.min(bevel, radius / unit * 1.2)) * Math.max(0.05, o?.bevel ?? 1),
         band: corner === null || hasDroplet ? void 0 : bevel * 0.35 * Math.max(0.05, o?.bendDepth ?? 1),
-        shadow: 0.12 * lerp2(0.55, 1, pc) * Math.max(0, o?.shadow ?? 1) / strength,
-        shadowSoftness: 34 * lerp2(0.6, 1, pc) * Math.max(0.05, o?.shadowSoftness ?? 1),
-        shadowOffset: 22 * lerp2(0.5, 1, pc) * Math.max(0, o?.shadowOffset ?? 1),
+        shadow: 0.12 * lerp(0.55, 1, pc) * Math.max(0, o?.shadow ?? 1) / strength,
+        shadowSoftness: 34 * lerp(0.6, 1, pc) * Math.max(0.05, o?.shadowSoftness ?? 1),
+        shadowOffset: 22 * lerp(0.5, 1, pc) * Math.max(0, o?.shadowOffset ?? 1),
         shadowFlush: o?.shadowFlush,
         strength,
         tune: o && {
@@ -5347,7 +4659,7 @@ function attachLayer(canvas, shape, opts) {
               return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom;
             });
             const still2 = scrollX === page.sx && scrollY === page.sy ? touching.every((el) => page.painted.includes(el)) : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom);
-            const rides = !live && still2 && page.size === `${target2.width}:${target2.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05;
+            const rides2 = !live && still2 && page.size === `${target2.width}:${target2.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05;
             const at = back.getTransform();
             const moved = key !== page.key;
             const holds = !live && page.ex + page.ey > 0 && still2 && at.a === page.a && at.d === page.d && dx - padX > page.box.left - 0.05 && dy - padTop > page.box.top - 0.05 && dx + w + padX < page.box.right + 0.05 && dy + h + padBottom < page.box.bottom + 0.05;
@@ -5358,8 +4670,8 @@ function attachLayer(canvas, shape, opts) {
               page.stale = true;
             }
             const aged = now2 - page.at > (live ? 12 : 120);
-            const carried = rides && byScroll;
-            const again = !!page.ctx && (page.stale || (holds ? recoloured : moved && !rides || aged && !carried));
+            const carried = rides2 && byScroll;
+            const again = !!page.ctx && (page.stale || (holds ? recoloured : moved && !rides2 || aged && !carried));
             clearTimeout(page.timer);
             page.timer = 0;
             if (page.ctx && again) {
@@ -5423,7 +4735,7 @@ function attachLayer(canvas, shape, opts) {
             const oy = kept ? -Math.round(page.ey + page.d * dy + page.f - at.f) : -page.ey;
             back.drawImage(page.canvas, ox, oy);
             back.restore();
-            if (kept ? !rides || !byScroll && now2 - page.at > SETTLE.after : carried && aged && !again) {
+            if (kept ? !rides2 || !byScroll && now2 - page.at > SETTLE.after : carried && aged && !again) {
               whenSettled(
                 (timer) => page.timer = timer,
                 () => {
@@ -5433,13 +4745,13 @@ function attachLayer(canvas, shape, opts) {
                 }
               );
             }
-            const read2 = `${target2.width}:${target2.height}:${ox}:${oy}`;
-            const shifted = read2 !== page.read;
-            page.read = read2;
+            const read3 = `${target2.width}:${target2.height}:${ox}:${oy}`;
+            const shifted = read3 !== page.read;
+            page.read = read3;
             if (kept && shifted) movedAt = now2;
             return again || recoloured || shifted;
           },
-          refract: lerp2(44, 37, pc) * Math.max(0, o?.refraction ?? 1),
+          refract: lerp(44, 37, pc) * Math.max(0, o?.refraction ?? 1),
           magnify: Math.max(0, o?.magnify ?? 0),
           dispersion: Math.max(0, o?.dispersion ?? 0.12),
           blurCenter: Math.max(0, o?.clearBlur ?? 0.35),
@@ -5453,7 +4765,7 @@ function attachLayer(canvas, shape, opts) {
         screenX: rect.left + rect.width / 2,
         screenY: rect.top + rect.height / 2,
         // The host's scale on screen (its own and its ancestors'), without a pull's stretch, which the canvas undoes.
-        scale: rect.width / Math.max(w * px, 1e-3)
+        scale: rect.width / Math.max(w * px2, 1e-3)
       };
     },
     drawn: () => {
@@ -5571,16 +4883,2666 @@ function attachLayer(canvas, shape, opts) {
   return handle;
 }
 
+// js/accordion-effect.ts
+var MORPH2 = { seconds: 0.45, closeSeconds: 0.45, ease: [0.645, 0.045, 0.355, 1] };
+var MORPH_QUICK = { seconds: 0.3, closeSeconds: 0.25 };
+var STIFFNESS = 300;
+var DAMPING = { bounce: 20, flat: 35 };
+var TILES_QUICK = { stiffness: 545, bounce: 35, flat: 47 };
+var GAP = 10;
+var CORNER = 18;
+var TILES = "[data-glass-accordion-item]";
+var PILLS = "[data-glass-accordion-item],[data-glass-accordion-control]";
+var px = (value) => `${value.toFixed(2)}px`;
+function onFrames(advance) {
+  let running2 = false;
+  let release = null;
+  let frame = 0;
+  let last = 0;
+  const tick = (now2) => {
+    const dt = Math.min(0.064, Math.max(0, (now2 - last) / 1e3));
+    last = now2;
+    running2 = advance(dt);
+    frame = running2 ? requestAnimationFrame(tick) : 0;
+  };
+  return {
+    run() {
+      if (running2) return;
+      running2 = true;
+      const engine2 = getGlassEngine();
+      if (engine2) release = engine2.drive((dt) => running2 = advance(dt));
+      else {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    },
+    stop() {
+      release?.();
+      cancelAnimationFrame(frame);
+    }
+  };
+}
+function follow(hosts, own, placed) {
+  for (const host of hosts) {
+    const box = host.getBoundingClientRect();
+    const at = `${box.left.toFixed(2)}|${box.top.toFixed(2)}|${box.width.toFixed(2)}|${box.height.toFixed(2)}`;
+    if (!own.has(host) && at === placed.get(host)) continue;
+    placed.set(host, at);
+    host.dispatchEvent(new Event("glass-measure"));
+  }
+}
+function bezier(x1, y1, x2, y2) {
+  const at = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  const slope = (a, b, t) => 3 * a * (1 - t) ** 2 + 6 * (b - a) * t * (1 - t) + 3 * (1 - b) * t * t;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const d = slope(x1, x2, t);
+      if (Math.abs(d) < 1e-6) break;
+      t = Math.min(1, Math.max(0, t - (at(x1, x2, t) - x) / d));
+    }
+    return at(y1, y2, t);
+  };
+}
+var EASE = bezier(...MORPH2.ease);
+var tween = () => ({ from: 0, to: 0, x: 0, t: 0, d: 0, k: 1 });
+function head(side, from, to, time) {
+  const back = side.t < side.d && Math.abs(to - side.from) < 0.5;
+  const come = side.d > 0 ? EASE(Math.min(1, side.t / side.d)) : 1;
+  side.k = back ? Math.min(1, Math.max(0, come * side.k + (1 - side.k))) : 1;
+  side.from = side.x = from;
+  side.to = to;
+  side.t = 0;
+  side.d = (to >= from ? time.seconds : time.closeSeconds) * side.k;
+}
+function walk(side, dt) {
+  side.t += dt;
+  if (side.t >= side.d) {
+    side.x = side.to;
+    return false;
+  }
+  side.x = side.from + (side.to - side.from) * EASE(side.t / side.d);
+  return true;
+}
+function bindPills(root, report, quick) {
+  const pills = /* @__PURE__ */ new WeakMap();
+  const placed = /* @__PURE__ */ new WeakMap();
+  const reduced2 = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let reported = "";
+  const all = (selector) => [...root.querySelectorAll(selector)].filter((el) => el.closest("[data-glass-accordion]") === root);
+  const part2 = (host, name) => host.querySelector(`:scope > [data-glass-accordion-clip] > [data-glass-accordion-${name}]`);
+  const write2 = (host, pill) => {
+    host.style.width = pill.moving ? px(pill.width.x) : "";
+    host.style.height = pill.moving ? px(pill.height.x) : "";
+  };
+  const frames = onFrames((dt) => {
+    const hosts = all(PILLS);
+    const own = /* @__PURE__ */ new Set();
+    let moving = false;
+    for (const host of hosts) {
+      const pill = pills.get(host);
+      if (!pill?.moving) continue;
+      const wide = walk(pill.width, dt);
+      const tall = walk(pill.height, dt);
+      pill.moving = wide || tall;
+      write2(host, pill);
+      own.add(host);
+      moving ||= pill.moving;
+    }
+    follow(hosts, own, placed);
+    return moving;
+  });
+  const aim2 = (still2) => {
+    const hosts = all(TILES);
+    const entries = hosts.map((host) => ({ value: host.getAttribute("data-glass-accordion-item") ?? "", disabled: host.hasAttribute("data-disabled") })).filter((entry) => entry.value);
+    const key = JSON.stringify(entries);
+    if (key !== reported) {
+      reported = key;
+      report(entries);
+    }
+    const own = /* @__PURE__ */ new Set();
+    let opened = null;
+    let closed = null;
+    let moving = false;
+    for (const host of hosts) {
+      const open2 = host.hasAttribute("data-open");
+      const pill = pills.get(host);
+      if (!pill) {
+        pills.set(host, { open: open2, width: tween(), height: tween(), moving: false });
+        continue;
+      }
+      if (open2 === pill.open) continue;
+      pill.open = open2;
+      if (open2) opened = host;
+      else closed = host;
+      if (open2) lightGlass(host);
+      const heading = part2(host, "heading");
+      const card = part2(host, "panel");
+      const leaving = open2 ? heading : card;
+      const arriving = open2 ? card : heading;
+      const grows = !!arriving && !still2 && !reduced2.matches;
+      if (arriving && grows) {
+        const was = leaving ?? arriving;
+        const from = pill.moving ? { width: pill.width.x, height: pill.height.x } : { width: was.offsetWidth, height: was.offsetHeight };
+        const time = quick() ? MORPH_QUICK : MORPH2;
+        head(pill.width, from.width, arriving.offsetWidth, time);
+        head(pill.height, from.height, arriving.offsetHeight, time);
+      }
+      pill.moving = grows;
+      write2(host, pill);
+      own.add(host);
+      moving ||= pill.moving;
+    }
+    follow(all(PILLS), own, placed);
+    if (moving) frames.run();
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !root.contains(active)) return;
+    const onLabel = !!active.closest("[data-glass-accordion-heading]");
+    if (opened && onLabel) part2(opened, "panel")?.focus({ preventScroll: true });
+    else if (closed && !onLabel && !hosts.some((host) => host.hasAttribute("data-open"))) part2(closed, "heading")?.querySelector("button")?.focus({ preventScroll: true });
+  };
+  aim2(true);
+  const marked = (node) => node instanceof HTMLElement && (node.matches("[data-glass-accordion-item],[data-glass-accordion-panel]") || !!node.querySelector(TILES));
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => record.type === "attributes" || [...record.addedNodes, ...record.removedNodes].some(marked))) aim2(false);
+  });
+  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-open", "data-disabled"] });
+  return () => {
+    observer.disconnect();
+    frames.stop();
+  };
+}
+var spring = (x) => ({ x, v: 0, to: x });
+function step(s, stiffness, damping, dt) {
+  if (s.x === s.to && s.v === 0) return false;
+  const slices = Math.max(1, Math.ceil(dt / 25e-5));
+  const h = dt / slices;
+  for (let i = 0; i < slices; i++) {
+    s.v += (-stiffness * (s.x - s.to) - damping * s.v) * h;
+    s.x += s.v * h;
+  }
+  if (Math.abs(s.x - s.to) < 0.05 && Math.abs(s.v) < 0.5) {
+    s.x = s.to;
+    s.v = 0;
+    return false;
+  }
+  return true;
+}
+function bindTiles(root, feel) {
+  const tiles = /* @__PURE__ */ new WeakMap();
+  const placed = /* @__PURE__ */ new WeakMap();
+  const reduced2 = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const hostsOf = () => [...root.children].filter((el) => el.hasAttribute("data-glass-accordion-item"));
+  const panelOf = (host) => [...host.children].find((el) => el.hasAttribute("data-glass-accordion-panel"));
+  const write2 = (host, tile) => {
+    const style = host.style;
+    const edges = tile.marginTop.x !== tile.marginTop.to || tile.marginBottom.x !== tile.marginBottom.to || tile.top.x !== tile.top.to || tile.bottom.x !== tile.bottom.to;
+    if (edges) {
+      const top = px(Math.max(0, tile.top.x));
+      const bottom = px(Math.max(0, tile.bottom.x));
+      style.marginTop = px(tile.marginTop.x);
+      style.marginBottom = px(tile.marginBottom.x);
+      style.borderTopLeftRadius = style.borderTopRightRadius = top;
+      style.borderBottomLeftRadius = style.borderBottomRightRadius = bottom;
+    } else {
+      style.marginTop = style.marginBottom = style.borderTopLeftRadius = style.borderTopRightRadius = style.borderBottomLeftRadius = style.borderBottomRightRadius = "";
+    }
+    const panel = panelOf(host);
+    if (panel) {
+      panel.style.height = tile.settled ? "" : px(Math.max(0, tile.height.x));
+      panel.style.marginBottom = tile.settled || tile.height.x >= 0 ? "" : px(tile.height.x);
+    }
+  };
+  const frames = onFrames((dt) => {
+    const { k, c } = feel();
+    const hosts = hostsOf();
+    const own = /* @__PURE__ */ new Set();
+    let moving = false;
+    for (const host of hosts) {
+      const tile = tiles.get(host);
+      if (!tile) continue;
+      const springs = [tile.height, tile.marginTop, tile.marginBottom, tile.top, tile.bottom];
+      const was = springs.map((s) => s.x);
+      const height2 = step(tile.height, k, c, dt);
+      const edges = [tile.marginTop, tile.marginBottom, tile.top, tile.bottom].map((s) => step(s, k, c, dt)).some(Boolean);
+      const settles = !height2 && tile.height.to > 0 && !tile.settled;
+      if (settles) tile.settled = true;
+      write2(host, tile);
+      if (settles || springs.some((s, i) => s.x !== was[i])) own.add(host);
+      moving ||= height2 || edges;
+    }
+    follow(hosts, own, placed);
+    return moving;
+  });
+  const aim2 = (still2) => {
+    const hosts = hostsOf();
+    const open2 = hosts.map((host) => host.hasAttribute("data-open"));
+    const own = /* @__PURE__ */ new Set();
+    let moving = false;
+    hosts.forEach((host, i) => {
+      const above = i > 0 && open2[i - 1];
+      const below = i < hosts.length - 1 && open2[i + 1];
+      const rest = {
+        marginTop: open2[i] ? GAP : i === 0 || above ? 0 : -1,
+        marginBottom: open2[i] ? GAP : 0,
+        top: open2[i] || i === 0 || above ? CORNER : 0,
+        bottom: open2[i] || i === hosts.length - 1 || below ? CORNER : 0
+      };
+      const panel = panelOf(host);
+      let tile = tiles.get(host);
+      if (!tile) {
+        tile = { height: spring(0), settled: open2[i], open: open2[i], marginTop: spring(rest.marginTop), marginBottom: spring(rest.marginBottom), top: spring(rest.top), bottom: spring(rest.bottom) };
+        tiles.set(host, tile);
+        return;
+      }
+      if (open2[i] && !tile.open && !still2 && !reduced2.matches) lightGlass(host);
+      tile.open = open2[i];
+      tile.marginTop.to = rest.marginTop;
+      tile.marginBottom.to = rest.marginBottom;
+      tile.top.to = rest.top;
+      tile.bottom.to = rest.bottom;
+      if (open2[i]) {
+        if (!tile.settled) tile.height.to = panel?.firstElementChild?.offsetHeight ?? 0;
+      } else {
+        if (tile.settled) {
+          tile.height.x = panel?.offsetHeight ?? 0;
+          tile.height.v = 0;
+          tile.settled = false;
+        }
+        tile.height.to = 0;
+      }
+      const springs = [tile.height, tile.marginTop, tile.marginBottom, tile.top, tile.bottom];
+      const jumps = still2 || reduced2.matches;
+      if (jumps) {
+        for (const s of springs) {
+          s.x = s.to;
+          s.v = 0;
+        }
+        if (open2[i]) tile.settled = true;
+      }
+      const turned = springs.some((s) => s.x !== s.to || s.v !== 0);
+      write2(host, tile);
+      if (turned || jumps) own.add(host);
+      moving ||= turned;
+    });
+    follow(hosts, own, placed);
+    if (moving) frames.run();
+  };
+  aim2(true);
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => record.type === "attributes" || [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof HTMLElement && (node.hasAttribute("data-glass-accordion-item") || node.hasAttribute("data-glass-accordion-panel"))))) aim2(false);
+  });
+  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-open"] });
+  return () => {
+    observer.disconnect();
+    frames.stop();
+  };
+}
+
+// js/accordion.ts
+var ROOT = "[data-glass-accordion-root]";
+var STEP = "[data-glass-accordion-step]";
+var ACCORDION_CSS = `${ROOT}{--glass-accordion-tint:60%;--glass-accordion-blur:10.25px}`;
+var ACCORDION_ATTRIBUTES = ["data-glass-accordion-root", "data-open", "data-disabled"];
+var accordions = /* @__PURE__ */ new Map();
+var quickOf = (root) => (root.getAttribute("data-glass-accordion-tempo") ?? glassTempo()) === "quick";
+function feelOf(root) {
+  const bounce = root.getAttribute("data-glass-accordion-bounce") !== "false";
+  return quickOf(root) ? { k: TILES_QUICK.stiffness, c: bounce ? TILES_QUICK.bounce : TILES_QUICK.flat } : { k: STIFFNESS, c: bounce ? DAMPING.bounce : DAMPING.flat };
+}
+var apiOf = (root) => root.api;
+var openOf = (accordion, root) => accordion.entries.filter((entry) => root.querySelector(`[data-glass-accordion-item="${CSS.escape(entry.value)}"][data-open]`)).map((entry) => entry.value);
+function next(entries, open2, offset) {
+  let i = entries.findIndex((entry) => open2.includes(entry.value));
+  if (i === -1) return void 0;
+  do {
+    i += offset;
+  } while (entries[i]?.disabled);
+  return entries[i];
+}
+function syncSteps(root) {
+  const accordion = accordions.get(root);
+  if (accordion?.variant !== "pills") return;
+  const open2 = openOf(accordion, root);
+  for (const step2 of root.querySelectorAll(STEP)) {
+    if (step2.closest(ROOT) !== root) continue;
+    const shown = open2.length > 0;
+    const kind = step2.getAttribute("data-glass-accordion-step");
+    step2.toggleAttribute("data-shown", shown);
+    const button = step2.querySelector("ui-button");
+    const press = step2.querySelector("button");
+    if (press) press.inert = !shown;
+    if (button && kind !== "close") button.toggleAttribute("disabled", !next(accordion.entries, open2, kind === "-1" ? -1 : 1));
+  }
+}
+function bind(root) {
+  const variant = root.getAttribute("data-glass-accordion-root") === "tiles" ? "tiles" : "pills";
+  const known = accordions.get(root);
+  if (known?.variant === variant) return;
+  known?.undo();
+  const accordion = { variant, entries: [], undo: () => {
+  } };
+  accordions.set(root, accordion);
+  accordion.undo = variant === "tiles" ? bindTiles(root, () => feelOf(root)) : bindPills(
+    root,
+    (entries) => {
+      accordion.entries = entries;
+      syncSteps(root);
+    },
+    () => quickOf(root)
+  );
+  syncSteps(root);
+}
+function unbind(root) {
+  accordions.get(root)?.undo();
+  accordions.delete(root);
+}
+function accordionsIn(node, into) {
+  if (!(node instanceof HTMLElement)) return;
+  if (node.matches(ROOT)) into.add(node);
+  for (const root of node.querySelectorAll(ROOT)) into.add(root);
+  for (const root of accordions.keys()) if (!root.isConnected) into.add(root);
+}
+function syncAccordion(root) {
+  if (root.isConnected && root.matches(ROOT)) bind(root);
+  else unbind(root);
+}
+function wakeAccordion(el) {
+  if (el.matches(ROOT)) return syncAccordion(el);
+  const root = el.closest(ROOT);
+  if (root) syncSteps(root);
+}
+function listenAccordions() {
+  document.addEventListener("click", (event) => {
+    const step2 = event.target instanceof Element ? event.target.closest(STEP) : null;
+    const root = step2?.closest(ROOT);
+    const accordion = root && accordions.get(root);
+    const api = root && apiOf(root);
+    if (!step2 || !root || !accordion || !api) return;
+    const kind = step2.getAttribute("data-glass-accordion-step");
+    if (kind === "close") {
+      step2.querySelector("button")?.focus({ preventScroll: true });
+      api.closeAll();
+      return;
+    }
+    const to = next(accordion.entries, api.getValue(), kind === "-1" ? -1 : 1);
+    if (to) api.setValue([to.value]);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+    const root = event.target.closest(ROOT);
+    const api = root && accordions.get(root)?.variant === "pills" ? apiOf(root) : void 0;
+    if (!api?.getValue().length) return;
+    if (api.closeAll()) event.preventDefault();
+  });
+}
+
+// js/carousel.ts
+init_engine();
+
+// js/carousel-effect.ts
+var CAROUSEL = {
+  /** A slide one whole step from the middle: its scale and its opacity. Further ones stay there. */
+  scale: 0.9,
+  dim: 0.5,
+  /** A dot and the current one's bar: their width (px), and how long and on what curve one becomes the other (Chánh Đại's Apple Carousel). */
+  dot: 8,
+  bar: 24,
+  /** The same in a carousel narrower than `narrow` (px), where the controls are 32 px and not 48. */
+  small: { dot: 6, bar: 18 },
+  narrow: 420,
+  morph: "400ms cubic-bezier(0.645, 0.045, 0.355, 1)",
+  /** A press that moves less than this (px) is a tap: on a neighbour, it brings that slide to the middle. */
+  slop: 6,
+  /** The ends of the window, where the slides blur and fade: how wide each is, the blur at the very edge (px), and in how many layers it gets there. (`fade` on GlassCarouselSlides takes the first two in an object; tried out in /carousel-lab.) */
+  edge: "min(20cqw, 240px)",
+  blur: 16,
+  layers: 4,
+  /**
+   * The glass on the ends (`bend`), in shares of a slide's width. The law is that of HorizonX's
+   * Glass Edge Slider; the numbers are ours, set in /carousel-lab on 2026-12-10 (theirs: push
+   * 0.38, reach 0.132, swell 0.31, swellReach 0.157, bow 0.04, and no split): a long, soft push,
+   * a little stronger along the middle line, a lighter swell over a longer way, and the colours parted a quarter wider than the push.
+   * How far the edge pushes what is under it towards the middle (`push`) and over what length that
+   * falls to 1/e (`reach`); how much taller a slide is at the very edge (`swell`) and that one's
+   * length (`swellReach`); how much stronger the push is along the middle line than at the slides'
+   * top and bottom (`bow`); and how deep the glass is, in reaches (`depth`): there the bend is
+   * nothing. A window with less room beside its middle slide than
+   * that gets a shallower glass of the same shape. `split` is ours: how far the glass parts the
+   * colours, as a share of the push (red is pushed that much more, blue that much less; 0: not at
+   * all). Tuned in /carousel-lab.
+   */
+  bend: { push: 2, reach: 2, swell: 0.095, swellReach: 0.89, bow: 0.31, depth: 3.15, split: 1.255 },
+  /** How long the slides go on being read after the last time they were seen to move (ms): a spring's slow end falls within it. */
+  watch: 240,
+  /**
+   * How softly the row comes to a slide it was sent to (a dot, a neighbour tapped, an arrow key,
+   * the rotation): a critically damped spring of this many rad/s, which is the step of HorizonX's
+   * Glass Edge Slider, read off its running preview on 2026-12-10 (the place it hands its shader,
+   * frame by frame over three steps: 5.0 fits it to 0.0004 of a card). UI SDK's own spring to a
+   * slide is 18.5 (a response of 0.34 s) and is not ours to set, so the row is only shown gliding: see GlassCarouselSlides.
+   * A drag let go keeps UI SDK's spring.
+   */
+  glide: 5,
+  /**
+   * How the play button and the pill of dots arrive, the first time the carousel is seen: one
+   * body, from `rise` px below, on `spring`; once that has `part` of its way left (0–1), the
+   * button buds off the pill's end. That part is GlassSearch's, to the number: the
+   * engine's BUD and SPRINGS.bud*, and how the icon comes with the droplet (`icon`: it begins
+   * when the droplet is `from` of the way out and is all there at `to`, fading up, growing from
+   * `scale` × its size and clearing out of `blur` px).
+   */
+  arrive: { rise: 40, spring: { omega: 10, zeta: 0.8 }, part: 0.15, icon: { from: 0.7, to: 0.99, scale: 0.4, blur: 7 } }
+};
+var fadeOf = (edge, vertical) => `linear-gradient(to ${vertical ? "bottom" : "right"}, transparent, black ${edge}, black calc(100% - ${edge}), transparent)`;
+var UPRIGHT = "[data-glass-carousel][data-orientation=vertical]";
+var UPRIGHT_CSS = `[data-glass-carousel-bent]>[data-glass-carousel-window][data-orientation=vertical]{-webkit-mask-image:linear-gradient(to bottom,transparent var(--b),black var(--m),black calc(100% - var(--m)),transparent calc(100% - var(--b)));mask-image:linear-gradient(to bottom,transparent var(--b),black var(--m),black calc(100% - var(--m)),transparent calc(100% - var(--b)))}
+${UPRIGHT} [data-glass-carousel-dot]>span{width:${CAROUSEL.dot}px;height:${CAROUSEL.dot}px;transition-property:height,background-color}
+${UPRIGHT} [data-glass-carousel-dot][data-selected]>span{width:${CAROUSEL.dot}px;height:${CAROUSEL.bar}px}
+@container (max-height:${CAROUSEL.narrow}px){${UPRIGHT} [data-glass-carousel-dot]>span{width:${CAROUSEL.small.dot}px;height:${CAROUSEL.small.dot}px}${UPRIGHT} [data-glass-carousel-dot][data-selected]>span{width:${CAROUSEL.small.dot}px;height:${CAROUSEL.small.bar}px}}
+${UPRIGHT} [data-glass-carousel-fill]{transform:scaleY(0);transform-origin:50% 0}
+${UPRIGHT} [data-glass-carousel-dot][data-selected] [data-glass-carousel-fill]{transform:scaleY(1)}
+@keyframes glass-carousel-fill-down{from{transform:scaleY(0)}}
+${UPRIGHT}[data-playing] [data-glass-carousel-dot][data-selected] [data-glass-carousel-fill]{animation-name:glass-carousel-fill-down}
+[data-glass-carousel-arriving]{opacity:0}
+[data-glass-carousel-buds=dots] [data-glass-carousel-play],[data-glass-carousel-buds=steps] [data-glass-carousel-step]{opacity:0}
+[data-glass-carousel]:not([data-playing]) [data-glass-carousel-bud-pause],[data-glass-carousel][data-playing] [data-glass-carousel-bud-play]{display:none}
+@media (prefers-reduced-motion:reduce){${UPRIGHT} [data-glass-carousel-dot]>span{transition-property:background-color}}
+`;
+var CAROUSEL_CSS = `
+[data-glass-carousel-face]{transform-origin:50% 50%;will-change:scale,opacity}
+[data-glass-carousel-item]:not([data-active])>[data-glass-carousel-face]{scale:${CAROUSEL.scale};opacity:${CAROUSEL.dim}}
+[data-glass-carousel-item] img{-webkit-user-drag:none}
+[data-glass-carousel-bent]>[data-glass-carousel-window]{--b:var(--glass-carousel-bend);--m:var(--glass-carousel-meet);-webkit-mask-image:linear-gradient(to right,transparent var(--b),black var(--m),black calc(100% - var(--m)),transparent calc(100% - var(--b)));mask-image:linear-gradient(to right,transparent var(--b),black var(--m),black calc(100% - var(--m)),transparent calc(100% - var(--b)))}
+[data-glass-carousel-glass]{visibility:hidden}
+[data-glass-carousel-bent]>[data-glass-carousel-glass]{visibility:visible}
+[data-glass-carousel-dot]>span{width:${CAROUSEL.dot}px;transition:width ${CAROUSEL.morph},background-color 150ms ease}
+[data-glass-carousel-dot][data-selected]>span{width:${CAROUSEL.bar}px}
+@container (max-width:${CAROUSEL.narrow}px){[data-glass-carousel-dot]>span{width:${CAROUSEL.small.dot}px}[data-glass-carousel-dot][data-selected]>span{width:${CAROUSEL.small.bar}px}}
+[data-glass-carousel-fill]{transform:scaleX(0);transform-origin:0 50%}
+[dir=rtl] [data-glass-carousel-fill]{transform-origin:100% 50%}
+[data-glass-carousel-dot][data-selected] [data-glass-carousel-fill]{transform:scaleX(1)}
+@keyframes glass-carousel-fill{from{transform:scaleX(0)}}
+[data-glass-carousel][data-playing] [data-glass-carousel-dot][data-selected] [data-glass-carousel-fill]{animation:glass-carousel-fill var(--carousel-interval,5000ms) linear both}
+[data-glass-carousel][data-paused] [data-glass-carousel-fill]{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){[data-glass-carousel-fill]{animation:none!important}[data-glass-carousel-dot]>span{transition:background-color 150ms ease}}
+${UPRIGHT_CSS}`;
+var BENT = 16;
+var MEET = 0.4;
+var GUTTER = 8;
+var BEND_VERTEX = `#version 300 es
+in vec2 p;
+void main(){gl_Position=vec4(p,0.,1.);}`;
+var BEND_FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 uOrigin,uWindow,uAtlas,uCell;
+uniform float uRatio,uCanvas,uDepth,uMeet,uPush,uReach,uSwell,uSwellReach,uBow,uCols,uSplit,uTurn;
+uniform int uCount;
+uniform vec4 uBox[${BENT}];
+uniform vec2 uLook[${BENT}];
+uniform sampler2D uPictures;
+out vec4 o;
+float fall(float d,float l){float e=exp(-uDepth/l);return max(0.,(exp(-d/l)-e)/(1.-e));}
+vec4 slide(vec2 s,vec2 gx,vec2 gy){
+for(int i=0;i<${BENT};i++){
+if(i>=uCount)break;
+vec4 b=uBox[i];
+vec2 l=(s-b.xy)/b.zw;
+if(abs(l.x)<1.&&abs(l.y)<1.){
+float n=uLook[i].y;
+vec2 cell=vec2(mod(n,uCols),floor(n/uCols))*(uCell+${GUTTER * 2}.)+${GUTTER}.;
+vec2 k=uCell/(2.*b.zw)/uAtlas;
+return textureGrad(uPictures,(cell+(l*.5+.5)*uCell)/uAtlas,gx*k,gy*k)*uLook[i].x;}}
+return vec4(0.);}
+vec2 turn(vec2 a){return uTurn>.5?a.yx:a;}
+void main(){
+vec2 at=turn(uOrigin+vec2(gl_FragCoord.x,uCanvas-gl_FragCoord.y)/uRatio);
+float left=at.x,right=uWindow.x-at.x,mid=uWindow.y*.5;
+float yn=clamp((at.y-mid)/(mid*1.3),-1.,1.);
+float push=uPush*(1.+uBow*(1.-yn*yn))*(fall(left,uReach)-fall(right,uReach));
+float swell=1.+uSwell*(fall(left,uSwellReach)+fall(right,uSwellReach));
+vec2 s=turn(vec2(at.x+push,mid+(at.y-mid)/swell));
+vec2 gx=dFdx(s),gy=dFdy(s);
+vec4 c=slide(s,gx,gy);
+if(uSplit>0.){
+// (Each colour from its own place: red pushed further, blue less. Only where there is a slide
+// at the point itself, and as solid as it is there: a colour that finds no slide at its own
+// place keeps the point's, so no patch of one colour lies on the page beside a slide.)
+vec2 far=turn(vec2(push*uSplit,0.));
+vec4 r=slide(s+far,gx,gy),b=slide(s-far,gx,gy);
+if(c.a>0.)c=vec4(r.a>0.?r.r/r.a*c.a:c.r,c.g,b.a>0.?b.b/b.a*c.a:c.b,c.a);}
+// Past where the bend ends the glass hands over to the page: the slides come in under it (a mask,
+// m) and the glass goes out by as much as keeps the two together exactly as solid as a slide is.
+float m=clamp((min(left,right)-uDepth)/max(uMeet-uDepth,1.),0.,1.);
+c*=(1.-m)/max(1.-c.a*m,1e-4);
+o=c;}`;
+var BEND_UNIFORMS = ["uOrigin", "uWindow", "uAtlas", "uCell", "uRatio", "uCanvas", "uDepth", "uMeet", "uPush", "uReach", "uSwell", "uSwellReach", "uBow", "uSplit", "uTurn", "uCols", "uCount", "uBox", "uLook"];
+function buildBend(gl) {
+  const program2 = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, BEND_VERTEX],
+    [gl.FRAGMENT_SHADER, BEND_FRAGMENT]
+  ]) {
+    const shader = gl.createShader(type);
+    if (!shader) return null;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program2, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program2);
+  if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
+    gl.deleteProgram(program2);
+    return null;
+  }
+  gl.useProgram(program2);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.bindAttribLocation(program2, 0, "p");
+  gl.vertexAttribPointer(gl.getAttribLocation(program2, "p"), 2, gl.FLOAT, false, 0, 0);
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const at = {};
+  for (const name of BEND_UNIFORMS) at[name] = gl.getUniformLocation(program2, name);
+  return { program: program2, buffer, texture, at };
+}
+var handBack = (e) => e.preventDefault();
+function createBend(frame, viewport, canvases, tuned, again, vertical) {
+  const sheet = document.createElement("canvas");
+  const pen = sheet.getContext("2d");
+  if (!pen) return null;
+  const sides = [];
+  const free = () => {
+    for (const { canvas, gl, made } of sides) {
+      if (made) {
+        gl.deleteProgram(made.program);
+        gl.deleteBuffer(made.buffer);
+        gl.deleteTexture(made.texture);
+      }
+      if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  };
+  for (const canvas of canvases) {
+    const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
+    if (!gl) {
+      free();
+      return null;
+    }
+    canvas.addEventListener("webglcontextlost", handBack);
+    const made = gl.isContextLost() ? null : buildBend(gl);
+    sides.push({ canvas, gl, made, version: -1 });
+    if (!made && !gl.isContextLost()) {
+      free();
+      return null;
+    }
+  }
+  let ratio = 1;
+  let cell = { w: 0, h: 0 };
+  let cols = 1;
+  let version = 0;
+  let stale = true;
+  let depth = 0;
+  let room2 = 0;
+  let ready = false;
+  let dead = false;
+  const late = () => {
+    if (dead) return;
+    stale = true;
+    again();
+  };
+  const picture = (items) => {
+    const first = items[0].getBoundingClientRect();
+    ratio = Math.min(2, window.devicePixelRatio || 1);
+    cell = { w: Math.ceil(first.width * ratio), h: Math.ceil(first.height * ratio) };
+    if (!cell.w || !cell.h) return false;
+    cols = Math.max(1, Math.min(items.length, Math.floor(4096 / (cell.w + GUTTER * 2))));
+    sheet.width = cols * (cell.w + GUTTER * 2);
+    sheet.height = Math.ceil(items.length / cols) * (cell.h + GUTTER * 2);
+    items.forEach((item, i) => {
+      const face = item.firstElementChild;
+      const was = face ? [face.style.scale, face.style.opacity, face.style.translate] : null;
+      if (face) [face.style.scale, face.style.opacity, face.style.translate] = ["1", "1", "none"];
+      const x = i % cols * (cell.w + GUTTER * 2) + GUTTER;
+      const y = Math.floor(i / cols) * (cell.h + GUTTER * 2) + GUTTER;
+      pen.save();
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.beginPath();
+      pen.rect(x, y, cell.w, cell.h);
+      pen.clip();
+      pen.setTransform(ratio, 0, 0, ratio, x, y);
+      drawDom(pen, item, { origin: item.getBoundingClientRect(), onStale: late });
+      pen.restore();
+      if (face && was) [face.style.scale, face.style.opacity, face.style.translate] = was;
+    });
+    version++;
+    stale = false;
+    return true;
+  };
+  const show = (on) => {
+    if (on === ready) return;
+    ready = on;
+    frame.toggleAttribute("data-glass-carousel-bent", on);
+  };
+  const gone = () => {
+    for (const side of sides) if (side.gl.isContextLost()) side.made = null;
+    show(false);
+  };
+  const back = () => {
+    for (const side of sides) {
+      if (side.made || side.gl.isContextLost()) continue;
+      side.made = buildBend(side.gl);
+      side.version = -1;
+    }
+    stale = true;
+    again();
+  };
+  for (const { canvas } of sides) {
+    canvas.addEventListener("webglcontextlost", gone);
+    canvas.addEventListener("webglcontextrestored", back);
+  }
+  const paint = (items, slides3) => {
+    if (dead || sides.some((side) => !side.made)) return false;
+    if (!items.length || items.length > BENT) return false;
+    const box = viewport.getBoundingClientRect();
+    const outer = frame.getBoundingClientRect();
+    const slide = slides3[0];
+    const [along2, across, length] = vertical ? [box.height, box.width, slide?.h] : [box.width, box.height, slide?.w];
+    if (!along2 || !length) return false;
+    if (stale && !picture(items)) return false;
+    const { push, reach, swell, swellReach, bow, depth: reaches, split } = tuned();
+    const full = Math.max(1, reach * reaches * length);
+    const room = Math.max(0, Math.floor((along2 - length) / 2));
+    const now2 = Math.min(Math.round(full), room);
+    if (now2 < 8) return false;
+    const bent = Math.round(now2 * (1 - MEET));
+    const by = bent / full;
+    const pad = Math.max(16, Math.ceil(across * swell / 2) + 2);
+    if (now2 !== depth || pad !== room2 || !ready) {
+      depth = now2;
+      room2 = pad;
+      frame.style.setProperty("--glass-carousel-bend", `${bent}px`);
+      frame.style.setProperty("--glass-carousel-meet", `${now2}px`);
+      frame.style.setProperty("--glass-carousel-pad", `${pad}px`);
+    }
+    sides.forEach((side, n) => {
+      const { canvas, gl, made } = side;
+      if (!made) return;
+      const { at } = made;
+      const deep = Math.round(now2 * ratio);
+      const wide = Math.round((across + pad * 2) * ratio);
+      const [w, h] = vertical ? [wide, deep] : [deep, wide];
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        canvas.style.width = `${w / ratio}px`;
+        canvas.style.height = `${h / ratio}px`;
+      }
+      gl.viewport(0, 0, w, h);
+      const x = n === 0 ? 0 : along2 - now2;
+      const [left2, top] = vertical ? [-pad, x] : [x, -pad];
+      canvas.style.left = `${box.left - outer.left + left2}px`;
+      canvas.style.top = `${box.top - outer.top + top}px`;
+      if (side.version !== version) {
+        side.version = version;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      }
+      gl.uniform2f(at.uOrigin, left2, top);
+      gl.uniform2f(at.uWindow, along2, across);
+      gl.uniform1f(at.uTurn, vertical ? 1 : 0);
+      gl.uniform2f(at.uAtlas, sheet.width, sheet.height);
+      gl.uniform2f(at.uCell, cell.w, cell.h);
+      gl.uniform1f(at.uRatio, ratio);
+      gl.uniform1f(at.uCanvas, h);
+      gl.uniform1f(at.uDepth, bent);
+      gl.uniform1f(at.uMeet, now2);
+      gl.uniform1f(at.uPush, push * length * by);
+      gl.uniform1f(at.uReach, reach * length * by);
+      gl.uniform1f(at.uSwell, swell);
+      gl.uniform1f(at.uSwellReach, swellReach * length * by);
+      gl.uniform1f(at.uBow, bow);
+      gl.uniform1f(at.uSplit, split);
+      gl.uniform1f(at.uCols, cols);
+      gl.uniform1i(at.uCount, slides3.length);
+      gl.uniform4fv(at.uBox, slides3.flatMap((b) => [b.x + b.w / 2 - box.left, b.y + b.h / 2 - box.top, b.w * b.scale / 2, b.h * b.scale / 2]));
+      gl.uniform2fv(at.uLook, slides3.flatMap((b, i) => [b.opacity, i]));
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
+    return true;
+  };
+  return {
+    /** What the slides show may have changed: picture them again at the next draw. */
+    retake: () => stale = true,
+    /** Draws the ends, or shows the slides themselves there when it cannot (no room for the glass, more slides than it draws, a context the browser took). */
+    draw(items, slides3) {
+      const drawn = paint(items, slides3);
+      show(drawn);
+      return drawn;
+    },
+    remove() {
+      show(false);
+      dead = true;
+      for (const { canvas } of sides) {
+        canvas.removeEventListener("webglcontextlost", gone);
+        canvas.removeEventListener("webglcontextrestored", back);
+      }
+      free();
+    }
+  };
+}
+var rides = () => {
+  const { from, to, scale, blur } = CAROUSEL.arrive.icon;
+  const focus = `clamp(0, (var(--glass-drop-out, 1) - ${from}) / ${to - from}, 1)`;
+  return { opacity: focus, scale: `calc(${scale} + ${1 - scale} * ${focus})`, filter: `blur(calc((1 - ${focus}) * ${blur}px))` };
+};
+function slides(viewport, content, holder, start, end, controller, vertical, bent, tuned) {
+  const root = viewport?.closest("[data-glass-carousel]");
+  if (!root) return null;
+  let frame = 0;
+  let until = 0;
+  let live = true;
+  let down = null;
+  const glass = bent && start && end ? createBend(holder, viewport, [start, end], tuned, () => touch(), vertical) : null;
+  const slides3 = () => Array.from(content.querySelectorAll(":scope > [data-glass-carousel-item]"));
+  let shift = 0;
+  let shiftSpeed = 0;
+  let gap = 0;
+  let gapSpeed = 0;
+  let gliding = false;
+  let aim2 = -1;
+  let before = [];
+  let wasMode = "rest";
+  let pressed = false;
+  let dragged = false;
+  let last = 0;
+  const free = viewport.style.scrollSnapType === "none";
+  const ease3 = (x, v, dt) => {
+    const w = CAROUSEL.glide;
+    const c = v + w * x;
+    const fall = Math.exp(-w * dt);
+    return [(x + c * dt) * fall, (v - w * c * dt) * fall];
+  };
+  const glide = (boxes, middle) => {
+    const now2 = performance.now();
+    const dt = last ? Math.min(0.1, (now2 - last) / 1e3) : 0;
+    last = now2;
+    const holding = pressed || viewport.hasAttribute("data-dragging");
+    if (viewport.hasAttribute("data-dragging")) dragged = true;
+    const mode = holding ? "held" : !free && viewport.style.scrollSnapType === "none" ? "spring" : "rest";
+    const offs = boxes.map((r) => (vertical ? r.top + r.height / 2 : r.left + r.width / 2) - middle);
+    const page = controller.getPage() - 1;
+    const off = offs[page] ?? 0;
+    if (mode === "spring" && (wasMode !== "spring" || page !== aim2)) {
+      if (wasMode !== "spring") gliding = wasMode === "rest" || !dragged;
+      gap = (before[page] ?? off) + shift;
+      gapSpeed = shiftSpeed;
+      aim2 = page;
+    }
+    before = offs;
+    if (mode === "held" && wasMode !== "held") dragged = false;
+    if (mode === "held") {
+      shiftSpeed = 0;
+    } else if (mode === "spring" && gliding) {
+      ;
+      [gap, gapSpeed] = ease3(gap, gapSpeed, dt);
+      shift = gap - off;
+      shiftSpeed = gapSpeed;
+    } else {
+      ;
+      [shift, shiftSpeed] = ease3(shift, shiftSpeed, dt);
+      if (Math.abs(shift) < 0.05 && Math.abs(shiftSpeed) < 1) shift = shiftSpeed = 0;
+    }
+    if (mode === "rest" && shift === 0) last = 0;
+    wasMode = mode;
+    return shift;
+  };
+  const glides = () => shift !== 0 || shiftSpeed !== 0;
+  const place2 = () => {
+    const items = slides3();
+    if (!items.length) return;
+    const box = viewport.getBoundingClientRect();
+    if (!(vertical ? box.height : box.width)) return;
+    const middle = vertical ? box.top + box.height / 2 : box.left + box.width / 2;
+    const gaps = getComputedStyle(content);
+    const between = parseFloat(vertical ? gaps.rowGap : gaps.columnGap) || 0;
+    const boxes = items.map((item) => item.getBoundingClientRect());
+    const by = glide(boxes, middle);
+    const bent2 = boxes.map((r) => {
+      const [from, size3] = vertical ? [r.top, r.height] : [r.left, r.width];
+      const far = Math.min(1, Math.abs((from + by + size3 / 2 - middle) / (size3 + between || 1)));
+      return { x: vertical ? r.left : r.left + by, y: vertical ? r.top + by : r.top, w: r.width, h: r.height, scale: 1 - (1 - CAROUSEL.scale) * far, opacity: 1 - (1 - CAROUSEL.dim) * far };
+    });
+    const slid = by ? vertical ? `0 ${by.toFixed(2)}px` : `${by.toFixed(2)}px 0` : "";
+    items.forEach((item, i) => {
+      const face = item.firstElementChild;
+      if (!face) return;
+      face.style.scale = bent2[i].scale.toFixed(4);
+      face.style.opacity = bent2[i].opacity.toFixed(4);
+      if (face.style.translate !== slid) face.style.translate = slid;
+    });
+    glass?.draw(items, bent2);
+  };
+  const step2 = () => {
+    place2();
+    frame = performance.now() < until || glides() ? requestAnimationFrame(step2) : 0;
+  };
+  const touch = () => {
+    if (!live) return;
+    until = performance.now() + CAROUSEL.watch;
+    if (!frame) frame = requestAnimationFrame(step2);
+  };
+  const onDown = (e) => {
+    down = { x: e.clientX, y: e.clientY };
+    pressed = true;
+    touch();
+  };
+  const onUp = () => {
+    pressed = false;
+    touch();
+  };
+  const onMove = (e) => {
+    if (e.buttons) touch();
+  };
+  const onClick = (e) => {
+    const from = down;
+    down = null;
+    if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > CAROUSEL.slop) return;
+    const hit = slides3().findIndex((item) => {
+      const r = item.getBoundingClientRect();
+      return vertical ? e.clientY >= r.top + shift && e.clientY <= r.bottom + shift : e.clientX >= r.left + shift && e.clientX <= r.right + shift;
+    });
+    if (hit >= 0 && hit + 1 !== controller.getPage()) controller.setPage(hit + 1);
+  };
+  viewport.addEventListener("scroll", touch, { passive: true });
+  viewport.addEventListener("pointerdown", onDown, { passive: true });
+  viewport.addEventListener("pointermove", onMove, { passive: true });
+  viewport.addEventListener("click", onClick);
+  window.addEventListener("pointerup", onUp, { passive: true });
+  window.addEventListener("pointercancel", onUp, { passive: true });
+  const moved = new MutationObserver(() => {
+    place2();
+    touch();
+  });
+  moved.observe(root, { attributes: true, attributeFilter: ["style"] });
+  moved.observe(content, { attributes: true, attributeFilter: ["style"] });
+  const grown = new MutationObserver(() => {
+    glass?.retake();
+    touch();
+  });
+  grown.observe(content, { childList: true, subtree: true });
+  const sizeOf = () => {
+    const r = viewport.getBoundingClientRect();
+    return `${r.width} ${r.height}`;
+  };
+  let size2 = sizeOf();
+  const sized = new ResizeObserver(() => {
+    const next2 = sizeOf();
+    if (next2 === size2) return;
+    size2 = next2;
+    glass?.retake();
+    touch();
+  });
+  sized.observe(viewport);
+  const written = new MutationObserver(() => {
+    glass?.retake();
+    touch();
+  });
+  if (glass) {
+    written.observe(content, { characterData: true, subtree: true });
+    written.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    if (document.fonts && document.fonts.status !== "loaded")
+      document.fonts.ready.then(() => {
+        glass.retake();
+        touch();
+      });
+  }
+  place2();
+  touch();
+  const redraw = () => {
+    place2();
+    touch();
+  };
+  const stop = () => {
+    live = false;
+    cancelAnimationFrame(frame);
+    viewport.removeEventListener("scroll", touch);
+    viewport.removeEventListener("pointerdown", onDown);
+    viewport.removeEventListener("pointermove", onMove);
+    viewport.removeEventListener("click", onClick);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    moved.disconnect();
+    grown.disconnect();
+    sized.disconnect();
+    written.disconnect();
+    glass?.remove();
+  };
+  return { redraw, stop };
+}
+
+// js/carousel.ts
+var ROOT2 = "ui-carousel[data-glass-carousel]";
+var COLUMN = "[data-glass-carousel-arrives]";
+var PLAY = "[data-glass-carousel-play]";
+var PILL = "ui-carousel-indicator-group[data-glass-host]";
+var TWIN = "[data-glass-carousel-twin]";
+var CAROUSEL_ATTRIBUTES = [
+  "orientation",
+  "data-glass-carousel-slide",
+  "data-glass-carousel-height",
+  "data-glass-carousel-fade",
+  "data-glass-carousel-edge",
+  "data-glass-carousel-blur",
+  "data-glass-carousel-bend",
+  "data-glass-carousel-play-label",
+  "data-glass-carousel-pause-label"
+];
+var CAROUSEL_CSS2 = `${CAROUSEL_CSS}
+${PLAY}:not([data-playing]) [data-glass-carousel-icon=pause],${PLAY}[data-playing] [data-glass-carousel-icon=play]{display:none}
+`;
+var carousels = /* @__PURE__ */ new Map();
+var arrivals = /* @__PURE__ */ new Map();
+var arrived = /* @__PURE__ */ new WeakSet();
+var verticalOf = (root) => root.getAttribute("orientation") === "vertical";
+function writeRoot(root, vertical) {
+  const slide = root.dataset.glassCarouselSlide || (vertical ? "min(60cqh, 308px)" : "min(72cqw, 308px)");
+  if (root.style.getPropertyValue("--glass-carousel-slide") !== slide) root.style.setProperty("--glass-carousel-slide", slide);
+  const height2 = vertical ? root.dataset.glassCarouselHeight || "32rem" : "";
+  if (root.style.height !== height2) root.style.height = height2;
+}
+function writeFrame(frame, vertical) {
+  const fade3 = frame.dataset.glassCarouselFade !== "false";
+  const bent = frame.hasAttribute("data-glass-carousel-bend");
+  const edge = frame.dataset.glassCarouselEdge || (vertical ? CAROUSEL.edge.replace(/cqw/g, "cqh") : CAROUSEL.edge);
+  const said = Number.parseFloat(frame.dataset.glassCarouselBlur ?? "");
+  const blur = Number.isFinite(said) ? Math.max(0, said) : CAROUSEL.blur;
+  const pad = bent ? "var(--glass-carousel-pad, 1rem)" : "1rem";
+  const room = fade3 && blur > 0 ? `max(${pad}, ${Math.ceil(blur * 2.5)}px)` : pad;
+  const roomy = fade3 || bent;
+  const st = frame.style;
+  const mask = roomy && fade3 ? fadeOf(edge, vertical) : "";
+  st.setProperty("mask-image", mask);
+  st.setProperty("-webkit-mask-image", mask);
+  const [across, along2] = vertical ? ["inline", "block"] : ["block", "inline"];
+  st.setProperty(`margin-${across}`, roomy ? `calc(${room} * -1)` : "");
+  st.setProperty(`padding-${across}`, roomy ? room : "");
+  st.setProperty(`margin-${along2}`, "");
+  st.setProperty(`padding-${along2}`, "");
+  for (const end of frame.querySelectorAll(":scope > [data-glass-carousel-blur-end]")) {
+    const side = vertical ? end.dataset.glassCarouselBlurEnd === "end" ? "bottom" : "top" : end.dataset.glassCarouselBlurEnd === "end" ? "right" : "left";
+    const es = end.style;
+    for (const s of ["top", "bottom", "left", "right"]) es.setProperty(s, s === side ? "0" : "");
+    es.setProperty(vertical ? "height" : "width", edge);
+    es.setProperty(vertical ? "width" : "height", "");
+    es.display = fade3 && blur > 0 ? "" : "none";
+    Array.from(end.children).forEach((layer, i) => {
+      const n = CAROUSEL.layers;
+      const m = `linear-gradient(to ${side}, transparent ${i / n * 100}%, black ${(i + 1) / n * 100}%)`;
+      const filter = `blur(${blur / 2 ** (n - 1 - i)}px)`;
+      const ls = layer.style;
+      ls.setProperty("mask-image", m);
+      ls.setProperty("-webkit-mask-image", m);
+      ls.setProperty("backdrop-filter", filter);
+      ls.setProperty("-webkit-backdrop-filter", filter);
+    });
+  }
+}
+function bendOf(frame) {
+  const written = frame?.getAttribute("data-glass-carousel-bend") ?? "";
+  let own = {};
+  try {
+    own = written ? JSON.parse(written) : {};
+  } catch {
+    own = {};
+  }
+  return [{ ...CAROUSEL.bend, ...own }, written];
+}
+function controllerOf(root) {
+  const api = () => root.api;
+  return { getPage: () => api()?.getPage() ?? 1, setPage: (page) => api()?.setPage(page) };
+}
+function play(root, bound) {
+  for (const button of root.querySelectorAll(PLAY)) {
+    const playing2 = button.hasAttribute("data-playing");
+    const label = playing2 ? button.dataset.glassCarouselPauseLabel : button.dataset.glassCarouselPlayLabel;
+    if (label && button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+    const was = bound.playing.get(button);
+    if (was !== void 0 && was !== playing2) {
+      for (const icon of button.querySelectorAll("[data-glass-carousel-icon]")) if (!icon.hasAttribute("data-glass-in")) icon.setAttribute("data-glass-in", "");
+    }
+    bound.playing.set(button, playing2);
+  }
+}
+function standUp(root, bound, vertical) {
+  const pill = vertical ? root.querySelector(PILL) : null;
+  if (pill === bound.pill) return;
+  bound.sized?.disconnect();
+  bound.sized = null;
+  bound.pill = pill;
+  if (!pill) return;
+  const read3 = () => {
+    const canvas = pill.querySelector(":scope > canvas[data-glass-layer]");
+    const wide = String(pill.offsetWidth || 48);
+    if (canvas && canvas.getAttribute("data-layer-rest-height") !== wide) canvas.setAttribute("data-layer-rest-height", wide);
+  };
+  read3();
+  bound.sized = new ResizeObserver(read3);
+  bound.sized.observe(pill);
+}
+var bodyOf = (column, steps) => column.querySelector(steps ? TWIN : PILL);
+function playBefore(column) {
+  const before = column.querySelector(PILL)?.previousElementSibling;
+  return before?.matches("ui-carousel-play-toggle") ? before.querySelector(PLAY) : null;
+}
+function placeDrop(column, steps) {
+  const pill = bodyOf(column, steps);
+  const drop = pill?.querySelector(":scope > [data-glass-drop]");
+  const marked = column.querySelectorAll("[data-glass-carousel-step]");
+  if (steps && pill && marked.length === 2) {
+    const [from, at] = [column.getBoundingClientRect(), marked[1].getBoundingClientRect()];
+    pill.style.left = `${at.left - from.left - column.clientLeft}px`;
+    pill.style.top = `${at.top - from.top - column.clientTop}px`;
+    pill.style.width = `${at.width}px`;
+    pill.style.height = `${at.height}px`;
+  }
+  const button = steps ? marked[0] : playBefore(column);
+  if (pill && drop && button) {
+    const [from, at] = [pill.getBoundingClientRect(), button.getBoundingClientRect()];
+    drop.style.left = `${at.left - from.left - pill.clientLeft}px`;
+    drop.style.top = `${at.top - from.top - pill.clientTop}px`;
+    drop.style.width = `${at.width}px`;
+    drop.style.height = `${at.height}px`;
+  }
+  pill?.dispatchEvent(new Event("glass-measure"));
+}
+function stage(column, steps, to) {
+  const layer = bodyOf(column, steps)?.querySelector(":scope > canvas");
+  const budding = to !== "done" && column.hasAttribute("data-glass-carousel-buds");
+  if (layer) {
+    if (budding) {
+      if (layer.getAttribute("data-layer-droplet") !== to) layer.setAttribute("data-layer-droplet", to);
+    } else layer.removeAttribute("data-layer-droplet");
+  }
+  placeDrop(column, steps);
+}
+function letGo(column, steps) {
+  const pill = bodyOf(column, steps);
+  const drop = pill?.querySelector(":scope > [data-glass-drop]");
+  if (steps && pill) pill.style.visibility = "hidden";
+  if (drop) drop.style.visibility = "hidden";
+  drop?.removeAttribute("data-glass-drop");
+  column.removeAttribute("data-glass-carousel-buds");
+  for (const host of column.querySelectorAll("[data-glass-host]")) host.dispatchEvent(new Event("glass-measure"));
+  stage(column, steps, "done");
+  if (steps && pill) {
+    pill.querySelector(":scope > canvas")?.removeAttribute("data-glass-layer");
+    pill.style.display = "none";
+  }
+}
+function arrive(column) {
+  if (arrivals.has(column) || arrived.has(column)) return;
+  const steps = column.dataset.glassCarouselArrives === "steps";
+  const arrival = { steps, seen: null, timer: 0 };
+  arrivals.set(column, arrival);
+  const bud = steps ? column.querySelectorAll("[data-glass-carousel-step]").length === 2 : !!playBefore(column);
+  column.setAttribute("data-glass-carousel-arriving", "");
+  if (bud) column.setAttribute("data-glass-carousel-buds", steps ? "steps" : "dots");
+  const pill = bodyOf(column, steps);
+  const drop = pill?.querySelector(":scope > [data-glass-carousel-drop]");
+  if (bud && drop) {
+    drop.setAttribute("data-glass-drop", drop.dataset.glassCarouselDrop || "beside");
+    drop.style.visibility = "";
+  }
+  if (steps && bud && pill) {
+    pill.style.visibility = pill.style.display = "";
+    pill.querySelector(":scope > canvas")?.setAttribute("data-glass-layer", "");
+  }
+  for (const ride of column.querySelectorAll("[data-glass-carousel-rides]")) for (const [k, v] of Object.entries(rides())) ride.style.setProperty(k, v);
+  stage(column, steps, bud ? "merged" : "done");
+  let begun = false;
+  const clear = () => {
+    column.style.translate = column.style.opacity = column.style.transition = "";
+  };
+  const done = () => {
+    arrivals.delete(column);
+    arrived.add(column);
+    clear();
+    column.removeAttribute("data-glass-carousel-arriving");
+    letGo(column, steps);
+    window.clearTimeout(arrival.timer);
+    const tell = (more) => {
+      for (const host of column.querySelectorAll("[data-glass-host]")) host.dispatchEvent(new Event("glass-measure"));
+      if (more > 0) arrival.timer = window.setTimeout(tell, 240, more - 1);
+    };
+    arrival.timer = window.setTimeout(tell, 240, 1);
+  };
+  const begin = () => {
+    if (begun) return;
+    begun = true;
+    arrival.seen?.disconnect();
+    const engine2 = getGlassEngine();
+    if (!engine2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      letGo(column, steps);
+      column.style.transition = "opacity 300ms ease";
+      column.style.opacity = "1";
+      arrival.timer = window.setTimeout(done, 320);
+      return;
+    }
+    const { rise, spring: spring2, part: part2 } = CAROUSEL.arrive;
+    const up = { x: 1, v: 0 };
+    const body = { x: 0, v: 0 };
+    const out = { x: 0, v: 0 };
+    let parted = !bud;
+    let clock = 0;
+    let rested = 0;
+    const write2 = () => {
+      column.style.translate = `0 ${(up.x * rise).toFixed(2)}px`;
+      column.style.opacity = Math.min(1, Math.max(0, (1 - up.x) / 0.6)).toFixed(3);
+    };
+    write2();
+    arrival.stop = engine2.drive((dt) => {
+      stepSpring(up, 0, spring2, dt);
+      write2();
+      if (!parted && Math.abs(up.x) < part2) {
+        parted = true;
+        stage(column, steps, "apart");
+      }
+      if (parted && bud) {
+        clock += dt;
+        stepSpring(body, 1, SPRINGS.budBody, dt);
+        if (clock >= BUD.wait) stepSpring(out, 1, SPRINGS.budOut, dt);
+      }
+      const still2 = (s, to) => Math.abs(s.x - to) < 2e-3 && Math.abs(s.v) < 0.02;
+      const all = still2(up, 0) && parted && (!bud || still2(body, 1) && still2(out, 1));
+      rested = all ? rested + dt : 0;
+      if (rested < 0.1) return true;
+      done();
+      return false;
+    });
+    followGlass(column);
+  };
+  arrival.seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && begin(), { threshold: 0.6 });
+  arrival.seen.observe(column);
+}
+function leave(column) {
+  const arrival = arrivals.get(column);
+  if (!arrival) return;
+  arrivals.delete(column);
+  arrival.seen?.disconnect();
+  arrival.stop?.();
+  window.clearTimeout(arrival.timer);
+  column.style.translate = column.style.opacity = column.style.transition = "";
+}
+function unbind2(root) {
+  const bound = carousels.get(root);
+  if (!bound) return;
+  carousels.delete(root);
+  cancelAnimationFrame(bound.later);
+  bound.handle?.stop();
+  bound.watch.disconnect();
+  bound.sized?.disconnect();
+}
+function carouselsIn(node, into) {
+  if (node instanceof HTMLElement) {
+    const root = node.closest(ROOT2);
+    if (root) into.add(root);
+    for (const r of node.querySelectorAll(ROOT2)) into.add(r);
+  }
+  for (const root of carousels.keys()) if (!root.isConnected) into.add(root);
+}
+function carouselAround(node, into) {
+  if (node instanceof Element) {
+    const root = node.closest(ROOT2);
+    if (root) into.add(root);
+  }
+}
+function syncCarousel(root) {
+  for (const column of arrivals.keys()) if (!column.isConnected) leave(column);
+  if (!root.isConnected || !root.matches(ROOT2)) return unbind2(root);
+  let bound = carousels.get(root);
+  if (!bound) {
+    const made = {
+      viewport: null,
+      content: null,
+      frame: null,
+      canvases: [],
+      vertical: false,
+      bent: false,
+      bend: CAROUSEL.bend,
+      bendKey: "",
+      handle: null,
+      later: 0,
+      playing: /* @__PURE__ */ new WeakMap(),
+      watch: new MutationObserver(() => play(root, made)),
+      pill: null,
+      sized: null
+    };
+    made.watch.observe(root, { subtree: true, attributes: true, attributeFilter: ["data-playing"] });
+    carousels.set(root, made);
+    bound = made;
+  }
+  const vertical = verticalOf(root);
+  writeRoot(root, vertical);
+  const frame = root.querySelector(":scope > [data-glass-carousel-frame]");
+  if (frame) writeFrame(frame, vertical);
+  const viewport = frame?.querySelector("ui-carousel-viewport") ?? null;
+  const content = viewport?.querySelector("ui-carousel-content") ?? null;
+  const canvases = frame ? Array.from(frame.querySelectorAll(":scope > canvas[data-glass-carousel-glass]")) : [];
+  const [bend, bendKey] = bendOf(frame);
+  const bent = !!frame?.hasAttribute("data-glass-carousel-bend") && canvases.length === 2;
+  bound.bend = bend;
+  const same = bound.viewport === viewport && bound.content === content && bound.frame === frame && bound.vertical === vertical && bound.bent === bent && bound.canvases.length === canvases.length && bound.canvases.every((c, i) => c === canvases[i]);
+  if (!same) {
+    Object.assign(bound, { viewport, content, frame, canvases, vertical, bent, bendKey });
+    bound.handle?.stop();
+    bound.handle = null;
+    cancelAnimationFrame(bound.later);
+    const b = bound;
+    if (viewport && content && frame)
+      b.later = requestAnimationFrame(() => {
+        b.later = 0;
+        if (viewport.isConnected) b.handle = slides(viewport, content, frame, canvases[0] ?? null, canvases[1] ?? null, controllerOf(root), vertical, bent, () => b.bend);
+      });
+  } else if (bendKey !== bound.bendKey) {
+    bound.bendKey = bendKey;
+    bound.handle?.redraw();
+  }
+  for (const column of root.querySelectorAll(COLUMN)) arrive(column);
+  play(root, bound);
+  standUp(root, bound, vertical);
+}
+
+// js/date-reel.ts
+init_engine();
+
+// js/date-reel-engine.ts
+init_engine();
+var DATE_REEL = {
+  row: 36,
+  angle: 20 * Math.PI / 180,
+  radius: 3.36,
+  depth: 4,
+  fade: 1.5,
+  drag: 42,
+  friction: 3,
+  spring: { omega: 17.5, zeta: 1.04 },
+  set: { omega: 12.75, zeta: 1.04 },
+  stretch: { limit: 3, resistance: 0.5 },
+  wheel: 60,
+  wheelSpring: { omega: 52.5, zeta: 1.18 },
+  stagger: 0.07,
+  intro: 6,
+  reveal: { duration: 0.36, ease: "cubic-bezier(.22,1,.36,1)", turn: 0.12 }
+};
+var SIDE = 5;
+var NODES = SIDE * 2 + 1;
+var onPageLang = (change) => {
+  const watch = new MutationObserver(change);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  return () => watch.disconnect();
+};
+var fade = (order) => `opacity ${DATE_REEL.reveal.duration}s ${DATE_REEL.reveal.ease} ${order * DATE_REEL.stagger}s`;
+var mod = (a, n) => (a % n + n) % n;
+var pad2 = (v) => String(v).padStart(2, "0");
+var daysIn = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+var index = (spec, value) => Math.round((value - spec.min) / spec.step);
+var valueAt = (spec, i) => spec.min + (spec.cyclic ? mod(i, spec.count) : Math.max(0, Math.min(spec.count - 1, i))) * spec.step;
+function compose(segments, mode, change) {
+  const now2 = /* @__PURE__ */ new Date();
+  const f = {};
+  for (const s of segments) if (s.editable) f[s.type] = change[s.type] ?? s.value ?? void 0;
+  const has = (t) => segments.some((s) => s.type === t);
+  const twelve = has("dayPeriod");
+  const hour24 = !has("hour") ? 0 : twelve ? (f.hour ?? (now2.getHours() % 12 || 12)) % 12 + ((f.dayPeriod ?? (now2.getHours() >= 12 ? 1 : 0)) === 1 ? 12 : 0) : f.hour ?? now2.getHours();
+  let time = `${pad2(hour24)}:${pad2(f.minute ?? 0)}`;
+  if (has("second")) time += `:${pad2(f.second ?? 0)}`;
+  if (mode === "time") return time;
+  const year = f.year ?? now2.getFullYear();
+  const month = f.month ?? now2.getMonth() + 1;
+  const day = Math.min(f.day ?? now2.getDate(), daysIn(year, month));
+  const date = `${String(year).padStart(4, "0")}-${pad2(month)}-${pad2(day)}`;
+  return mode === "date" ? date : `${date}T${time}`;
+}
+function nowValue(mode, step2) {
+  const d = /* @__PURE__ */ new Date();
+  d.setMinutes(Math.round(d.getMinutes() / step2) * step2, 0, 0);
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  return mode === "time" ? time : mode === "date" ? date : `${date}T${time}`;
+}
+var Reels = class {
+  reels = /* @__PURE__ */ new Map();
+  raf = 0;
+  last = 0;
+  reduced = false;
+  commit = () => {
+  };
+  /** When a key last went down in a reel: a value that changes just after it is the key's. */
+  keyAt = -Infinity;
+  wake() {
+    if (this.raf || typeof window === "undefined") return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+  frame = (now2) => {
+    this.raf = 0;
+    const dt = Math.min(0.05, Math.max(0, (now2 - this.last) / 1e3));
+    this.last = now2;
+    let moving = false;
+    for (const reel of this.reels.values()) {
+      if (this.step(reel, dt)) moving = true;
+      this.draw(reel);
+    }
+    if (moving) this.wake();
+  };
+  /** Sends a reel to an entry on the spring, from where it is and as fast as it goes. */
+  settle(reel, target, { commit = false, wait: wait2 = 0, pace = DATE_REEL.spring } = {}) {
+    reel.target = target;
+    reel.pace = pace;
+    reel.commit = commit;
+    reel.wait = wait2;
+    reel.motion = "spring";
+    reel.spring.x = reel.pos;
+    if (this.reduced) reel.wait = 0;
+    this.wake();
+  }
+  /** The entry a reel would land on from where it is, going `delta` entries on (clamped when it ends). */
+  land(reel, at) {
+    const i = Math.round(at);
+    return reel.spec.cyclic ? i : Math.max(0, Math.min(reel.spec.count - 1, i));
+  }
+  step(reel, dt) {
+    if (reel.motion === "rest" || reel.motion === "drag") return false;
+    if (reel.wait > 0) {
+      reel.wait -= dt;
+      return true;
+    }
+    if (this.reduced) {
+      reel.pos = reel.target;
+      return this.rest(reel);
+    }
+    if (reel.motion === "glide") {
+      const left2 = (reel.target - reel.pos) * Math.exp(-reel.rate * dt);
+      reel.pos = reel.target - left2;
+      reel.spring.v = reel.rate * left2;
+      if (Math.abs(left2) < 2e-3) {
+        reel.pos = reel.target;
+        return this.rest(reel);
+      }
+      return true;
+    }
+    if (reel.motion === "wheel") {
+      reel.wheelIdle += dt;
+      if (reel.wheelIdle > 0.15) reel.wheelTarget = this.land(reel, reel.wheelTarget);
+      const moving2 = stepSpring(reel.spring, reel.wheelTarget, DATE_REEL.wheelSpring, dt);
+      reel.pos = reel.spring.x;
+      if (!moving2 && reel.wheelIdle > 0.15) {
+        reel.target = reel.wheelTarget;
+        return this.rest(reel);
+      }
+      return true;
+    }
+    const moving = stepSpring(reel.spring, reel.target, reel.pace, dt);
+    reel.pos = reel.spring.x;
+    return moving || !this.rest(reel);
+  }
+  /** The reel has landed: keep its position small, and hand UI SDK the entry if the user turned it there. */
+  rest(reel) {
+    const { spec } = reel;
+    reel.motion = "rest";
+    reel.spring.v = 0;
+    if (spec.cyclic) {
+      const wrapped = mod(reel.target, spec.count);
+      reel.pos += wrapped - reel.target;
+      reel.target = wrapped;
+    }
+    reel.spring.x = reel.pos;
+    if (reel.commit) {
+      reel.commit = false;
+      const value = valueAt(spec, reel.target);
+      if (value !== reel.value) {
+        reel.value = value;
+        this.commit(spec.type, value);
+      }
+    }
+    return false;
+  }
+  /** Lays the reel's rows on the drum: up and down a circle, narrowed by perspective, faded as they turn away. */
+  draw(reel) {
+    const { row, angle, radius, depth, fade: fade3 } = DATE_REEL;
+    const R = radius * row;
+    const D = depth * R;
+    const base = Math.round(reel.pos);
+    for (let k = -SIDE; k <= SIDE; k++) {
+      const i = base + k;
+      const slot = mod(i, NODES);
+      const off = i - reel.pos;
+      const theta = off * angle;
+      const inside = reel.spec.cyclic || i >= 0 && i < reel.spec.count;
+      const text3 = inside ? reel.spec.label(valueAt(reel.spec, i)) : "";
+      const visible2 = Math.abs(theta) < Math.PI / 2 - 1e-3;
+      const cos = Math.cos(theta);
+      const p = D / (D + R * (1 - cos));
+      const transform = visible2 ? `translate3d(0px, ${(R * Math.sin(theta)).toFixed(2)}px, 0px) scale(${p.toFixed(4)}, ${(p * cos).toFixed(4)})` : "scale(0)";
+      const opacity = visible2 ? Math.pow(cos, fade3).toFixed(3) : "0";
+      for (const [nodes, lens] of [
+        [reel.drum, false],
+        [reel.lens, true]
+      ]) {
+        const node = nodes[slot];
+        if (!node) continue;
+        if (reel.shown[slot + (lens ? NODES : 0)] !== text3) {
+          node.textContent = text3;
+          reel.shown[slot + (lens ? NODES : 0)] = text3;
+        }
+        node.style.transform = transform;
+        node.style.opacity = lens ? visible2 ? "1" : "0" : opacity;
+      }
+    }
+  }
+};
+function specOf(segment, locale2, step2, years) {
+  const { type } = segment;
+  if (type === "month") {
+    const fmt = new Intl.DateTimeFormat(locale2, { month: "short", timeZone: "UTC" });
+    const names = Array.from({ length: 12 }, (_, m) => fmt.format(Date.UTC(2001, m, 1)));
+    return { type, min: 1, count: 12, step: 1, cyclic: true, label: (v) => names[v - 1] ?? "" };
+  }
+  if (type === "year") return { type, min: years[0], count: years[1] - years[0] + 1, step: 1, cyclic: false, label: String };
+  if (type === "dayPeriod") {
+    const fmt = new Intl.DateTimeFormat(locale2, { hour: "numeric", hour12: true, timeZone: "UTC" });
+    const name = (h) => fmt.formatToParts(Date.UTC(2001, 0, 1, h)).find((p) => p.type === "dayPeriod")?.value ?? (h < 12 ? "AM" : "PM");
+    const names = [name(9), name(21)];
+    return { type, min: 0, count: 2, step: 1, cyclic: false, label: (v) => names[v] ?? "" };
+  }
+  const s = type === "minute" ? step2 : 1;
+  const twoDigits = type === "minute" || type === "second" || type === "hour" && segment.min === 0;
+  return {
+    type,
+    min: segment.min,
+    count: Math.floor((segment.max - segment.min) / s) + 1,
+    step: s,
+    cyclic: true,
+    label: (v) => twoDigits ? pad2(v) : String(v)
+  };
+}
+function reelSegments(reels) {
+  return Array.from(reels.reels.values()).map(
+    (r) => ({ type: r.spec.type, value: r.value, editable: true, key: r.spec.type, text: "", min: r.spec.min, max: r.spec.min + (r.spec.count - 1) * r.spec.step, empty: r.value === null, label: "" })
+  );
+}
+
+// js/date-reel.ts
+var ROOT3 = "[data-glass-date-reel]";
+var INPUT = ":scope > ui-date-input, :scope > ui-time-input";
+var SEGMENT = ":scope > ui-date-input-segment, :scope > ui-time-input-segment";
+var pickers = /* @__PURE__ */ new Map();
+var height = () => 2 * DATE_REEL.radius * DATE_REEL.row;
+function segmentsOf(input) {
+  return [...input.querySelectorAll(SEGMENT)].map((el) => {
+    const key = el.getAttribute("segment") ?? "";
+    const field2 = el.querySelector("input");
+    if (!field2) return { key, type: "literal", text: el.textContent ?? "", value: null, min: 0, max: 0, empty: true, editable: false, label: "" };
+    const now2 = field2.getAttribute("aria-valuenow");
+    const value = now2 === null || now2 === "" ? null : Number(now2);
+    return {
+      key,
+      type: field2.dataset.type ?? key,
+      text: field2.value,
+      value: value === null || Number.isNaN(value) ? null : value,
+      min: Number(field2.getAttribute("aria-valuemin")) || 0,
+      max: Number(field2.getAttribute("aria-valuemax")) || 0,
+      empty: value === null,
+      editable: true,
+      label: field2.getAttribute("aria-label") ?? ""
+    };
+  });
+}
+function yearsOf(input) {
+  const thisYear = (/* @__PURE__ */ new Date()).getFullYear();
+  const min = input.getAttribute("min");
+  const max = input.getAttribute("max");
+  return [min ? Number(min.slice(0, 4)) || thisYear - 100 : thisYear - 100, max ? Number(max.slice(0, 4)) || thisYear + 20 : thisYear + 20];
+}
+var localeOf2 = (root) => root.dataset.locale || document.documentElement.lang || navigator.language;
+function bind2(root) {
+  const input = root.querySelector(INPUT);
+  if (!input) return;
+  const mode = root.dataset.mode || "datetime";
+  const step2 = Number(root.dataset.minuteStep) || 1;
+  const reels = new Reels();
+  const picker = {
+    root,
+    input,
+    mode,
+    step: step2,
+    locale: localeOf2(root),
+    years: yearsOf(input),
+    reels,
+    segments: [],
+    seen: "",
+    columns: /* @__PURE__ */ new Map(),
+    intro: root.dataset.intro === "false" ? "done" : "wait",
+    undo: () => {
+    }
+  };
+  pickers.set(root, picker);
+  reels.commit = (type, v) => {
+    const next2 = compose(picker.segments, picker.mode, { [type]: v });
+    input.api?.setValue(next2);
+  };
+  input.setAttribute("locale", picker.locale);
+  const stopLang = onPageLang(() => {
+    const locale2 = localeOf2(root);
+    if (locale2 === picker.locale) return;
+    picker.locale = locale2;
+    input.setAttribute("locale", locale2);
+    sync(picker);
+  });
+  if (!input.hasAttribute("value") && !input.hasAttribute("default-value") && input.api?.getValue() == null) input.api?.setValue(nowValue(mode, step2));
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const read3 = () => reels.reduced = media.matches;
+  read3();
+  media.addEventListener("change", read3);
+  const watch = new MutationObserver(() => sync(picker));
+  watch.observe(input, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-valuenow", "aria-valuemin", "aria-valuemax", "inputmode", "min", "max"] });
+  let io = null;
+  if (picker.intro === "wait") {
+    root.setAttribute("data-reel-intro", "");
+    io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io?.disconnect();
+        let order = 0;
+        for (const reel of reels.reels.values()) {
+          const { spec } = reel;
+          const to = reel.target;
+          let from = to - DATE_REEL.intro - order;
+          if (!spec.cyclic && from < 0) from = to + DATE_REEL.intro + order < spec.count ? to + DATE_REEL.intro + order : to === 0 ? Math.min(spec.count - 1, 1) : 0;
+          reel.pos = from;
+          reel.motion = "glide";
+          reel.rate = DATE_REEL.friction;
+          reel.wait = order * DATE_REEL.stagger + DATE_REEL.reveal.turn;
+          reel.commit = false;
+          reels.draw(reel);
+          order++;
+        }
+        picker.intro = "play";
+        fades(picker);
+        root.removeAttribute("data-reel-intro");
+        reels.wake();
+      },
+      { threshold: 0.5 }
+    );
+    io.observe(root);
+  }
+  picker.undo = () => {
+    io?.disconnect();
+    watch.disconnect();
+    stopLang();
+    media.removeEventListener("change", read3);
+    reels.stop();
+    for (const column of picker.columns.values()) column.undo();
+    root.removeAttribute("data-reel-intro");
+  };
+  sync(picker);
+}
+function unbind3(root) {
+  pickers.get(root)?.undo();
+  pickers.delete(root);
+}
+function fades(picker) {
+  let order = 0;
+  for (const column of picker.columns.values()) {
+    const transition = fade(picker.intro === "play" ? order : 0);
+    for (const drum of column.el.querySelectorAll(":scope > [data-reel-drum]")) drum.style.transition = transition;
+    order++;
+  }
+}
+function sync(picker) {
+  const { input, reels } = picker;
+  picker.years = yearsOf(input);
+  picker.segments = segmentsOf(input);
+  const band2 = input.querySelector(":scope > [data-reel-band]");
+  if (band2) {
+    band2.style.top = `${height() / 2 - DATE_REEL.row / 2}px`;
+    band2.style.height = `${DATE_REEL.row}px`;
+  }
+  const els = /* @__PURE__ */ new Map();
+  for (const el of input.querySelectorAll(SEGMENT)) {
+    const segment = picker.segments.find((s) => s.key === el.getAttribute("segment"));
+    if (segment?.editable) els.set(el, segment);
+  }
+  for (const [el, column] of picker.columns)
+    if (!els.has(el)) {
+      column.undo();
+      picker.columns.delete(el);
+    }
+  let order = 0;
+  let added = false;
+  for (const [el, segment] of els) {
+    let column = picker.columns.get(el);
+    if (!column) {
+      const made = makeColumn(picker, el, segment);
+      if (!made) continue;
+      column = made;
+      picker.columns.set(el, column);
+      added = true;
+    }
+    el.style.setProperty("--reel-i", String(order++));
+    if (column.field.getAttribute("inputmode") !== "none") column.field.setAttribute("inputmode", "none");
+    keepReel(picker, column, segment);
+  }
+  const types = new Set([...els.values()].map((s) => s.type));
+  for (const type of [...reels.reels.keys()]) if (!types.has(type)) reels.reels.delete(type);
+  if (added) fades(picker);
+  const seen = picker.segments.map((s) => `${s.key}:${s.value}:${s.min}:${s.max}`).join("|") + `|${picker.locale}|${picker.years}`;
+  if (added || seen !== picker.seen) turnToValue(picker);
+  picker.seen = seen;
+}
+function keepReel(picker, column, segment) {
+  const { reels } = picker;
+  const key = `${segment.type}|${segment.min}|${segment.max}|${picker.locale}|${picker.step}|${picker.years[0]}|${picker.years[1]}`;
+  const fresh = !column.spec || column.key !== key;
+  if (fresh) {
+    column.spec = specOf(segment, picker.locale, picker.step, picker.years);
+    column.key = key;
+    size(column);
+  }
+  const spec = column.spec;
+  let reel = reels.reels.get(segment.type);
+  if (reel && reel.el === column.el && reel.spec === spec) return;
+  const raw = segment.value === null ? 0 : index(spec, segment.value);
+  const at = spec.cyclic ? raw : Math.max(0, Math.min(spec.count - 1, raw));
+  if (!reel) {
+    reel = {
+      spec,
+      pos: at,
+      target: at,
+      value: segment.value,
+      motion: "rest",
+      spring: { x: at, v: 0 },
+      pace: DATE_REEL.spring,
+      rate: DATE_REEL.friction,
+      wait: 0,
+      commit: false,
+      wheelTarget: at,
+      wheelIdle: 0,
+      drag: null,
+      el: null,
+      drum: [],
+      lens: [],
+      shown: []
+    };
+    reels.reels.set(segment.type, reel);
+  } else if (reel.spec !== spec) {
+    const resting = reel.motion === "rest";
+    reel.spec = spec;
+    if (resting) reel.pos = reel.target = reel.spring.x = at;
+  }
+  const [drum, lens] = column.el.querySelectorAll(":scope > [data-reel-drum]");
+  reel.el = column.el;
+  reel.drum = Array.from(drum?.children ?? []);
+  reel.lens = Array.from(lens?.children ?? []);
+  reel.shown = [];
+  reels.draw(reel);
+}
+function size(column) {
+  const sizer = column.el.querySelector(":scope > [data-reel-size]");
+  const spec = column.spec;
+  if (!sizer || !spec) return;
+  const labels = Array.from({ length: Math.min(spec.count, 400) }, (_, i) => spec.label(spec.min + i * spec.step));
+  sizer.replaceChildren(
+    ...labels.map((label) => {
+      const span = document.createElement("span");
+      span.className = "col-start-1 row-start-1 whitespace-nowrap";
+      span.textContent = label;
+      return span;
+    })
+  );
+}
+function turnToValue(picker) {
+  const { reels } = picker;
+  const pace = performance.now() - reels.keyAt < 250 ? DATE_REEL.spring : DATE_REEL.set;
+  let order = 0;
+  for (const s of picker.segments) {
+    if (!s.editable) continue;
+    const reel = reels.reels.get(s.type);
+    if (!reel || s.value === null) continue;
+    const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)));
+    const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target;
+    reel.value = s.value;
+    if (want === current) continue;
+    if (reel.motion === "drag") continue;
+    let to = want;
+    if (reel.spec.cyclic) {
+      const n = reel.spec.count;
+      let d = mod(want - current, n);
+      if (d > n / 2) d -= n;
+      to = reel.target + d;
+    }
+    reels.settle(reel, to, { wait: order * DATE_REEL.stagger, pace });
+    order++;
+  }
+}
+function makeColumn(picker, el, segment) {
+  const field2 = el.querySelector(":scope > input");
+  if (!field2) return null;
+  const { reels } = picker;
+  const type = segment.type;
+  const H = height();
+  const row = DATE_REEL.row;
+  el.setAttribute("data-reel", type);
+  el.style.height = `${H}px`;
+  const sizer = el.querySelector(":scope > [data-reel-size]");
+  if (sizer) {
+    sizer.style.height = `${row}px`;
+    sizer.style.lineHeight = `${row}px`;
+    sizer.style.marginTop = `${H / 2 - row / 2}px`;
+  }
+  const [, lens] = el.querySelectorAll(":scope > [data-reel-drum]");
+  if (lens) {
+    lens.style.top = `${H / 2 - row / 2}px`;
+    lens.style.height = `${row}px`;
+  }
+  for (const [i, item] of [...el.querySelectorAll(":scope > [data-reel-drum] > [data-reel-item]")].entries()) {
+    item.style.height = `${row}px`;
+    item.style.marginTop = `${-row / 2}px`;
+    item.style.lineHeight = `${row}px`;
+    item.style.opacity = "0";
+    if (i >= NODES) item.style.top = `${row / 2}px`;
+  }
+  const disabled = () => field2.disabled || picker.input.hasAttribute("data-disabled");
+  const readOnly = () => field2.readOnly || picker.input.hasAttribute("data-readonly");
+  const now2 = () => picker.segments.find((s) => s.key === el.getAttribute("segment"));
+  const specNow = () => picker.columns.get(el)?.spec ?? specOf(segment, picker.locale, picker.step, picker.years);
+  const onWheel = (e) => {
+    const reel = reels.reels.get(type);
+    if (!reel || disabled() || readOnly()) return;
+    e.preventDefault();
+    const spec = specNow();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * el.clientHeight : e.deltaY;
+    if (reel.motion !== "wheel") {
+      reel.wheelTarget = reel.motion === "rest" ? reel.target : reel.pos;
+      reel.spring.x = reel.pos;
+    }
+    reel.motion = "wheel";
+    reel.commit = true;
+    reel.wait = 0;
+    reel.wheelIdle = 0;
+    reel.wheelTarget += dy / DATE_REEL.wheel;
+    if (!spec.cyclic) reel.wheelTarget = Math.max(0, Math.min(spec.count - 1, reel.wheelTarget));
+    reels.wake();
+  };
+  const rowPx = DATE_REEL.drag;
+  const onPointerDown = (e) => {
+    const reel = reels.reels.get(type);
+    if (!reel || disabled() || e.button !== 0) return;
+    e.preventDefault();
+    field2.dataset.pressed = "";
+    field2.focus({ preventScroll: true });
+    if (readOnly()) return;
+    el.setPointerCapture(e.pointerId);
+    reel.motion = "drag";
+    reel.wait = 0;
+    reel.drag = { y0: e.clientY, pos0: reel.pos, samples: [{ t: performance.now(), y: e.clientY }], moved: 0, pointer: e.pointerId };
+    el.closest("[data-slot]")?.setAttribute("data-dragging", "");
+  };
+  const onPointerMove = (e) => {
+    const reel = reels.reels.get(type);
+    const drag = reel?.drag;
+    if (!reel || !drag || drag.pointer !== e.pointerId) return;
+    drag.moved = Math.max(drag.moved, Math.abs(e.clientY - drag.y0));
+    drag.samples.push({ t: performance.now(), y: e.clientY });
+    if (drag.samples.length > 8) drag.samples.shift();
+    const raw = drag.pos0 - (e.clientY - drag.y0) / rowPx;
+    const { limit, resistance } = DATE_REEL.stretch;
+    const last = reel.spec.count - 1;
+    reel.pos = reel.spec.cyclic ? raw : raw < 0 ? -rubberBand(-raw, limit, resistance) : raw > last ? last + rubberBand(raw - last, limit, resistance) : raw;
+    reels.draw(reel);
+  };
+  const onPointerUp = (e) => {
+    const reel = reels.reels.get(type);
+    const drag = reel?.drag;
+    if (!reel || !drag || drag.pointer !== e.pointerId) return;
+    reel.drag = null;
+    el.closest("[data-slot]")?.removeAttribute("data-dragging");
+    const { spec } = reel;
+    if (drag.moved < 4 && e.type === "pointerup") {
+      const box = el.getBoundingClientRect();
+      const R = DATE_REEL.radius * DATE_REEL.row;
+      const y = Math.max(-1, Math.min(1, (e.clientY - (box.top + box.height / 2)) / R));
+      const rows = Math.asin(y) / DATE_REEL.angle;
+      reels.settle(reel, reels.land(reel, reel.pos + rows), { commit: true });
+      return;
+    }
+    const time = performance.now();
+    const recent = drag.samples.filter((s) => time - s.t < 60);
+    const first = recent[0];
+    const end = recent[recent.length - 1];
+    const span = first && end ? (end.t - first.t) / 1e3 : 0;
+    const v = span > 4e-3 ? -((end.y - first.y) / rowPx) / span : 0;
+    reel.spring.v = v;
+    const past3 = !spec.cyclic && (reel.pos < 0 || reel.pos > spec.count - 1);
+    if (!past3 && Math.abs(v) > 0.5) {
+      const target = reels.land(reel, reel.pos + v / DATE_REEL.friction);
+      const rate = v / (target - reel.pos);
+      if (rate > 1 && rate < 8) {
+        reel.target = target;
+        reel.rate = rate;
+        reel.motion = "glide";
+        reel.commit = true;
+        reel.wait = 0;
+        reels.wake();
+        return;
+      }
+      reels.settle(reel, target, { commit: true });
+      reel.spring.v = v;
+      return;
+    }
+    reels.settle(reel, reels.land(reel, reel.pos), { commit: true });
+  };
+  const onKeyDownCapture = (e) => {
+    reels.keyAt = performance.now();
+    if (e.key !== "Shift" && e.target instanceof HTMLElement) delete e.target.dataset.pressed;
+    const current = now2();
+    if (readOnly() || disabled() || !current || current.value === null) return;
+    const spec = specNow();
+    const at = index(spec, current.value);
+    let to = null;
+    if (spec.type === "year") {
+      const by = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+      if (e.key === "Home") to = 0;
+      else if (e.key === "End") to = spec.count - 1;
+      else if (by) to = Math.max(0, Math.min(spec.count - 1, at + by));
+    } else if (spec.step > 1) {
+      const by = { ArrowUp: 1, ArrowDown: -1, PageUp: 3, PageDown: -3 }[e.key];
+      if (by) to = at + by;
+    }
+    if (to === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    picker.input.api?.setValue(compose(reelSegments(reels), picker.mode, { [spec.type]: valueAt(spec, to) }));
+  };
+  const onBlur = () => {
+    delete field2.dataset.pressed;
+    const current = now2();
+    const spec = specNow();
+    if (spec.step === 1 || !current || current.value === null || current.value % spec.step === 0) return;
+    picker.input.api?.setValue(compose(reelSegments(reels), picker.mode, { minute: valueAt(spec, index(spec, current.value)) }));
+  };
+  el.addEventListener("wheel", onWheel, { passive: false });
+  el.addEventListener("pointerdown", onPointerDown);
+  el.addEventListener("pointermove", onPointerMove);
+  el.addEventListener("pointerup", onPointerUp);
+  el.addEventListener("pointercancel", onPointerUp);
+  el.addEventListener("keydown", onKeyDownCapture, true);
+  field2.addEventListener("blur", onBlur);
+  return {
+    el,
+    field: field2,
+    type,
+    key: "",
+    spec: null,
+    undo: () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerUp);
+      el.removeEventListener("keydown", onKeyDownCapture, true);
+      field2.removeEventListener("blur", onBlur);
+    }
+  };
+}
+function dateReelsIn(node, into) {
+  if (node instanceof HTMLElement) {
+    if (node.matches(ROOT3)) into.add(node);
+    for (const root of node.querySelectorAll(ROOT3)) into.add(root);
+  }
+  for (const root of pickers.keys()) if (!root.isConnected) into.add(root);
+}
+function dateReelAround(node, into) {
+  if (node instanceof HTMLElement && node.matches(ROOT3)) into.add(node);
+}
+function syncDateReel(root) {
+  if (!root.isConnected || !root.matches(ROOT3)) return unbind3(root);
+  const picker = pickers.get(root);
+  if (picker) {
+    const same = picker.input === root.querySelector(INPUT) && picker.mode === (root.dataset.mode || "datetime") && picker.step === (Number(root.dataset.minuteStep) || 1);
+    if (same) {
+      const locale2 = localeOf2(root);
+      if (locale2 !== picker.locale) {
+        picker.locale = locale2;
+        picker.input.setAttribute("locale", locale2);
+      }
+      return sync(picker);
+    }
+    unbind3(root);
+  }
+  bind2(root);
+}
+var DATE_REEL_ATTRIBUTES = ["data-mode", "data-minute-step", "data-locale"];
+var DATE_REEL_CSS = `${ROOT3} [data-reel-column][data-type=literal]{display:none!important}`;
+
+// vendor/liquid-glass/controls/glass/draw.ts
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.roundRect(x, y, Math.max(w, 0), Math.max(h, 0), rr);
+}
+function drawTrack(ctx, o) {
+  const { x, y, length, height: height2, fillEnd } = o;
+  roundRect(ctx, x, y - height2 / 2, length, height2, height2 / 2);
+  ctx.fillStyle = o.track;
+  ctx.fill();
+  const end = Math.max(x + height2, fillEnd);
+  if (fillEnd <= x || (o.fillOpacity ?? 1) <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = o.fillOpacity ?? 1;
+  roundRect(ctx, x, y - height2 / 2, end - x, height2, height2 / 2);
+  ctx.fillStyle = o.accent;
+  ctx.fill();
+  ctx.restore();
+}
+function scaleOptics(o, k) {
+  return {
+    ...o,
+    refraction: o.refraction * k,
+    restRefraction: o.restRefraction * k,
+    bevelWidth: o.bevelWidth * k,
+    shadowSoftness: o.shadowSoftness * k,
+    shadowOffset: o.shadowOffset * k
+  };
+}
+
+// vendor/liquid-glass/controls/glass/physics.ts
+function stepSpring2(s, target, omega, zeta, dt) {
+  const d = s.x - target;
+  if (zeta > 0.9995) {
+    const b = s.v + omega * d;
+    const e = Math.exp(-omega * dt);
+    s.x = target + (d + b * dt) * e;
+    s.v = (s.v - omega * b * dt) * e;
+  } else {
+    const wd = omega * Math.sqrt(1 - zeta * zeta);
+    const b = (s.v + zeta * omega * d) / wd;
+    const e = Math.exp(-zeta * omega * dt);
+    const cos = Math.cos(wd * dt);
+    const sin = Math.sin(wd * dt);
+    const x = (d * cos + b * sin) * e;
+    s.x = target + x;
+    s.v = e * wd * (b * cos - d * sin) - zeta * omega * x;
+  }
+  const settled = Math.abs(s.x - target) < 5e-4 * Math.max(1, Math.abs(target)) && Math.abs(s.v) < 5e-3;
+  if (settled) {
+    s.x = target;
+    s.v = 0;
+  }
+  return !settled;
+}
+var PRESS = { omega: 16, zeta: 0.6 };
+var lerp2 = (a, b, t) => a + (b - a) * t;
+var saturate = (v) => Math.max(0, Math.min(1, v));
+var sliderOptics = {
+  refraction: 37,
+  restRefraction: 6,
+  bevelWidth: 62,
+  cornerRadius: 126,
+  magnification: 0,
+  dispersion: 0.12,
+  blurCenter: 0.35,
+  blurEdge: 2.2,
+  frostBlur: 4,
+  rimIntensity: 0.55,
+  topReflection: 0.3,
+  innerShading: 0.1,
+  causticStrength: 0.08,
+  shadowOpacity: 0.12,
+  shadowSoftness: 34,
+  shadowOffset: 22
+};
+function pressedLens(press, rest, lens, frostAtRest, o = sliderOptics) {
+  const p = Math.max(-0.12, Math.min(1.15, press));
+  const pc = saturate(press);
+  const hx = lerp2(rest.w / 2, lens.w / 2, p);
+  const hy = lerp2(rest.h / 2, lens.h / 2, p);
+  const frost = frostAtRest * (1 - pc);
+  const clear = 1 - frost;
+  return {
+    hx,
+    hy,
+    radius: Math.min(lerp2(rest.h / 2, o.cornerRadius, pc), Math.min(hx, hy) - 1),
+    bevel: Math.max(lerp2(rest.h * 0.42, o.bevelWidth, pc), 2),
+    refract: lerp2(o.restRefraction, o.refraction, pc) * lerp2(0.06, 1, clear),
+    mag: o.magnification * pc,
+    disp: o.dispersion * clear,
+    blurCenter: lerp2(o.blurCenter, o.frostBlur, frost),
+    blurEdge: lerp2(o.blurEdge, o.frostBlur, frost),
+    frost,
+    rim: o.rimIntensity * lerp2(0.04, 1, clear),
+    caustic: o.causticStrength * clear,
+    // A fully frosted (white) pill is flat: no inner shading bands or top dimming.
+    inner: o.innerShading * clear,
+    topRefl: o.topReflection * clear,
+    // Only clear glass casts a shadow; a frosted pill sits flat.
+    shadowOpacity: o.shadowOpacity * lerp2(0.55, 1, pc) * clear,
+    shadowSoftness: o.shadowSoftness * lerp2(0.6, 1, pc),
+    shadowOffset: o.shadowOffset * lerp2(0.5, 1, pc)
+  };
+}
+
+// js/controls.ts
+var SWITCH = "canvas[data-glass-switch]";
+var CHECKBOX = "canvas[data-glass-checkbox]";
+var RANGE = "canvas[data-glass-range]";
+var ALL = `${SWITCH}, ${CHECKBOX}, ${RANGE}`;
+var SWITCH_PROPS = ["data-switch-size", "data-switch-color", "data-switch-lens-scale", "data-switch-refraction", "data-switch-knob-bounce"];
+var CHECKBOX_PROPS = ["data-checkbox-size", "data-checkbox-shape", "data-checkbox-color", "data-checkbox-swell"];
+var RANGE_PROPS = [
+  "data-range-size",
+  "data-range-color",
+  "data-range-rest-frost",
+  "data-range-lens-scale",
+  "data-range-refraction",
+  "data-range-dispersion",
+  "data-range-rim-intensity",
+  "data-range-magnification",
+  "data-range-motion-stretch",
+  "data-range-motion-smoothing",
+  "data-range-press-speed",
+  "data-range-press-bounce"
+];
+var CONTROL_ATTRIBUTES = ["data-glass-switch", "data-glass-checkbox", "data-glass-range", ...SWITCH_PROPS, ...CHECKBOX_PROPS, ...RANGE_PROPS, "data-checked", "value", "min", "max"];
+var CONTROL_CSS = `${ALL}{position:absolute;pointer-events:none;max-width:none}`;
+var attached = /* @__PURE__ */ new Map();
+var number = (c, name, fallback) => {
+  const v = c.getAttribute(name);
+  const n = v === null || v.trim() === "" ? NaN : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+var text = (c, name) => {
+  const v = c.getAttribute(name);
+  return v === null || v === "" ? void 0 : v;
+};
+var oneOf = (v, of, fallback) => of.includes(v) ? v : fallback;
+var disabledOf = (el) => el.hasAttribute("data-disabled");
+function glassCanvas(canvas, spec) {
+  let disposed = false;
+  let handle = null;
+  Promise.resolve().then(() => (init_runtime(), runtime_exports)).then(({ getGlassRuntime: getGlassRuntime2 }) => getGlassRuntime2()).then((runtime2) => runtime2.createView(canvas, spec)).then((view) => {
+    if (disposed) view.dispose();
+    else handle = view;
+  }).catch((error) => console.warn("Liquid glass renderer unavailable", error));
+  return {
+    invalidate: () => handle?.invalidate(),
+    dispose: () => {
+      disposed = true;
+      handle?.dispose();
+      handle = null;
+    }
+  };
+}
+function place(canvas, left2, top, width, height2) {
+  const st = canvas.style;
+  st.left = `${left2}px`;
+  st.top = `${top}px`;
+  st.width = `${width}px`;
+  st.height = `${height2}px`;
+}
+function listen(el, on, options) {
+  for (const [type, fn] of Object.entries(on)) el.addEventListener(type, fn, options);
+  return () => {
+    for (const [type, fn] of Object.entries(on)) el.removeEventListener(type, fn, options);
+  };
+}
+var pointer = (fn) => fn;
+var S_TRACK = { w: 137, h: 60 };
+var S_KNOB = { w: 81, h: 51 };
+var S_PAD = (S_TRACK.h - S_KNOB.h) / 2;
+var S_MARGIN = { x: 60, top: 50, bottom: 130 };
+var switchHeights = { sm: 22, md: 28, lg: 36 };
+var FLICK = { speed: 0.11, window: 80 };
+function attachSwitch(canvas, control) {
+  const read3 = () => ({
+    size: oneOf(canvas.getAttribute("data-switch-size"), ["sm", "md", "lg"], "md"),
+    color: text(canvas, "data-switch-color"),
+    lensScale: number(canvas, "data-switch-lens-scale", 1.55),
+    refraction: number(canvas, "data-switch-refraction", 26),
+    knobBounce: number(canvas, "data-switch-knob-bounce", 0.3)
+  });
+  let p = read3();
+  const on = () => control.checked === true;
+  const travel = S_TRACK.w - S_KNOB.w - S_PAD * 2;
+  const unitOf = () => switchHeights[p.size] / S_TRACK.h;
+  const sim = {
+    pos: { x: on() ? 1 : 0, v: 0 },
+    press: { x: 0, v: 0 },
+    pressed: false,
+    dragPos: null
+  };
+  let drag = null;
+  let pointerToggled = false;
+  const view = glassCanvas(canvas, () => {
+    const unit = unitOf();
+    const w = S_TRACK.w * unit;
+    const h = S_TRACK.h * unit;
+    return {
+      width: (S_TRACK.w + S_MARGIN.x * 2) * unit,
+      height: (S_TRACK.h + S_MARGIN.top + S_MARGIN.bottom) * unit,
+      unit,
+      cursorLight: true,
+      step(dt, reduced2) {
+        const s = sim;
+        const target = s.dragPos ?? (on() ? 1 : 0);
+        if (reduced2) {
+          s.pos = { x: target, v: 0 };
+          s.press = { x: s.pressed ? 1 : 0, v: 0 };
+          return false;
+        }
+        const travelling = s.dragPos === null && Math.abs(s.pos.x - target) > 0.08;
+        const a = s.dragPos !== null ? stepSpring2(s.pos, target, 40, 1, dt) : stepSpring2(s.pos, target, 15, 1 - p.knobBounce, dt);
+        const b = stepSpring2(s.press, s.pressed || travelling ? 1 : 0, PRESS.omega, PRESS.zeta, dt);
+        return a || b;
+      },
+      draw(bg, _fg, tokens) {
+        const s = sim;
+        drawTrack(bg, {
+          x: S_MARGIN.x * unit,
+          y: (S_MARGIN.top + S_TRACK.h / 2) * unit,
+          length: w,
+          height: h,
+          fillEnd: (S_MARGIN.x + S_TRACK.w) * unit,
+          track: tokens.track,
+          accent: p.color ?? tokens.accent,
+          fillOpacity: saturate(s.pos.x)
+        });
+        const k = S_KNOB.h * p.lensScale / 120;
+        const o = { ...scaleOptics(sliderOptics, k), refraction: p.refraction, cornerRadius: 999 };
+        const lens = pressedLens(s.press.x, S_KNOB, { w: S_KNOB.w * p.lensScale, h: S_KNOB.h * p.lensScale }, 1, o);
+        return {
+          ...lens,
+          x: S_MARGIN.x + S_PAD + S_KNOB.w / 2 + s.pos.x * travel,
+          y: S_MARGIN.top + S_TRACK.h / 2,
+          stretchX: 1,
+          stretchY: 1,
+          shiftX: 0,
+          // The resting knob stays a white pill in both themes.
+          frostCenter: "#ffffff",
+          frostEdge: "#e9ebef"
+        };
+      }
+    };
+  });
+  const layout = () => {
+    const unit = unitOf();
+    place(canvas, -S_MARGIN.x * unit, -S_MARGIN.top * unit, (S_TRACK.w + S_MARGIN.x * 2) * unit, (S_TRACK.h + S_MARGIN.top + S_MARGIN.bottom) * unit);
+  };
+  layout();
+  const localX = (e) => e.clientX - control.getBoundingClientRect().left;
+  const onPointerDown = (e) => {
+    if (disabledOf(control) || e.button !== 0 || drag) return;
+    control.setPointerCapture(e.pointerId);
+    pointerToggled = false;
+    sim.pressed = true;
+    drag = { id: e.pointerId, startX: localX(e), startPos: on() ? 1 : 0, moved: false, trail: [{ x: localX(e), t: e.timeStamp }] };
+    view.invalidate();
+  };
+  const onPointerMove = (e) => {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    d.trail.push({ x: localX(e), t: e.timeStamp });
+    while (d.trail.length > 2 && e.timeStamp - d.trail[0].t > FLICK.window) d.trail.shift();
+    const dx = localX(e) - d.startX;
+    if (!d.moved && Math.abs(dx) < 3) return;
+    d.moved = true;
+    sim.dragPos = saturate(d.startPos + dx / (travel * unitOf()));
+    view.invalidate();
+  };
+  const onPointerUp = (e) => {
+    const d = drag;
+    if (d && e.pointerId !== d.id) return;
+    drag = null;
+    const s = sim;
+    s.pressed = false;
+    view.invalidate();
+    if (!d) return;
+    if (e.type === "pointercancel") {
+      s.dragPos = null;
+      return;
+    }
+    const first = d.trail[0];
+    const span = e.timeStamp - first.t;
+    const speed = span > 0 && span <= FLICK.window * 2 ? (localX(e) - first.x) / span : 0;
+    const next2 = !d.moved ? !on() : Math.abs(speed) >= FLICK.speed ? speed > 0 : (s.dragPos ?? 0) > 0.5;
+    s.dragPos = null;
+    pointerToggled = true;
+    if (next2 !== on()) control.api?.setChecked(next2, { reason: "press", event: e });
+  };
+  const onCheckedChange = (e) => {
+    const cause = e.detail?.event;
+    if (!pointerToggled || cause?.type !== "click") return;
+    pointerToggled = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const stop = [
+    listen(control, { pointerdown: pointer(onPointerDown), pointermove: pointer(onPointerMove), pointerup: pointer(onPointerUp), pointercancel: pointer(onPointerUp) }),
+    listen(control, { checkedchange: onCheckedChange }, { capture: true }),
+    listen(control, { keydown: () => pointerToggled = false })
+  ];
+  return {
+    kind: "switch",
+    control,
+    update: () => {
+      p = read3();
+      layout();
+      view.invalidate();
+    },
+    wake: view.invalidate,
+    dispose: () => {
+      stop.forEach((s) => s());
+      view.dispose();
+    }
+  };
+}
+var boxSizes = { sm: 18, md: 22, lg: 28 };
+var BOX = 100;
+var C_MARGIN = { x: 40, top: 40, bottom: 120 };
+var CAP = 1.2;
+var REST_BEND = 0.55;
+function attachCheckbox(canvas, control) {
+  const read3 = () => {
+    const shape = oneOf(canvas.getAttribute("data-checkbox-shape"), ["rounded", "circle"], "rounded");
+    return {
+      box: boxSizes[oneOf(canvas.getAttribute("data-checkbox-size"), ["sm", "md", "lg"], "md")],
+      radius: shape === "circle" ? BOX / 2 : 30,
+      color: text(canvas, "data-checkbox-color"),
+      swell: number(canvas, "data-checkbox-swell", 1.18)
+    };
+  };
+  let p = read3();
+  const on = () => control.checked === true;
+  let pressed = false;
+  const sim = { fill: { x: on() ? 1 : 0, v: 0 }, press: { x: 0, v: 0 } };
+  const sizeOf = () => {
+    const unit = p.box / BOX;
+    return { unit, width: (BOX + C_MARGIN.x * 2) * unit, height: (BOX + C_MARGIN.top + C_MARGIN.bottom) * unit };
+  };
+  const view = glassCanvas(canvas, () => {
+    const { box, radius, swell, color } = p;
+    const { unit, width, height: height2 } = sizeOf();
+    return {
+      width,
+      height: height2,
+      unit,
+      cursorLight: true,
+      step(dt, reduced2) {
+        const s = sim;
+        if (reduced2) {
+          s.fill = { x: on() ? 1 : 0, v: 0 };
+          s.press = { x: pressed ? 1 : 0, v: 0 };
+          return false;
+        }
+        const a = stepSpring2(s.fill, on() ? 1 : 0, 18, 1, dt);
+        const b = stepSpring2(s.press, pressed ? 1 : 0, PRESS.omega, PRESS.zeta, dt);
+        return a || b;
+      },
+      draw(bg, _fg, tokens) {
+        const s = sim;
+        const x = C_MARGIN.x * unit;
+        const y = C_MARGIN.top * unit;
+        const r = radius / BOX * box;
+        roundRect(bg, x, y, box, box, r);
+        bg.fillStyle = tokens.well;
+        bg.fill();
+        const progress = saturate(s.fill.x);
+        if (progress > 0) {
+          bg.save();
+          bg.globalAlpha = progress;
+          roundRect(bg, x, y, box, box, r);
+          bg.fillStyle = color ?? tokens.accent;
+          bg.fill();
+          drawCheck(bg, progress, x + box / 2, y + box / 2, box);
+          bg.restore();
+        }
+        const scaled = scaleOptics(sliderOptics, BOX * CAP * swell / 120);
+        const o = { ...scaled, restRefraction: scaled.refraction * REST_BEND, cornerRadius: radius * CAP * swell };
+        const lens = pressedLens(s.press.x, { w: BOX * CAP, h: BOX * CAP }, { w: BOX * CAP * swell, h: BOX * CAP * swell }, 0, o);
+        lens.radius = radius * (lens.hy / (BOX / 2));
+        return { ...lens, x: C_MARGIN.x + BOX / 2, y: C_MARGIN.top + BOX / 2, stretchX: 1, stretchY: 1, shiftX: 0 };
+      }
+    };
+  });
+  const layout = () => {
+    const { unit, width, height: height2 } = sizeOf();
+    place(canvas, -C_MARGIN.x * unit, -C_MARGIN.top * unit, width, height2);
+  };
+  layout();
+  const press = (to) => () => {
+    if (pressed === to) return;
+    pressed = to;
+    view.invalidate();
+  };
+  const stop = listen(control, { pointerdown: press(true), pointerup: press(false), pointerleave: press(false), pointercancel: press(false) });
+  return {
+    kind: "checkbox",
+    control,
+    update: () => {
+      p = read3();
+      layout();
+      view.invalidate();
+    },
+    wake: view.invalidate,
+    dispose: () => {
+      stop();
+      view.dispose();
+    }
+  };
+}
+function drawCheck(ctx, progress, cx, cy, b) {
+  if (progress <= 0.02) return;
+  const pts = [
+    [-0.27, 0.02],
+    [-0.08, 0.2],
+    [0.29, -0.2]
+  ].map(([px2, py]) => [cx + px2 * b, cy + py * b]);
+  const l1 = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
+  const l2 = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]);
+  ctx.save();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = b * 0.13;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.setLineDash([l1 + l2, l1 + l2]);
+  ctx.lineDashOffset = (l1 + l2) * (1 - progress);
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  ctx.lineTo(pts[1][0], pts[1][1]);
+  ctx.lineTo(pts[2][0], pts[2][1]);
+  ctx.stroke();
+  ctx.restore();
+}
+var R_TRACK = 32;
+var LENS = { w: 245, h: 120 };
+var REST = { w: 132, h: 68 };
+var PRESS_LEAD = 22;
+var MIN_LENS = REST.h / LENS.h;
+var R_MARGIN = { x: 80, top: 80, bottom: 220 };
+var trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 };
+var rangeAreaHeight = (size2) => REST.h * (trackHeights[size2] / R_TRACK) + 8;
+function attachRange(canvas, area, slider) {
+  const read3 = () => ({
+    size: oneOf(canvas.getAttribute("data-range-size"), ["sm", "md", "lg", "xl"], "md"),
+    color: text(canvas, "data-range-color"),
+    restFrost: number(canvas, "data-range-rest-frost", 1),
+    lensScale: number(canvas, "data-range-lens-scale", 1),
+    refraction: number(canvas, "data-range-refraction", 37),
+    dispersion: number(canvas, "data-range-dispersion", 0.12),
+    rimIntensity: number(canvas, "data-range-rim-intensity", 0.55),
+    magnification: number(canvas, "data-range-magnification", 0),
+    motionStretch: number(canvas, "data-range-motion-stretch", 3),
+    motionSmoothing: number(canvas, "data-range-motion-smoothing", 30),
+    pressSpeed: number(canvas, "data-range-press-speed", PRESS.omega),
+    pressBounce: number(canvas, "data-range-press-bounce", 1 - PRESS.zeta)
+  });
+  let p = read3();
+  let areaW = area.offsetWidth;
+  const bounds = () => ({ min: number(slider, "min", 0), max: number(slider, "max", 100), step: number(slider, "step", 1) });
+  const current = () => {
+    const v = slider.value;
+    return Number(Array.isArray(v) ? v[0] : v);
+  };
+  const fractionOf = () => {
+    const { min, max } = bounds();
+    return max > min ? saturate((current() - min) / (max - min)) : 0;
+  };
+  const unitOf = () => trackHeights[p.size] / R_TRACK;
+  const lengthOf2 = () => Math.max(areaW / unitOf(), 1);
+  const look = () => {
+    const scale = Math.min(1, Math.max(MIN_LENS, p.lensScale)) || 1;
+    const full = { ...sliderOptics, refraction: p.refraction, dispersion: p.dispersion, rimIntensity: p.rimIntensity, magnification: p.magnification };
+    const optics = scale === 1 ? full : scaleOptics(full, scale);
+    const held = scale === 1 ? LENS : { w: LENS.w * scale, h: LENS.h * scale };
+    return { scale, optics, held };
+  };
+  const sim = { value: { x: fractionOf(), v: 0 }, press: { x: 0, v: 0 }, stretch: 0, pressed: false };
+  let drag = null;
+  const glassCenter = () => {
+    const s = sim;
+    const { scale, optics, held } = look();
+    const length = lengthOf2();
+    const lens = pressedLens(s.press.x, REST, held, p.restFrost, optics);
+    const pc = saturate(s.press.x);
+    const inset = lens.hx * (1 - 0.44 * pc);
+    return { lens, x: Math.min(length - inset, Math.max(inset, s.value.x * length - PRESS_LEAD * scale * pc)) };
+  };
+  const view = glassCanvas(canvas, () => {
+    const unit = unitOf();
+    const length = lengthOf2();
+    const fraction = fractionOf();
+    return {
+      width: areaW + R_MARGIN.x * 2 * unit,
+      height: (R_MARGIN.top + R_MARGIN.bottom) * unit,
+      unit,
+      cursorLight: true,
+      step(dt, reduced2) {
+        const s = sim;
+        const pressTarget = s.pressed ? 1 : 0;
+        if (reduced2) {
+          s.value = { x: fraction, v: 0 };
+          s.press = { x: pressTarget, v: 0 };
+          s.stretch = 0;
+          return false;
+        }
+        const moving = stepSpring2(s.value, fraction, Math.max(p.motionSmoothing, 0.01), 1, dt);
+        const speed = s.value.v * length;
+        const stretch = Math.max(-0.04, Math.min(0.04, speed * 3e-5 * p.motionStretch));
+        s.stretch += (stretch - s.stretch) * Math.min(1, dt * 18);
+        const zeta = Math.min(1, Math.max(0.05, 1 - p.pressBounce));
+        const pressing = stepSpring2(s.press, pressTarget, Math.max(p.pressSpeed, 0.01), zeta, dt);
+        return moving || pressing || Math.abs(s.stretch) > 1e-4;
+      },
+      draw(bg, _fg, tokens) {
+        const s = sim;
+        drawTrack(bg, {
+          x: R_MARGIN.x * unit,
+          y: R_MARGIN.top * unit,
+          length: areaW,
+          height: R_TRACK * unit,
+          fillEnd: (R_MARGIN.x + s.value.x * length) * unit,
+          track: tokens.track,
+          accent: p.color ?? tokens.accent
+        });
+        const { lens, x } = glassCenter();
+        return {
+          ...lens,
+          x: R_MARGIN.x + x,
+          y: R_MARGIN.top,
+          stretchX: 1 + Math.abs(s.stretch),
+          stretchY: 1 - Math.abs(s.stretch) * 0.45,
+          shiftX: s.stretch * -60,
+          // The resting thumb is a white pill in both themes; it turns to glass only while held.
+          frostCenter: "#ffffff",
+          frostEdge: "#e9ebef"
+        };
+      }
+    };
+  });
+  const layout = () => {
+    const unit = unitOf();
+    const areaH = rangeAreaHeight(p.size);
+    place(canvas, -R_MARGIN.x * unit, areaH / 2 - R_MARGIN.top * unit, areaW + R_MARGIN.x * 2 * unit, (R_MARGIN.top + R_MARGIN.bottom) * unit);
+  };
+  layout();
+  const ro2 = new ResizeObserver(() => {
+    if (area.offsetWidth === areaW) return;
+    areaW = area.offsetWidth;
+    layout();
+    view.invalidate();
+  });
+  ro2.observe(area);
+  const setValue = (v, e) => {
+    const { min, max, step: step2 } = bounds();
+    slider.api?.setValue(Math.min(max, Math.max(min, Math.round(v / step2) * step2)), { reason: "drag", event: e });
+  };
+  const setFraction = (f, e) => {
+    const { min, max } = bounds();
+    setValue(min + saturate(f) * (max - min), e);
+  };
+  const localX = (e) => e.clientX - area.getBoundingClientRect().left;
+  const onPointerDown = (e) => {
+    if (e.button !== 0 || drag || disabledOf(slider)) return;
+    area.setPointerCapture(e.pointerId);
+    sim.pressed = true;
+    const x = localX(e);
+    const { lens, x: gx } = glassCenter();
+    let start = fractionOf();
+    if (Math.abs(x / unitOf() - gx) > lens.hx + 8) {
+      start = x / areaW;
+      setFraction(start, e);
+    }
+    drag = { id: e.pointerId, startX: x, startFraction: start, before: current(), moved: false };
+    e.preventDefault();
+    view.invalidate();
+  };
+  const onPointerMove = (e) => {
+    const d = drag;
+    if (!d || e.pointerId !== d.id) return;
+    const dx = localX(e) - d.startX;
+    if (Math.abs(dx) > 3) d.moved = true;
+    setFraction(d.startFraction + dx / areaW, e);
+  };
+  const onPointerUp = (e) => {
+    const d = drag;
+    if (d && e.pointerId !== d.id) return;
+    if (d && e.type === "pointercancel" && !d.moved) setValue(d.before, e);
+    drag = null;
+    sim.pressed = false;
+    view.invalidate();
+  };
+  const onValueChange = () => queueMicrotask(view.invalidate);
+  const stop = [
+    listen(area, { pointerdown: pointer(onPointerDown), pointermove: pointer(onPointerMove), pointerup: pointer(onPointerUp), pointercancel: pointer(onPointerUp) }),
+    listen(slider, { valuechange: onValueChange })
+  ];
+  return {
+    kind: "range",
+    control: slider,
+    update: () => {
+      p = read3();
+      layout();
+      view.invalidate();
+    },
+    wake: view.invalidate,
+    dispose: () => {
+      stop.forEach((s) => s());
+      ro2.disconnect();
+      view.dispose();
+    }
+  };
+}
+var kindOf = (c) => c.matches(SWITCH) ? "switch" : c.matches(CHECKBOX) ? "checkbox" : c.matches(RANGE) ? "range" : null;
+function controlOf(c, kind) {
+  const parent = c.parentElement;
+  if (!parent) return null;
+  if (kind === "switch") return parent.localName === "ui-switch" ? parent : null;
+  if (kind === "checkbox") return parent.localName === "ui-checkbox" ? parent : null;
+  return parent.closest("ui-slider");
+}
+function attach(c, kind, control) {
+  const a = kind === "switch" ? attachSwitch(c, control) : kind === "checkbox" ? attachCheckbox(c, control) : attachRange(c, c.parentElement, control);
+  attached.set(c, a);
+}
+function detach(c) {
+  const a = attached.get(c);
+  if (!a) return;
+  attached.delete(c);
+  a.dispose();
+}
+function syncControl(c) {
+  const a = attached.get(c);
+  const kind = c.isConnected ? kindOf(c) : null;
+  const control = kind ? controlOf(c, kind) : null;
+  if (!kind || !control) return detach(c);
+  if (!a) return attach(c, kind, control);
+  if (a.kind !== kind || a.control !== control) {
+    detach(c);
+    return attach(c, kind, control);
+  }
+  a.update();
+}
+function wakeControl(el) {
+  if (!(el.localName === "ui-switch" || el.localName === "ui-checkbox" || el.localName === "ui-slider")) return;
+  for (const a of attached.values()) if (a.control === el) a.wake();
+}
+function controlsIn(node, into) {
+  if (!(node instanceof Element)) return;
+  if (node instanceof HTMLCanvasElement && kindOf(node)) into.add(node);
+  for (const c of node.querySelectorAll(ALL)) into.add(c);
+}
+
+// js/fit.ts
+var FIT = "[data-glass-fit]";
+var SIZER = ":scope > [data-glass-fit-sizer]";
+var fade2 = (to) => `linear-gradient(${to},transparent,#000 8px,#000 calc(100% - 8px),transparent)`;
+var FIT_CSS = `[data-glass-action-label]{mask-image:${fade2("to right")},${fade2("to bottom")};mask-composite:intersect;-webkit-mask-image:${fade2("to right")},${fade2("to bottom")};-webkit-mask-composite:source-in;scale:var(--glass-bend,1)}
+[data-glass-action] [data-glass-drop]{scale:var(--glass-bend,1)}`;
+var fitted = /* @__PURE__ */ new Map();
+var ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const box = fitted.get(entry.target);
+    if (box && entry.target instanceof HTMLElement) box.style.width = `${entry.target.offsetWidth}px`;
+  }
+});
+function syncFit(box) {
+  const sizer = box.isConnected && box.matches(FIT) ? box.querySelector(SIZER) : null;
+  for (const [s, b] of fitted) {
+    if (b === box && s !== sizer) {
+      fitted.delete(s);
+      ro?.unobserve(s);
+    }
+  }
+  if (!sizer || fitted.has(sizer)) return;
+  fitted.set(sizer, box);
+  ro?.observe(sizer);
+}
+function fitsIn(node, into) {
+  const el = node instanceof Element ? node : node.parentElement;
+  if (!el) return;
+  const around = el.closest(FIT);
+  if (around) into.add(around);
+  for (const box of el.querySelectorAll(FIT)) into.add(box);
+  for (const [s, b] of fitted) if (!b.isConnected) {
+    fitted.delete(s);
+    ro?.unobserve(s);
+  }
+}
+
 // js/group.ts
 var ITEM = "[data-glass-group-reveal]";
 var TOUCH_HOLD = 1200;
 var GROUP_CSS = `${ITEM}{padding-inline:calc(var(--glass-pad,0px) * max(var(--glass-open,0), var(--glass-item-open,0)))}${ITEM}[data-glass-open]{--glass-item-open:1}`;
 var closing = /* @__PURE__ */ new WeakMap();
-function turn(item, open, after = 0) {
+function turn(item, open2, after = 0) {
   clearTimeout(closing.get(item));
   const go = () => {
-    item.toggleAttribute("data-glass-open", open);
-    item.querySelector(":scope [data-glass-reveal]")?.setAttribute("data-glass-shown", String(open));
+    item.toggleAttribute("data-glass-open", open2);
+    item.querySelector(":scope [data-glass-reveal]")?.setAttribute("data-glass-shown", String(open2));
     followGlass(item.closest('[role="toolbar"]') ?? item.closest("[data-glass-host]") ?? item);
   };
   if (after) closing.set(item, window.setTimeout(go, after));
@@ -5630,10 +7592,10 @@ function springCurve({ bounce, visualDuration }) {
   const omega = 2 * Math.PI / (visualDuration * 1.2);
   const zeta = Math.min(1, Math.max(0.05, 1 - bounce));
   const damped = omega * Math.sqrt(Math.max(1e-6, 1 - zeta * zeta));
-  const left = (t) => Math.exp(-zeta * omega * t) * (Math.cos(damped * t) + zeta * omega / damped * Math.sin(damped * t));
+  const left2 = (t) => Math.exp(-zeta * omega * t) * (Math.cos(damped * t) + zeta * omega / damped * Math.sin(damped * t));
   const seconds = Math.log(1e3 * Math.hypot(1, zeta * omega / damped)) / (zeta * omega);
   const steps = 48;
-  const points = Array.from({ length: steps + 1 }, (_, i) => (i === steps ? 1 : 1 - left(seconds * i / steps)).toFixed(4));
+  const points = Array.from({ length: steps + 1 }, (_, i) => (i === steps ? 1 : 1 - left2(seconds * i / steps)).toFixed(4));
   return { ms: Math.round(seconds * 1e3), easing: `linear(${points.join(", ")})` };
 }
 var reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -5687,9 +7649,9 @@ var shaking = /* @__PURE__ */ new WeakMap();
 function shake(host) {
   if (!host.hasAttribute("data-glass-shake") || reduced()) return;
   const el = host.closest('[data-slot="field"]') ?? host;
-  const running = shaking.get(el);
-  if (running?.playState === "running" && Number(running.currentTime ?? 0) < 60) return;
-  running?.cancel();
+  const running2 = shaking.get(el);
+  if (running2?.playState === "running" && Number(running2.currentTime ?? 0) < 60) return;
+  running2?.cancel();
   shaking.set(
     el,
     now(
@@ -5725,10 +7687,10 @@ function carrierChanged(error) {
   else if (performance.now() - s.born > 150) replace(error, true);
 }
 function failed(control) {
-  const field = control.closest('[data-slot="field"]');
-  if (!field) return;
-  for (const error of field.querySelectorAll(ERROR)) {
-    if (error.closest('[data-slot="field"]') !== field) continue;
+  const field2 = control.closest('[data-slot="field"]');
+  if (!field2) return;
+  for (const error of field2.querySelectorAll(ERROR)) {
+    if (error.closest('[data-slot="field"]') !== field2) continue;
     const match = error.getAttribute("data-match");
     const mine = match === null ? !control.validity.valid : match === "true" || match === "false" ? false : !!control.validity[match];
     if (mine && performance.now() - state(error).born > 100) replace(error, true);
@@ -5736,7 +7698,7 @@ function failed(control) {
 }
 function replace(error, fresh = false) {
   const s = state(error);
-  for (const p of s.pills) if (!p.leaving) leave(error, p);
+  for (const p of s.pills) if (!p.leaving) leave2(error, p);
   if (!fresh) return;
   const holder = error.querySelector(":scope > [data-glass-pills]");
   const carrier = error.querySelector(":scope > ui-field-error");
@@ -5750,22 +7712,22 @@ function replace(error, fresh = false) {
   holder.append(el);
   const pill = { el, leaving: false, arrival: null, timer: 0 };
   s.pills.push(pill);
-  const { from, spring } = INPUT_ERROR;
-  const curve = springCurve(spring);
+  const { from, spring: spring2 } = INPUT_ERROR;
+  const curve2 = springCurve(spring2);
   pill.arrival = reduced() ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }) : now(
     el.animate(
       [
         { opacity: 0, transform: `translateY(${from.y}px) scale(${from.scale})`, filter: `blur(${from.blur}px)` },
         { opacity: 1, transform: "translateY(0px) scale(1)", filter: "blur(0px)" }
       ],
-      { duration: curve.ms, easing: curve.easing }
+      { duration: curve2.ms, easing: curve2.easing }
     )
   );
   const after = Number(error.getAttribute("data-hide-after") ?? INPUT_ERROR.hideAfter);
-  if (after > 0) pill.timer = setTimeout(() => leave(error, pill), after);
+  if (after > 0) pill.timer = setTimeout(() => leave2(error, pill), after);
   told(error, s);
 }
-function leave(error, pill) {
+function leave2(error, pill) {
   if (pill.leaving) return;
   pill.leaving = true;
   clearTimeout(pill.timer);
@@ -5800,9 +7762,9 @@ function listenInputs() {
     const button = event.target?.closest?.(`${HOST} > button[data-glass-drop]`);
     const host = button?.parentElement;
     if (!host || !host.hasAttribute("data-glass-out")) return;
-    const field = uiInputOf(host);
-    field?.api?.clear({ reason: "clear-press", event });
-    field?.api?.focus();
+    const field2 = uiInputOf(host);
+    field2?.api?.clear({ reason: "clear-press", event });
+    field2?.api?.focus();
   });
   document.addEventListener(
     "invalid",
@@ -5897,7 +7859,7 @@ function detach2(c) {
   attached2.delete(c);
   a.handle.detach();
 }
-function sync(c) {
+function sync2(c) {
   const a = attached2.get(c);
   if (!c.isConnected || !c.matches(SELECTOR)) return detach2(c);
   if (!a) return attach2(c);
@@ -6036,7 +7998,7 @@ function createMorph(matchWidth, opening, from) {
   let holdEl = null;
   let triggerView = null;
   let panelView = null;
-  const open = { x: 0, v: 0 };
+  const open2 = { x: 0, v: 0 };
   const bridge = { x: 0, v: 0 };
   const recoil = { x: 0, v: 0 };
   const cross = { x: 0, v: 0 };
@@ -6056,22 +8018,22 @@ function createMorph(matchWidth, opening, from) {
   let glowWide = false;
   let glowList = false;
   let label = "";
-  const setLabel = (next) => {
-    if (label === next) return;
-    label = next;
+  const setLabel = (next2) => {
+    if (label === next2) return;
+    label = next2;
     if (!host) return;
-    if (next) host.dataset.glassLabel = next;
+    if (next2) host.dataset.glassLabel = next2;
     else delete host.dataset.glassLabel;
   };
   let glowSmall = 0;
-  const smallness = (width, height) => 1 - smooth(2, 2.4, width / Math.max(height, 1));
+  const smallness = (width, height2) => 1 - smooth(2, 2.4, width / Math.max(height2, 1));
   const glowTune = () => {
     const wideSet = morphs ? MORPH_GLOW : GLOW;
     const smallSet = morphs ? MORPH_GLOW_SMALL : GLOW_SMALL;
     if (glowSmall <= 0) return wideSet;
     if (glowSmall >= 1) return smallSet;
     const mixed = { ...wideSet };
-    for (const key of Object.keys(mixed)) mixed[key] = lerp2(wideSet[key], smallSet[key], glowSmall);
+    for (const key of Object.keys(mixed)) mixed[key] = lerp(wideSet[key], smallSet[key], glowSmall);
     return mixed;
   };
   let glowLevel = 0;
@@ -6108,7 +8070,7 @@ function createMorph(matchWidth, opening, from) {
   const stepItems = (goal, dt, still2, fixed) => {
     if (!content) return false;
     if (grows) {
-      const follows = still2 ? goal : smooth(MENU.contentFrom, Math.max(MENU.contentTo, MENU.contentFrom + 0.01), clamp(open.x));
+      const follows = still2 ? goal : smooth(MENU.contentFrom, Math.max(MENU.contentTo, MENU.contentFrom + 0.01), clamp(open2.x));
       out = !still2 && !goal ? Math.min(follows, Math.max(0, out - dt / Math.max(MENU.closeFade, 0.01))) : follows;
       reveal = out > 0 ? 99 : 0;
     } else if (morphs) {
@@ -6123,7 +8085,7 @@ function createMorph(matchWidth, opening, from) {
       out = goal;
     } else if (goal) {
       out = 1;
-      if (open.x > TUNE2.itemsAt) reveal = Math.min(reveal + dt, 99);
+      if (open2.x > TUNE2.itemsAt) reveal = Math.min(reveal + dt, 99);
     } else {
       out = Math.max(0, out - dt / LIST_OUT);
       if (!out) reveal = 0;
@@ -6140,11 +8102,11 @@ function createMorph(matchWidth, opening, from) {
       placed = count;
       for (const el of items) lastPlace = Math.max(lastPlace, parseFloat(el.style.getPropertyValue("--glass-i") || getComputedStyle(el).getPropertyValue("--glass-i")) || 0);
     }
-    const fade2 = Math.max(TUNE2.itemsFade, 0.01);
-    put("--glass-items", (lastPlace < 0 ? reveal : Math.min(reveal, Math.max(lastPlace, count) * TUNE2.itemsGap + fade2)).toFixed(3));
+    const fade3 = Math.max(TUNE2.itemsFade, 0.01);
+    put("--glass-items", (lastPlace < 0 ? reveal : Math.min(reveal, Math.max(lastPlace, count) * TUNE2.itemsGap + fade3)).toFixed(3));
     put("--glass-out", out.toFixed(3));
     put("--glass-gap", String(TUNE2.itemsGap));
-    put("--glass-fade", String(fade2));
+    put("--glass-fade", String(fade3));
     const arriving = !morphs && !grows && (!!goal || fixed !== void 0) && reveal < count * TUNE2.itemsGap + TUNE2.itemsFade;
     if (arriving !== "glassArriving" in content.dataset) {
       if (arriving) content.dataset.glassArriving = "";
@@ -6199,16 +8161,16 @@ function createMorph(matchWidth, opening, from) {
   const stepGlow = (dt) => {
     const opening2 = glowWide && isOpen();
     const tune = glowTune();
-    const on = opening2 ? open.x < tune.coverUntil : pressed || triggerView?.held === true || glowHold > 0;
+    const on = opening2 ? open2.x < tune.coverUntil : pressed || triggerView?.held === true || glowHold > 0;
     glowHold = Math.max(0, glowHold - dt);
-    const a = stepSpring2(glow, on ? glowLevel : 0, { omega: on ? tune.riseSpeed : opening2 ? tune.coverFadeSpeed : tune.fadeSpeed, zeta: 1 }, dt);
-    const b = stepSpring2(glowSpread, on || glow.x > 4e-3 ? 1 : 0, { omega: tune.spreadSpeed, zeta: 1 }, dt);
+    const a = stepSpring(glow, on ? glowLevel : 0, { omega: on ? tune.riseSpeed : opening2 ? tune.coverFadeSpeed : tune.fadeSpeed, zeta: 1 }, dt);
+    const b = stepSpring(glowSpread, on || glow.x > 4e-3 ? 1 : 0, { omega: tune.spreadSpeed, zeta: 1 }, dt);
     return glowHold > 0 || a || b && glow.x > 4e-3;
   };
   const maxScale = () => 1 + 2 * MAX_GROW_PX2 / Math.max(host?.offsetWidth ?? 1, 1);
   const stepSwell = (dt, still2) => {
     if (!host) return false;
-    const shut = !isOpen() && open.x < 4e-3;
+    const shut = !isOpen() && open2.x < 4e-3;
     if (still2) {
       swPress.x = swX.x = swY.x = swPress.v = swX.v = swY.v = swScale.v = 0;
       swScale.x = 1;
@@ -6232,10 +8194,10 @@ function createMorph(matchWidth, opening, from) {
     if (triggerView) triggerView.pull = shut;
     const down = (pressed || triggerView?.held === true) && shut;
     const target = down ? Math.min(PRESS_SCALE2, maxScale()) : hov ? Math.min(HOVER_SCALE2, maxScale()) : 1;
-    const a = stepSpring2(swPress, down ? 1 : 0, SPRINGS.press, dt);
-    const b = stepSpring2(swX, hov, SPRINGS.hoverX, dt);
-    const c = stepSpring2(swY, hov, SPRINGS.hoverY, dt);
-    const d = stepSpring2(swScale, target, SPRINGS.press, dt);
+    const a = stepSpring(swPress, down ? 1 : 0, SPRINGS.press, dt);
+    const b = stepSpring(swX, hov, SPRINGS.hoverX, dt);
+    const c = stepSpring(swY, hov, SPRINGS.hoverY, dt);
+    const d = stepSpring(swScale, target, SPRINGS.press, dt);
     if (triggerView) triggerView.grow = swScale.x;
     const e = stepGlow(dt);
     return a || b || c || d || e || greeting;
@@ -6259,14 +8221,14 @@ function createMorph(matchWidth, opening, from) {
     const a = sc === 1 && stretch.x === 1 && stretch.y === 1 ? r : new DOMRect(r.left + (r.width - host.offsetWidth) / 2, r.top + (r.height - host.offsetHeight) / 2, host.offsetWidth, host.offsetHeight);
     if (a.width < 2 || a.height < 2) return null;
     glowSmall = smallness(a.width, a.height);
-    const sk = lerp2(1, Math.min(PRESS_SCALE2, maxScale()), clamp(swPress.x, -0.12, 1.15));
+    const sk = lerp(1, Math.min(PRESS_SCALE2, maxScale()), clamp(swPress.x, -0.12, 1.15));
     const grow = a.height * HOVER_GROW2;
     const c = panelRect();
     const b = clamp(bridge.x, 0, 1.1);
     const thrown = Math.round(recoil.x * 128) / 128;
     const rc = morphs ? 0 : thrown;
     if (c) dir = c.top < a.top ? -1 : 1;
-    const hold = c ? b * smooth(0, 0.6, clamp(open.x)) : 0;
+    const hold = c ? b * smooth(0, 0.6, clamp(open2.x)) : 0;
     const body = {
       cx: a.left + a.width / 2,
       // (A morphing control is thrown down by its own weight at the press, before its surface comes out.)
@@ -6278,32 +8240,32 @@ function createMorph(matchWidth, opening, from) {
     let out2 = 0;
     joined = false;
     if (c && !morphs && !grows) {
-      const y = clamp(open.x, -0.04, 1.08);
+      const y = clamp(open2.x, -0.04, 1.08);
       const t2 = clamp(y);
       const edge2 = dir < 0 ? a.top : a.bottom;
       const panelNear = dir < 0 ? c.bottom : c.top;
       const panelFar = dir < 0 ? c.top : c.bottom;
       const jolt = dir * TUNE2.panelJolt * rc * smooth(0, 0.35, t2);
-      const near = lerp2(edge2 - dir * 6, panelNear - dir * TUNE2.neckPull * b, smooth(0, NEAR_EDGE, t2)) + jolt;
-      const far = lerp2(edge2 - dir, panelFar, y) + jolt * 0.5;
-      const hx = lerp2(a.width * 0.3, c.width / 2, y) * (1 - 0.012 * rc);
+      const near = lerp(edge2 - dir * 6, panelNear - dir * TUNE2.neckPull * b, smooth(0, NEAR_EDGE, t2)) + jolt;
+      const far = lerp(edge2 - dir, panelFar, y) + jolt * 0.5;
+      const hx = lerp(a.width * 0.3, c.width / 2, y) * (1 - 0.012 * rc);
       const hy = Math.max(Math.abs(far - near) / 2, 0.5);
       out2 = smooth(0, 48, dir * (far - edge2));
       const small = 1 - smooth(2, 2.4, a.width / a.height);
-      const k = Math.max(lerp2(TUNE2.neckSoftness, TUNE2.smallNeckSoftness, small) * b * smooth(0, 90, dir * (far - edge2)), 0.05);
+      const k = Math.max(lerp(TUNE2.neckSoftness, TUNE2.smallNeckSoftness, small) * b * smooth(0, 90, dir * (far - edge2)), 0.05);
       joined = k > 2 * Math.max(dir * (near - (body.cy + dir * body.hy)), 0);
       blob = {
-        x: lerp2(body.cx, c.left + c.width / 2, t2) - body.cx,
+        x: lerp(body.cx, c.left + c.width / 2, t2) - body.cx,
         y: (near + far) / 2 - body.cy,
         hx,
         hy,
         // Still attached, the panel is rounder: surface tension lets go as the neck does.
-        r: Math.min(lerp2(panelRadius, panelRadius * 1.8, b), hx, hy),
+        r: Math.min(lerp(panelRadius, panelRadius * 1.8, b), hx, hy),
         k,
         // The bridge spans the whole trigger at first and gathers into a neck at its middle. On a
         // small control a neck that narrow would stand out as a ridge: there it is no thinner
         // than the control's height allows, and the softness fades towards its far edge.
-        neck: { x: 0, w: Math.max(a.width * lerp2(0.2, 0.6, clamp(b)), small * a.height * lerp2(TUNE2.smallNeck, TUNE2.smallNeckWide, clamp(b))) },
+        neck: { x: 0, w: Math.max(a.width * lerp(0.2, 0.6, clamp(b)), small * a.height * lerp(TUNE2.smallNeck, TUNE2.smallNeckWide, clamp(b))) },
         fade: { amount: clamp(TUNE2.smallEdgeFade) * small, reach: TUNE2.smallEdgeReach },
         // One surface from start to finish: the card's glass, melted into the control's at the neck.
         material: surfaceGlass()
@@ -6312,14 +8274,14 @@ function createMorph(matchWidth, opening, from) {
     let morph;
     if (c && morphs && content) {
       const tall = Math.abs(c.height - a.height) >= Math.abs(c.width - a.width);
-      const lead = open.x;
-      const follow = cross.x;
-      const lean = clamp(1 - MORPH.pinch * (lead - follow), 0.5, 1.3);
-      const hx = Math.max(lerp2(lerp2(Math.min(body.hx, body.hy), body.hx, clamp(MORPH.seed)), c.width / 2, tall ? follow : lead) * (tall ? lean : 1), 1);
-      const hy = Math.max(lerp2(body.hy, c.height / 2, tall ? lead : follow) * (tall ? 1 : lean), 1);
-      const cx = lerp2(body.cx, c.left + c.width / 2, tall ? follow : lead);
-      const cy = lerp2(body.cy, c.top + c.height / 2, tall ? lead : follow) - way * MORPH.drop * (clamp(lead) - Math.min(drop.x, clamp(lead)));
-      const r2 = Math.min(lerp2(Math.min(hx, hy), panelRadius, smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))), hx, hy);
+      const lead = open2.x;
+      const follow2 = cross.x;
+      const lean = clamp(1 - MORPH.pinch * (lead - follow2), 0.5, 1.3);
+      const hx = Math.max(lerp(lerp(Math.min(body.hx, body.hy), body.hx, clamp(MORPH.seed)), c.width / 2, tall ? follow2 : lead) * (tall ? lean : 1), 1);
+      const hy = Math.max(lerp(body.hy, c.height / 2, tall ? lead : follow2) * (tall ? 1 : lean), 1);
+      const cx = lerp(body.cx, c.left + c.width / 2, tall ? follow2 : lead);
+      const cy = lerp(body.cy, c.top + c.height / 2, tall ? lead : follow2) - way * MORPH.drop * (clamp(lead) - Math.min(drop.x, clamp(lead)));
+      const r2 = Math.min(lerp(Math.min(hx, hy), panelRadius, smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))), hx, hy);
       const list = listOf();
       out2 = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy));
       blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r: r2, k: MORPH.gooey > 0.5 ? Math.max(MORPH.softness, 0.05) : 0.05, material: surfaceGlass() };
@@ -6334,40 +8296,40 @@ function createMorph(matchWidth, opening, from) {
         r: r2,
         // The content is as large as the glass is far along (MORPH.zoom of that: 0 keeps it full size),
         // side by side: it takes the swing of each, as far as its text can stretch without showing it.
-        zoomX: lerp2(1, clamp(even * clamp(fx / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
-        zoomY: lerp2(1, clamp(even * clamp(fy / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
+        zoomX: lerp(1, clamp(even * clamp(fx / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
+        zoomY: lerp(1, clamp(even * clamp(fy / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
         list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight }
       };
     }
     let grown;
     if (c && grows && content) {
-      const p = open.x;
+      const p = open2.x;
       const apartY = c.top >= a.bottom - 0.5 || c.bottom <= a.top + 0.5;
       const apartX = c.left >= a.right - 0.5 || c.right <= a.left + 0.5;
       const offX = Math.abs(c.left + c.width / 2 - body.cx) / Math.max(c.width, 1);
       const offY = Math.abs(c.top + c.height / 2 - body.cy) / Math.max(c.height, 1);
       const alongY = apartY === apartX ? offY >= offX : apartY;
-      const ease = (leads) => p >= 1 ? p : leads ? 1 - (1 - Math.max(p, 0)) ** MENU.lead : Math.max(p, 0) ** MENU.follow;
-      const px = ease(!alongY);
-      const py = ease(alongY);
-      const hx = Math.max(lerp2(body.hx, c.width / 2, px), 0.5);
-      const hy = Math.max(lerp2(body.hy, c.height / 2, py), 0.5);
-      const cx = lerp2(body.cx, c.left + c.width / 2, px);
-      const cy = lerp2(body.cy, c.top + c.height / 2, py);
+      const ease3 = (leads) => p >= 1 ? p : leads ? 1 - (1 - Math.max(p, 0)) ** MENU.lead : Math.max(p, 0) ** MENU.follow;
+      const px2 = ease3(!alongY);
+      const py = ease3(alongY);
+      const hx = Math.max(lerp(body.hx, c.width / 2, px2), 0.5);
+      const hy = Math.max(lerp(body.hy, c.height / 2, py), 0.5);
+      const cx = lerp(body.cx, c.left + c.width / 2, px2);
+      const cy = lerp(body.cy, c.top + c.height / 2, py);
       const half = Math.min(hx, hy);
       const far = clamp(p);
-      const own = lerp2(Math.min(body.hx, body.hy), Math.min(panelRadius, half), far);
+      const own = lerp(Math.min(body.hx, body.hy), Math.min(panelRadius, half), far);
       const round = Math.min(half, Math.max(own, 2 * MENU.round * half));
-      const r2 = Math.min(half, lerp2(own, round, 1 - smooth(MENU.roundFrom, Math.max(MENU.roundUntil, MENU.roundFrom + 0.01), far)));
+      const r2 = Math.min(half, lerp(own, round, 1 - smooth(MENU.roundFrom, Math.max(MENU.roundUntil, MENU.roundFrom + 0.01), far)));
       const list = listOf();
       out2 = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy));
       blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r: r2, k: 0.05, material: surfaceGlass() };
       grown = { cx, cy, hx, hy, r: r2, list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight } };
     }
-    const t = clamp(open.x);
+    const t = clamp(open2.x);
     const card = !c ? 0 : grows ? smooth(MENU.frostFrom, Math.max(MENU.frostTo, MENU.frostFrom + 0.01), t) : morphs ? smooth(MORPH.frostFrom, Math.max(MORPH.frostTo, MORPH.frostFrom + 0.01), clamp(calm.x)) : (1 - smooth(0, 0.35, clamp(b))) * smooth(0.35, 0.8, t);
     const sway = { y: body.cy - (a.top + a.height / 2), sx: 1 + (3.2 * rc - 1.5 * hold) / (a.width / 2), sy: 1 + (hold - 2 * rc) / (a.height / 2) };
-    const ride = c ? 0.75 * dir * TUNE2.panelJolt * rc * smooth(0, 0.35, clamp(open.x)) : 0;
+    const ride = c ? 0.75 * dir * TUNE2.panelJolt * rc * smooth(0, 0.35, clamp(open2.x)) : 0;
     const tune = glowTune();
     const wide = glowWide && blob && tune.cover > 0 ? smooth(0, 1, t) : 0;
     const spreading = clamp(glowSpread.x);
@@ -6375,9 +8337,9 @@ function createMorph(matchWidth, opening, from) {
     const home = carried ? 1 - smooth(0, 1, t) : 0;
     const reach = a.height * sc * (glowList ? tune.selectReach + tune.selectSpread * spreading : tune.reach + tune.spread * spreading);
     const lit = glow.x > 4e-3 ? {
-      x: lerp2(lerp2(glowAt.x, 0, home), blob?.x ?? 0, wide),
-      y: lerp2(lerp2(glowAt.y - sway.y, 0, home), blob?.y ?? 0, wide),
-      r: lerp2(lerp2(reach, Math.min(reach, a.height * sc * MORPH.closeGlowReach), home), Math.max(reach, 2 * tune.cover * Math.hypot(blob?.hx ?? 0, blob?.hy ?? 0)), wide),
+      x: lerp(lerp(glowAt.x, 0, home), blob?.x ?? 0, wide),
+      y: lerp(lerp(glowAt.y - sway.y, 0, home), blob?.y ?? 0, wide),
+      r: lerp(lerp(reach, Math.min(reach, a.height * sc * MORPH.closeGlowReach), home), Math.max(reach, 2 * tune.cover * Math.hypot(blob?.hx ?? 0, blob?.hy ?? 0)), wide),
       amount: Math.max(0, glow.x) * tune.amount * (glowList && !carried ? smooth(Math.min(tune.selectLeave, 0.99), 1, t) : 1),
       blob: glowWide || glowList ? 1 : 0,
       spill: tune.halo
@@ -6446,7 +8408,7 @@ function createMorph(matchWidth, opening, from) {
     };
     set(host, "--glass-lit", litAt(0, 0), "");
     set(list, "--glass-list-lit", m && s.lit?.blob ? litAt(m.cx - s.body.cx, m.cy - s.body.cy) : "", "");
-    if (!m || !l || !s.c || Math.abs(open.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995) {
+    if (!m || !l || !s.c || Math.abs(open2.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995) {
       for (const name of RIDE) set(list, name, "", "");
       return;
     }
@@ -6480,12 +8442,12 @@ function createMorph(matchWidth, opening, from) {
       blob: s.blob,
       bevel: DESIGN_HEIGHT2 * 0.42,
       // The engine scales the shadow with `strength`, so both leave together as the card arrives.
-      shadow: 0.12 * lerp2(0.55, 1, s.t),
-      shadowSoftness: 34 * lerp2(0.6, 1, s.t),
-      shadowOffset: 22 * lerp2(0.5, 1, s.t),
+      shadow: 0.12 * lerp(0.55, 1, s.t),
+      shadowSoftness: 34 * lerp(0.6, 1, s.t),
+      shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: lerp2(1.6, CARD.bendCurve, card), bendDepth: lerp2(1, CARD.bendDepth, card), saturation: lerp2(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      tune: { bendCurve: lerp(1.6, CARD.bendCurve, card), bendDepth: lerp(1, CARD.bendDepth, card), saturation: lerp(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
       border: card > 0 ? lightTone ? [0, 0, 0] : [1, 1, 1] : void 0,
       borderAlpha: card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : void 0,
@@ -6507,14 +8469,14 @@ function createMorph(matchWidth, opening, from) {
           const now2 = performance.now();
           if (!page.ctx) page.ctx = page.canvas.getContext("2d");
           const region = { left: box.L, top: box.T, right: box.L + box.W, bottom: box.T + box.H };
-          const rides = page.rigid && page.size === `${target.width}:${target.height}` && Math.abs(box.L - page.left + scrollX - page.sx) < 0.05 && Math.abs(box.T - page.top + scrollY - page.sy) < 0.05 && !page.pinned.some((el) => {
+          const rides2 = page.rigid && page.size === `${target.width}:${target.height}` && Math.abs(box.L - page.left + scrollX - page.sx) < 0.05 && Math.abs(box.T - page.top + scrollY - page.sy) < 0.05 && !page.pinned.some((el) => {
             const b = el.getBoundingClientRect();
             return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom;
           });
           const aged = now2 - page.at > 120;
-          const carried = rides && page.scrolled;
+          const carried = rides2 && page.scrolled;
           page.scrolled = false;
-          const again = !!page.ctx && (page.stale || key !== page.key && !rides || !moving && aged && !carried);
+          const again = !!page.ctx && (page.stale || key !== page.key && !rides2 || !moving && aged && !carried);
           clearTimeout(page.timer);
           page.timer = 0;
           if (carried && aged && !again && !moving) {
@@ -6566,10 +8528,10 @@ function createMorph(matchWidth, opening, from) {
         },
         refract: 44,
         magnify: 0,
-        dispersion: lerp2(0.12, 0, card),
+        dispersion: lerp(0.12, 0, card),
         blurCenter: 0.35,
         blurEdge: 2.2,
-        frost: lerp2(cover, cardCover, card),
+        frost: lerp(cover, cardCover, card),
         blur: CARD.blur * card,
         blurMix: CARD.frostMix
       },
@@ -6577,8 +8539,8 @@ function createMorph(matchWidth, opening, from) {
       screenY: s.body.cy
     };
   };
-  const mirrorOf = (box, height) => ({
-    height,
+  const mirrorOf = (box, height2) => ({
+    height: height2,
     paint: (around, reach) => {
       drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
         skip: (el) => el === host || el === content || el.hasAttribute("data-glass-skip"),
@@ -6647,8 +8609,8 @@ function createMorph(matchWidth, opening, from) {
       const goal = isOpen() ? 1 : 0;
       const live = !!panelRect();
       if (still2) {
-        open.x = cross.x = calm.x = drop.x = goal;
-        open.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
+        open2.x = cross.x = calm.x = drop.x = goal;
+        open2.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
         rebounding = false;
         stepItems(goal, dt, true);
         rec = [];
@@ -6656,7 +8618,7 @@ function createMorph(matchWidth, opening, from) {
         if (!goal) release();
         return moving = false;
       }
-      if (goal && open.x === 0 && !pushed) {
+      if (goal && open2.x === 0 && !pushed) {
         if (!pressed && !glowHold && glow.x < 0.08) light(void 0, void 0, 1, false, true);
         for (const p of [...pages, panelPage]) if (p) p.stale = true;
         rec = [];
@@ -6665,11 +8627,11 @@ function createMorph(matchWidth, opening, from) {
       if (grows) {
         pushed = !!goal;
         if (goal && !live) return moving = true;
-        const spring = goal ? { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.open : MENU.open, 0.05), zeta: 1 - clamp(MENU.openBounce, 0, 0.95) } : { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.close : MENU.close, 0.05), zeta: 1 - clamp(MENU.closeBounce, 0, 0.95) };
-        moving = stepSpring2(open, goal, spring, dt);
+        const spring2 = goal ? { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.open : MENU.open, 0.05), zeta: 1 - clamp(MENU.openBounce, 0, 0.95) } : { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.close : MENU.close, 0.05), zeta: 1 - clamp(MENU.closeBounce, 0, 0.95) };
+        moving = stepSpring(open2, goal, spring2, dt);
         stepItems(goal, dt, false);
-        if (!goal && open.x <= 0.012 && Math.abs(open.v) <= 0.15) {
-          open.x = open.v = 0;
+        if (!goal && open2.x <= 0.012 && Math.abs(open2.v) <= 0.15) {
+          open2.x = open2.v = 0;
           if (!landed) {
             landed = true;
             stepItems(0, dt, true);
@@ -6685,12 +8647,12 @@ function createMorph(matchWidth, opening, from) {
         dt *= goal ? pace.open : pace.close;
       }
       if (goal) lingered = 0, rebounding = false;
-      else if (morphs && rewind === null && open.x > 4e-3 && lingered < MORPH.closeDelay) {
+      else if (morphs && rewind === null && open2.x > 4e-3 && lingered < MORPH.closeDelay) {
         lingered += dt;
         return moving = true;
       }
       const soft = morphs && MORPH.closeSoft > 0.5;
-      if (!goal && rewind === null && rec.length > 1 && open.x > 4e-3 && !soft) {
+      if (!goal && rewind === null && rec.length > 1 && open2.x > 4e-3 && !soft) {
         const shown = (content?.querySelectorAll(ITEMS).length ?? 0) * TUNE2.itemsGap + TUNE2.itemsFade;
         let i = rec.length - 1;
         const rested = (f) => morphs ? Math.abs(f.open - 1) < 0.012 && Math.abs(f.cross - 1) < 0.012 && f.calm > 0.95 && Math.abs(f.rc) < 0.01 && f.drop > 0.995 : f.open >= 0.995 && f.bridge <= 0.02 && f.reveal >= shown;
@@ -6702,15 +8664,15 @@ function createMorph(matchWidth, opening, from) {
         rec = rec.filter((f) => f.t <= at);
         recT = at;
         rewind = null;
-        open.v = cross.v = calm.v = bridge.v = recoil.v = 0;
-        pushed = open.x > 0.02;
+        open2.v = cross.v = calm.v = bridge.v = recoil.v = 0;
+        pushed = open2.x > 0.02;
       }
       if (rewind !== null) {
         rewind -= dt * (morphs ? MORPH.closePace : TUNE2.closeSpeed / Math.max(TUNE2.openSpeed, 0.1));
         if (rewind <= 0) {
           rewind = null;
           rec = [];
-          open.x = open.v = cross.x = cross.v = calm.x = calm.v = drop.x = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
+          open2.x = open2.v = cross.x = cross.v = calm.x = calm.v = drop.x = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
           pushed = snapped = wasJoined = false;
           stepItems(0, dt, true);
           rebound();
@@ -6723,17 +8685,17 @@ function createMorph(matchWidth, opening, from) {
         const f0 = rec[j];
         const f1 = rec[j + 1];
         const u = clamp((rewind - f0.t) / Math.max(f1.t - f0.t, 1e-4));
-        open.x = lerp2(f0.open, f1.open, u);
-        bridge.x = lerp2(f0.bridge, f1.bridge, u);
-        recoil.x = lerp2(f0.rc, f1.rc, u);
-        cross.x = lerp2(f0.cross, f1.cross, u);
-        calm.x = lerp2(f0.calm, f1.calm, u);
-        drop.x = lerp2(f0.drop, f1.drop, u);
+        open2.x = lerp(f0.open, f1.open, u);
+        bridge.x = lerp(f0.bridge, f1.bridge, u);
+        recoil.x = lerp(f0.rc, f1.rc, u);
+        cross.x = lerp(f0.cross, f1.cross, u);
+        calm.x = lerp(f0.calm, f1.calm, u);
+        drop.x = lerp(f0.drop, f1.drop, u);
         drop.v = 0;
-        open.v = cross.v = calm.v = bridge.v = recoil.v = 0;
+        open2.v = cross.v = calm.v = bridge.v = recoil.v = 0;
         snapped = f0.snapped;
         wasJoined = joined;
-        stepItems(0, dt, false, lerp2(f0.reveal, f1.reveal, u));
+        stepItems(0, dt, false, lerp(f0.reveal, f1.reveal, u));
         return moving = true;
       }
       if (morphs) {
@@ -6741,7 +8703,7 @@ function createMorph(matchWidth, opening, from) {
         const heavy = Math.max(MORPH.weight, 0.1);
         if (goal && !pushed) {
           pushed = true;
-          if (open.x > 0.02) waited = Math.max(MORPH.openDelay, MORPH.dropDelay);
+          if (open2.x > 0.02) waited = Math.max(MORPH.openDelay, MORPH.dropDelay);
           else {
             waited = 0;
             recoil.v += MORPH.kick / heavy;
@@ -6750,23 +8712,23 @@ function createMorph(matchWidth, opening, from) {
         if (!goal) pushed = false;
         const held = goal === 1 && waited < MORPH.openDelay;
         if (goal) waited += dt;
-        const m12 = held || stepSpring2(open, goal, goal ? { omega: MORPH.openSpeed, zeta: MORPH.openDamping } : back, dt);
-        const m22 = held || stepSpring2(cross, goal, goal ? { omega: MORPH.crossSpeed, zeta: MORPH.crossDamping } : back, dt);
-        const m32 = held || stepSpring2(calm, goal, goal ? { omega: MORPH.calmSpeed, zeta: 1 } : back, dt);
+        const m12 = held || stepSpring(open2, goal, goal ? { omega: MORPH.openSpeed, zeta: MORPH.openDamping } : back, dt);
+        const m22 = held || stepSpring(cross, goal, goal ? { omega: MORPH.crossSpeed, zeta: MORPH.crossDamping } : back, dt);
+        const m32 = held || stepSpring(calm, goal, goal ? { omega: MORPH.calmSpeed, zeta: 1 } : back, dt);
         const falls = goal === 1 && waited >= MORPH.dropDelay;
-        const m5 = goal === 1 && !falls || stepSpring2(drop, falls ? 1 : goal, goal ? { omega: MORPH.dropSpeed, zeta: Math.min(MORPH.dropDamping, 1) } : back, dt);
-        let m42 = stepSpring2(recoil, 0, goal || rebounding ? { omega: MORPH.swingSpeed / Math.sqrt(heavy), zeta: Math.min(MORPH.swingDamping, 0.999) } : back, dt);
+        const m5 = goal === 1 && !falls || stepSpring(drop, falls ? 1 : goal, goal ? { omega: MORPH.dropSpeed, zeta: Math.min(MORPH.dropDamping, 1) } : back, dt);
+        let m42 = stepSpring(recoil, 0, goal || rebounding ? { omega: MORPH.swingSpeed / Math.sqrt(heavy), zeta: Math.min(MORPH.swingDamping, 0.999) } : back, dt);
         if (m42 && Math.abs(recoil.x) < 6e-3 && Math.abs(recoil.v) < 0.02) {
           recoil.x = recoil.v = 0;
           m42 = false;
         }
         stepItems(goal, dt, false);
-        if (!goal && Math.max(open.x, cross.x, calm.x) < 4e-3) {
-          if (open.x || cross.x || calm.x) {
+        if (!goal && Math.max(open2.x, cross.x, calm.x) < 4e-3) {
+          if (open2.x || cross.x || calm.x) {
             rebound();
             m42 = rebounding;
           }
-          open.x = open.v = cross.x = cross.v = calm.x = calm.v = drop.x = drop.v = 0;
+          open2.x = open2.v = cross.x = cross.v = calm.x = calm.v = drop.x = drop.v = 0;
           if (!m42) {
             recoil.x = recoil.v = 0;
             rebounding = false;
@@ -6782,16 +8744,16 @@ function createMorph(matchWidth, opening, from) {
         moving = m12 || m22 || m32 || m42 || m5;
         if (goal && moving && rec.length < 1500) {
           recT += dt;
-          rec.push({ t: recT, open: open.x, bridge: 0, rc: recoil.x, reveal, snapped: false, cross: cross.x, calm: calm.x, drop: drop.x });
+          rec.push({ t: recT, open: open2.x, bridge: 0, rc: recoil.x, reveal, snapped: false, cross: cross.x, calm: calm.x, drop: drop.x });
         }
         return moving;
       }
       const weight = Math.max(TUNE2.weight, 0.1);
       const kick = TUNE2.kick / weight;
-      const m1 = stepSpring2(open, goal, goal ? { omega: TUNE2.openSpeed, zeta: TUNE2.openDamping } : { omega: TUNE2.closeSpeed, zeta: 0.7 }, dt);
-      const attached4 = live && (goal ? open.x < TUNE2.detachAt : true);
-      const m2 = stepSpring2(bridge, attached4 ? 1 : 0, attached4 || !goal ? ATTACH : snapped ? LET_GO : { omega: TUNE2.snapSpeed, zeta: 1 }, dt);
-      if (goal && !pushed && open.x > 0.02) {
+      const m1 = stepSpring(open2, goal, goal ? { omega: TUNE2.openSpeed, zeta: TUNE2.openDamping } : { omega: TUNE2.closeSpeed, zeta: 0.7 }, dt);
+      const attached4 = live && (goal ? open2.x < TUNE2.detachAt : true);
+      const m2 = stepSpring(bridge, attached4 ? 1 : 0, attached4 || !goal ? ATTACH : snapped ? LET_GO : { omega: TUNE2.snapSpeed, zeta: 1 }, dt);
+      if (goal && !pushed && open2.x > 0.02) {
         pushed = true;
         recoil.v += kick * 0.5;
       }
@@ -6802,17 +8764,17 @@ function createMorph(matchWidth, opening, from) {
       }
       if (!wasJoined && joined && !goal) recoil.v += kick * 0.5;
       wasJoined = joined;
-      let m3 = stepSpring2(recoil, 0, { omega: TUNE2.recoilSpeed / Math.sqrt(weight), zeta: Math.min(TUNE2.recoilDamping, 0.999) }, dt);
+      let m3 = stepSpring(recoil, 0, { omega: TUNE2.recoilSpeed / Math.sqrt(weight), zeta: Math.min(TUNE2.recoilDamping, 0.999) }, dt);
       if (m3 && Math.abs(recoil.x) < 6e-3 && Math.abs(recoil.v) < 0.02) {
         recoil.x = recoil.v = 0;
         m3 = false;
       }
       const m4 = stepItems(goal, dt, false);
-      if (!goal && open.x < 4e-3) release();
+      if (!goal && open2.x < 4e-3) release();
       moving = m1 || m2 || m3 || m4;
       if (goal && moving && rec.length < 1500) {
         recT += dt;
-        rec.push({ t: recT, open: open.x, bridge: bridge.x, rc: recoil.x, reveal, snapped, cross: 0, calm: 0, drop: 0 });
+        rec.push({ t: recT, open: open2.x, bridge: bridge.x, rc: recoil.x, reveal, snapped, cross: 0, calm: 0, drop: 0 });
       }
       return moving;
     };
@@ -7148,17 +9110,17 @@ function createMorph(matchWidth, opening, from) {
       dirty();
     };
   };
-  const setTempo = (next) => {
-    tempo = next;
+  const setTempo = (next2) => {
+    tempo = next2;
     if (!host) return;
-    if (next) host.dataset.glassTempo = next;
+    if (next2) host.dataset.glassTempo = next2;
     else delete host.dataset.glassTempo;
   };
   return { setTrigger, setPanel, setTempo };
 }
 
 // js/popup.ts
-var ROOT = "[data-glass-popup-root]";
+var ROOT4 = "[data-glass-popup-root]";
 var ANCHOR = "canvas[data-glass-popup-anchor]";
 var SURFACE = "canvas[data-glass-popup-surface]";
 var POPUP_ATTRIBUTES = ["data-glass-popup-root", "data-glass-popup-from", "data-glass-popup-match", "data-glass-popup-tempo"];
@@ -7215,7 +9177,7 @@ function detach3(popup, canvas) {
 function syncPopupCanvas(canvas) {
   const anchor = canvas.matches(ANCHOR);
   if (!anchor && !canvas.matches(SURFACE)) return;
-  const root = canvas.isConnected ? canvas.closest(ROOT) : null;
+  const root = canvas.isConnected ? canvas.closest(ROOT4) : null;
   const was = owners.get(canvas);
   if (was && was.root === root && (anchor ? was.anchor : was.surface)?.canvas === canvas) return;
   if (was) detach3(was, canvas);
@@ -7229,7 +9191,7 @@ function wakePopup(el) {
   if (!(el instanceof HTMLElement)) return;
   const popup = popups.get(el);
   if (!popup) return;
-  if (!el.matches(ROOT) || configOf(el).key !== popup.key) {
+  if (!el.matches(ROOT4) || configOf(el).key !== popup.key) {
     const canvases = [popup.anchor?.canvas, popup.surface?.canvas];
     for (const c of canvases) if (c) detach3(popup, c);
     popups.delete(el);
@@ -7247,6 +9209,357 @@ function popupsIn(node, into) {
   for (const c of node.querySelectorAll(`${ANCHOR},${SURFACE}`)) into.add(c);
 }
 
+// js/search.ts
+init_engine();
+
+// js/search-values.ts
+var HEIGHT = 48;
+var DROPLETS = 4;
+var SEARCH_QUICK = {
+  opening: { mass: 1, stiffness: 545, damping: 47 },
+  closing: { mass: 1, stiffness: 841, damping: 58 },
+  rowMs: 250,
+  rowBackMs: 200
+};
+var SEARCH = {
+  /** The gap between droplets, and between the field and the first one (px). */
+  gap: 8,
+  /** The field keeps at least this much of itself (px) when its droplets are out: fewer come out of a narrow one. */
+  bodyMin: 120,
+  /**
+   * The field growing into its results, and shutting over them: its height rides a spring with
+   * some weight. More `mass` makes it slower to start and to stop (and, past what `damping`
+   * holds, it swings past its place before it settles); more `stiffness` pulls it there harder;
+   * more `damping` calms it. Shutting is the softer of the two, so an emptied field never snaps.
+   */
+  opening: { mass: 7, stiffness: 586, damping: 132 },
+  closing: { mass: 4, stiffness: 307, damping: 132 },
+  /** Typed in while its droplets are out, the field takes them back in first: it opens this much later (ms). */
+  meltMs: 91,
+  /** The text's own room follows the field's end: over this long as the droplets come out (ms), and this long as they go back in. */
+  rowMs: 500,
+  rowBackMs: 248,
+  /**
+   * A droplet's icon rides with its droplet and comes in as it lands: it begins to show once the
+   * droplet is `iconFrom` of the way out (0–1) and is all there at `iconTo`. On the way it fades
+   * up, grows from its own centre (from `iconScale` × its size) and clears out of `iconBlur` px
+   * of blur. Each droplet has its own way out, so the icons come in order.
+   */
+  iconFrom: 0.7,
+  iconTo: 0.99,
+  iconScale: 0.4,
+  iconBlur: 7,
+  /** A placeholder too long for the field flows through it at this speed (px a second), its two copies this far apart (px). */
+  flowSpeed: 44,
+  flowGap: 40,
+  /** With `arrive`: the field comes in over this long (ms), from this much larger (×). */
+  arriveMs: 149,
+  arriveScale: 1.1
+};
+var FLOW_FADE = "linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)";
+var ARRIVE_CSS = `
+@keyframes glass-search-in{from{opacity:0;scale:var(--glass-search-from,1.1);filter:blur(4px)}}
+[data-glass-arrive]{animation:glass-search-in var(--glass-search-ms,149ms) cubic-bezier(.2,.9,.3,1.12)}
+@keyframes glass-search-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){[data-glass-arrive]{animation:glass-search-fade .15s ease-out}}
+`;
+
+// js/search.ts
+var ROOT5 = "[data-glass-search]";
+var DROP = "[data-glass-search-drop]";
+var ROW = "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2.5 py-1.5 outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-current/10 data-[pending]:opacity-60";
+var FOCUS = `clamp(0, (var(--glass-drop-out, 1) - ${SEARCH.iconFrom}) / ${Math.max(0.01, SEARCH.iconTo - SEARCH.iconFrom)}, 1)`;
+var SEARCH_CSS = `${ARRIVE_CSS}
+${ROOT5}[data-glass-arrive]{--glass-search-from:${SEARCH.arriveScale};--glass-search-ms:${SEARCH.arriveMs}ms}
+${DROP}{translate:var(--glass-drop-x,0px) 0;scale:var(--glass-drop-size,1)}
+${DROP}>[data-glass-search-icon]{opacity:${FOCUS};scale:calc(${SEARCH.iconScale} + ${1 - SEARCH.iconScale} * ${FOCUS});filter:blur(calc((1 - ${FOCUS}) * ${SEARCH.iconBlur}px))}
+[data-glass-search-host]:not([data-glass-apart]) ${DROP}{pointer-events:none}
+[data-glass-search-host]:not([data-glass-apart]):not([data-glass-ready]) ${DROP}{opacity:0}
+[data-glass-search-host][data-glass-melting] [data-glass-search-top]{display:none}
+[data-glass-search-placeholder]:not([data-glass-flow]) [data-glass-search-copy]{display:none}
+[data-glass-search-placeholder][data-glass-flow]{mask-image:${FLOW_FADE};-webkit-mask-image:${FLOW_FADE}}
+[data-glass-search-placeholder][data-glass-flow] [data-glass-search-flow]>span{padding-right:${SEARCH.flowGap}px}`;
+var SEARCH_ATTRIBUTES = ["data-glass-search-active", "data-state"];
+var searches = /* @__PURE__ */ new Map();
+var timeOf = (root) => (root.getAttribute("data-glass-search-tempo") ?? glassTempo()) === "quick" ? SEARCH_QUICK : SEARCH;
+function partsOf(root) {
+  const host = root.querySelector("[data-glass-search-host]");
+  const clip = host?.querySelector("[data-glass-search-clip]");
+  const body = host?.querySelector("[data-glass-search-body]");
+  const row = host?.querySelector("[data-glass-search-row]");
+  const room = host?.querySelector("[data-glass-search-room]");
+  const ghost = host?.querySelector("[data-glass-search-ghost]");
+  return host && clip && body && row && room && ghost ? { host, clip, body, row, room, ghost } : null;
+}
+function bind3(root) {
+  const parts = partsOf(root);
+  if (!parts) return;
+  const { host, body } = parts;
+  const search = {
+    root,
+    parts,
+    spring: { x: HEIGHT, v: 0 },
+    bodyHeight: 0,
+    width: 0,
+    focused: false,
+    hovered: false,
+    rested: false,
+    apart: false,
+    melting: false,
+    restTimer: 0,
+    meltTimer: 0,
+    open: false,
+    aimed: "",
+    stop: () => {
+    },
+    let: "",
+    picture: [],
+    undo: () => {
+    }
+  };
+  searches.set(root, search);
+  const ro2 = new ResizeObserver(() => {
+    search.bodyHeight = body.offsetHeight;
+    search.width = host.offsetWidth;
+    update(search);
+  });
+  ro2.observe(body);
+  ro2.observe(host);
+  ro2.observe(parts.room);
+  const focusin = () => {
+    search.focused = true;
+    update(search);
+  };
+  const focusout = (event) => {
+    if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+    search.focused = false;
+    update(search);
+  };
+  const enter = (event) => {
+    if (event.pointerType !== "mouse") return;
+    search.hovered = true;
+    update(search);
+  };
+  const leave4 = () => {
+    search.hovered = false;
+    update(search);
+  };
+  const press = (event) => {
+    if (event.target instanceof Element && event.target.closest('button, input, [role="option"]')) return;
+    event.preventDefault();
+    root.querySelector("input")?.focus();
+  };
+  const pick = (event) => {
+    if (event.target instanceof Element && event.target.closest("button")) root.querySelector("input")?.focus();
+  };
+  root.addEventListener("focusin", focusin);
+  root.addEventListener("focusout", focusout);
+  root.addEventListener("pointerenter", enter);
+  root.addEventListener("pointerleave", leave4);
+  host.addEventListener("pointerdown", press);
+  host.addEventListener("click", pick);
+  search.undo = () => {
+    ro2.disconnect();
+    root.removeEventListener("focusin", focusin);
+    root.removeEventListener("focusout", focusout);
+    root.removeEventListener("pointerenter", enter);
+    root.removeEventListener("pointerleave", leave4);
+    host.removeEventListener("pointerdown", press);
+    host.removeEventListener("click", pick);
+    clearTimeout(search.restTimer);
+    clearTimeout(search.meltTimer);
+    search.stop();
+  };
+  search.bodyHeight = body.offsetHeight;
+  search.width = host.offsetWidth;
+  search.open = host.getAttribute("data-state") === "open";
+  update(search, true);
+}
+function unbind4(root) {
+  searches.get(root)?.undo();
+  searches.delete(root);
+}
+function update(search, seen = false) {
+  const { root, parts } = search;
+  const { host, row } = parts;
+  const time = timeOf(root);
+  const active = root.hasAttribute("data-glass-search-active");
+  const open2 = host.getAttribute("data-state") === "open";
+  const drops = [...host.children].filter((el) => el instanceof HTMLElement && el.matches(DROP));
+  const fit = Math.min(DROPLETS, Math.floor((search.width - SEARCH.bodyMin) / (HEIGHT + SEARCH.gap)));
+  const droplets = drops.length > 1 && fit > 1 ? drops.slice(0, fit) : [];
+  const waitable = (search.focused || search.hovered) && !active && droplets.length > 0;
+  if (!waitable) {
+    clearTimeout(search.restTimer);
+    search.restTimer = 0;
+    search.rested = false;
+  } else if (!search.rested && !search.restTimer) {
+    const after = Number(root.getAttribute("data-glass-search-after") ?? 2e3);
+    search.restTimer = window.setTimeout(
+      () => {
+        search.restTimer = 0;
+        search.rested = true;
+        update(search);
+      },
+      Math.max(0, Number.isFinite(after) ? after : 2e3)
+    );
+  }
+  const apart = waitable && search.rested;
+  if (apart !== search.apart) {
+    search.apart = apart;
+    clearTimeout(search.meltTimer);
+    search.melting = !apart;
+    if (!apart)
+      search.meltTimer = window.setTimeout(() => {
+        search.melting = false;
+        update(search);
+      }, SEARCH.meltMs);
+  }
+  host.toggleAttribute("data-glass-apart", apart);
+  host.toggleAttribute("data-glass-melting", search.melting);
+  const canvas = host.querySelector(":scope > canvas[data-glass-layer]");
+  if (canvas && canvas.getAttribute("data-layer-droplet") !== (apart ? "apart" : "merged")) canvas.setAttribute("data-layer-droplet", apart ? "apart" : "merged");
+  drops.forEach((drop) => {
+    const i = droplets.indexOf(drop);
+    const shown = i !== -1;
+    drop.toggleAttribute("data-glass-drop", shown);
+    drop.hidden = !shown;
+    drop.style.right = shown ? `${(droplets.length - 1 - i) * (HEIGHT + SEARCH.gap)}px` : "";
+    if (apart) drop.removeAttribute("aria-hidden");
+    else drop.setAttribute("aria-hidden", "true");
+    drop.tabIndex = apart ? 0 : -1;
+  });
+  const let_ = droplets.length ? String(droplets.length) : "";
+  if (let_ !== search.let) {
+    search.let = let_;
+    host.dispatchEvent(new Event("glass-measure"));
+  }
+  row.style.paddingRight = `${apart ? droplets.length * (HEIGHT + SEARCH.gap) + 8 : 14}px`;
+  row.style.transitionDuration = `${apart ? time.rowMs : time.rowBackMs}ms`;
+  root.querySelector("input")?.setAttribute("aria-expanded", String(open2));
+  flow(search);
+  leave3(search, open2, seen);
+  aim(search, open2, time);
+}
+function flow(search) {
+  const holder = search.parts.room.querySelector("[data-glass-search-placeholder]");
+  const sizer = holder?.querySelector("[data-glass-search-sizer]");
+  if (!holder || !sizer) return;
+  const width = sizer.offsetWidth > search.parts.room.clientWidth + 0.5 ? sizer.offsetWidth : 0;
+  holder.toggleAttribute("data-glass-flow", width > 0);
+  const marquee = holder.querySelector("[data-glass-search-flow]");
+  if (!marquee) return;
+  marquee.toggleAttribute("data-glass-marquee", width > 0);
+  if (width) marquee.style.setProperty("--glass-marquee-duration", `${((width + SEARCH.flowGap) / Math.max(1, SEARCH.flowSpeed)).toFixed(2)}s`);
+  else marquee.style.removeProperty("--glass-marquee-duration");
+}
+function leave3(search, open2, seen) {
+  const { body, ghost } = search.parts;
+  if (open2) {
+    if (seen) search.picture = [...body.children].flatMap((el) => {
+      if (el === ghost || el.matches("ui-command-empty")) return [];
+      if (!el.matches("ui-command-list")) return [el.cloneNode(true)];
+      const rows = [...el.querySelectorAll("ui-command-item")];
+      if (!rows.length) return [];
+      const list = document.createElement("div");
+      list.className = "max-h-[min(20rem,60vh)] overflow-hidden p-1.5";
+      rows.forEach((item, i) => {
+        const copy = document.createElement("div");
+        copy.className = ROW;
+        if (i === 0) copy.setAttribute("data-highlighted", "");
+        copy.innerHTML = item.innerHTML;
+        list.append(copy);
+      });
+      return [list];
+    });
+    if (ghost.firstChild) ghost.replaceChildren();
+    search.root.removeAttribute("data-glass-leaving");
+  } else if (search.open) {
+    ghost.replaceChildren(...search.picture);
+    search.root.toggleAttribute("data-glass-leaving", search.picture.length > 0);
+  }
+  search.open = open2;
+}
+function left(search) {
+  search.parts.ghost.replaceChildren();
+  search.picture = [];
+  search.root.removeAttribute("data-glass-leaving");
+}
+function aim(search, open2, time) {
+  const goal = HEIGHT + (open2 && !search.melting ? search.bodyHeight : 0);
+  const key = `${goal}|${open2}|${time === SEARCH_QUICK}`;
+  if (key === search.aimed) return;
+  search.aimed = key;
+  search.stop();
+  search.stop = () => {
+  };
+  const { host: el, clip: inside } = search.parts;
+  const spring2 = search.spring;
+  const land2 = () => {
+    spring2.x = goal;
+    spring2.v = 0;
+    el.style.height = inside.style.height = `${goal}px`;
+    el.dispatchEvent(new Event("glass-measure"));
+    if (!open2) left(search);
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return land2();
+  const growing = Math.abs(spring2.v) > 0.5;
+  if (open2 && !growing && spring2.x > HEIGHT + 0.5) return land2();
+  const advance = (dt) => {
+    const { mass, stiffness, damping } = open2 ? time.opening : time.closing;
+    const m = Math.max(0.05, mass);
+    const k = Math.max(1, stiffness);
+    const moving = stepSpring(spring2, goal, { omega: Math.sqrt(k / m), zeta: Math.max(0.05, damping) / (2 * Math.sqrt(k * m)) }, Math.min(dt, 1 / 30));
+    inside.style.height = el.style.height;
+    el.style.height = `${Math.max(HEIGHT * 0.85, spring2.x).toFixed(2)}px`;
+    el.dispatchEvent(new Event("glass-measure"));
+    if (!moving) land2();
+    return moving;
+  };
+  let done = false;
+  const engine2 = getGlassEngine();
+  if (engine2) {
+    const release = engine2.drive((dt) => !done && advance(dt));
+    search.stop = () => {
+      done = true;
+      release();
+    };
+    return;
+  }
+  let raf = 0;
+  let last = 0;
+  const tick = (now2) => {
+    const dt = last ? (now2 - last) / 1e3 : 1 / 60;
+    last = now2;
+    if (advance(dt)) raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  search.stop = () => cancelAnimationFrame(raf);
+}
+function searchesIn(node, into) {
+  if (node instanceof HTMLElement) {
+    if (node.matches(ROOT5)) into.add(node);
+    for (const root of node.querySelectorAll(ROOT5)) into.add(root);
+  }
+  for (const root of searches.keys()) if (!root.isConnected) into.add(root);
+}
+function searchAround(node, into) {
+  const around = (node instanceof Element ? node : node.parentElement)?.closest(ROOT5);
+  if (around) into.add(around);
+}
+function syncSearch(root) {
+  if (!root.isConnected) return unbind4(root);
+  const known = searches.get(root);
+  if (!known) return bind3(root);
+  const parts = partsOf(root);
+  if (!parts || parts.host !== known.parts.host || parts.body !== known.parts.body) {
+    unbind4(root);
+    return bind3(root);
+  }
+  known.parts = parts;
+  update(known, true);
+}
+
 // js/reveal.ts
 var REVEAL = "[data-glass-reveal]";
 var REVEAL_ATTRIBUTES = ["data-glass-reveal", "data-glass-shown"];
@@ -7259,15 +9572,15 @@ function write(root, w) {
   if (w.keep) {
     const clip = part(root, "clip");
     if (!clip) return;
-    const open = `max(var(--glass-open, 0), ${shown ? 1 : 0})`;
+    const open2 = `max(var(--glass-open, 0), ${shown ? 1 : 0})`;
     if (wide) {
       clip.style.maxWidth = "";
-      clip.style.width = `calc(${wide.word}px * ${open})`;
+      clip.style.width = `calc(${wide.word}px * ${open2})`;
     } else {
       clip.style.width = "";
-      clip.style.maxWidth = `calc(999px * ${open})`;
+      clip.style.maxWidth = `calc(999px * ${open2})`;
     }
-    clip.style.opacity = open;
+    clip.style.opacity = open2;
     return;
   }
   root.style.width = wide ? `${shown ? wide.word : wide.icon}px` : "";
@@ -7353,7 +9666,7 @@ var SHIMMER = { seconds: 2, spread: 2, reach: 75 };
 var SPIN_AT = 0.6;
 var SPIN = { omega: 18, zeta: 1 };
 var DISSOLVE = { omega: 40, zeta: 1 };
-var MORPH2 = { omega: 20, zeta: 1 };
+var MORPH3 = { omega: 20, zeta: 1 };
 var SWAP = { omega: 30, zeta: 1 };
 var SWAP_SCALE = 0.25;
 var SWAP_BLUR = 4;
@@ -7368,7 +9681,7 @@ var HOME = { omega: 22, zeta: 0.75 };
 var CHEVRON = [9.5, 5.5, 16, 12, 9.5, 18.5];
 var CHECK = [4.5, 12.75, 10.5, 18.75, 19.5, 5.25];
 var markPath = (k) => {
-  const p = CHEVRON.map((from, i) => +lerp2(from, CHECK[i], k).toFixed(2));
+  const p = CHEVRON.map((from, i) => +lerp(from, CHECK[i], k).toFixed(2));
   return `M${p[0]} ${p[1]}L${p[2]} ${p[3]}L${p[4]} ${p[5]}`;
 };
 function attachSlide(root, canvas, live, controller) {
@@ -7403,7 +9716,7 @@ function attachSlide(root, canvas, live, controller) {
   let surface = [1, 1, 1];
   let input = "none";
   let locked = live.current.state !== "idle";
-  let arrived = locked;
+  let arrived2 = locked;
   let reopening = false;
   let dragGoal = 0;
   let grab = 0;
@@ -7440,29 +9753,29 @@ function attachSlide(root, canvas, live, controller) {
   let shimmering = false;
   let bands = [];
   const syncShimmer = () => {
-    const band = part2("band");
-    const lit = band?.firstElementChild;
-    const on = !!band && !!lit && live.current.shimmers && view.visible && !faded && !reduced2.matches;
+    const band2 = part2("band");
+    const lit = band2?.firstElementChild;
+    const on = !!band2 && !!lit && live.current.shimmers && view.visible && !faded && !reduced2.matches;
     if (on === shimmering) return;
     shimmering = on;
     bands.forEach((one) => one.cancel());
     bands = [];
-    if (!on || !band || !lit) return;
+    if (!on || !band2 || !lit) return;
     const to = `translateX(${SHIMMER.reach}%)`;
     const from = `translateX(${-SHIMMER.reach}%)`;
     const timing = { duration: SHIMMER.seconds * 1e3, iterations: Infinity };
-    bands = [band.animate({ transform: [from, to] }, timing), lit.animate({ transform: [to, from] }, timing)];
+    bands = [band2.animate({ transform: [from, to] }, timing), lit.animate({ transform: [to, from] }, timing)];
   };
   let scratch2 = null;
   let litPicture = null;
   let litKey = "";
   const forgetLit = () => void (litKey = "");
   const paintBand = (back, origin) => {
-    const band = shimmering ? part2("band") : null;
-    const lit = band?.firstElementChild;
-    if (!band || !lit) return;
+    const band2 = shimmering ? part2("band") : null;
+    const lit = band2?.firstElementChild;
+    if (!band2 || !lit) return;
     const at = lit.getBoundingClientRect();
-    const lane = band.getBoundingClientRect();
+    const lane = band2.getBoundingClientRect();
     const wide = Math.ceil(at.width);
     const tall = Math.ceil(at.height);
     const pen = (scratch2 ??= document.createElement("canvas")).getContext("2d");
@@ -7512,7 +9825,7 @@ function attachSlide(root, canvas, live, controller) {
     rim = Math.max(0, pad - fill.offsetTop);
     root.style.setProperty("--glass-slide-ink", getComputedStyle(fill).color);
     copy.style.width = `${W - h}px`;
-    if (arrived && input === "none") x.x = tail.x = travel;
+    if (arrived2 && input === "none") x.x = tail.x = travel;
     if (engine2) {
       const c = engine2.resolveColor(getComputedStyle(disc).backgroundColor);
       color = [c[0], c[1], c[2]];
@@ -7542,7 +9855,7 @@ function attachSlide(root, canvas, live, controller) {
     stretchX = (1 + STRETCH_W * speed) * (1 - squash) * (1 + POP * popX.x);
     stretchY = (1 - STRETCH_H * speed) * (1 + SQUASH_TALL * squash) * (1 + POP * popY.x);
     disc.style.scale = Math.abs(stretchX - 1) > 4e-3 || Math.abs(stretchY - 1) > 4e-3 ? `${stretchX.toFixed(3)} ${stretchY.toFixed(3)}` : "";
-    const fade2 = String(+((1 - 0.7 * p) * (1 - smooth(0, 1 / 3, c))).toFixed(3));
+    const fade3 = String(+((1 - 0.7 * p) * (1 - smooth(0, 1 / 3, c))).toFixed(3));
     const amp = Math.max(0, swell.x) * BULGE * h * (1 + BULGE_SPEED * speed);
     const reach = BULGE_REACH * d / 2;
     thumb.style.translate = `${shown.toFixed(2)}px`;
@@ -7586,7 +9899,7 @@ function attachSlide(root, canvas, live, controller) {
       shaped = false;
     }
     const out = Math.max(tailAt, headAt) - 0.5;
-    const show = live.current.fill ? lerp2(lensOn ? clamp(press.x) : 0, 1, clamp(out / FILL_SHOWN)) : 0;
+    const show = live.current.fill ? lerp(lensOn ? clamp(press.x) : 0, 1, clamp(out / FILL_SHOWN)) : 0;
     const veil = show < 0.01 ? "hidden" : show > 0.99 ? "" : String(+show.toFixed(3));
     if (veil !== fillVeil) {
       fillVeil = veil;
@@ -7617,18 +9930,18 @@ function attachSlide(root, canvas, live, controller) {
       bulged = false;
     }
     label.style.translate = `${shift.toFixed(2)}px`;
-    label.style.opacity = fade2;
-    faded = +fade2 < 0.01;
+    label.style.opacity = fade3;
+    faded = +fade3 < 0.01;
     copy.style.translate = `${(shift - off - back).toFixed(2)}px`;
-    copy.style.opacity = fade2;
+    copy.style.opacity = fade3;
     status.style.opacity = String(+smooth(0.5, 1, c).toFixed(3));
     const s = +clamp(spin.x).toFixed(3);
     const u = +clamp(dissolve.x).toFixed(3);
     const k = +clamp(morph.x).toFixed(3);
     const v = +clamp(swap.x).toFixed(3);
-    const next = `${s} ${u} ${k} ${v} ${lensOn}`;
-    if (next !== marks) {
-      marks = next;
+    const next2 = `${s} ${u} ${k} ${v} ${lensOn}`;
+    if (next2 !== marks) {
+      marks = next2;
       done.style.opacity = lensOn ? "0" : String(+Math.sqrt(u).toFixed(3));
       bed.style.opacity = u > 0 ? String(+(1 - u).toFixed(3)) : "";
       disc.style.opacity = u > 0 && !lensOn ? String(+(1 - u).toFixed(3)) : "";
@@ -7640,11 +9953,11 @@ function attachSlide(root, canvas, live, controller) {
         ink.setAttribute("d", d2);
         checkPath.setAttribute("d", d2);
       } else if (glyph) {
-        const leave2 = v > 0 && v < 1;
-        glyph.style.scale = leave2 ? String(+lerp2(1, SWAP_SCALE, v).toFixed(3)) : "";
-        glyph.style.filter = leave2 ? `blur(${+(SWAP_BLUR * v).toFixed(2)}px)` : "";
-        check.style.scale = leave2 ? String(+lerp2(SWAP_SCALE, 1, v).toFixed(3)) : "";
-        check.style.filter = leave2 ? `blur(${+(SWAP_BLUR * (1 - v)).toFixed(2)}px)` : "";
+        const leave4 = v > 0 && v < 1;
+        glyph.style.scale = leave4 ? String(+lerp(1, SWAP_SCALE, v).toFixed(3)) : "";
+        glyph.style.filter = leave4 ? `blur(${+(SWAP_BLUR * v).toFixed(2)}px)` : "";
+        check.style.scale = leave4 ? String(+lerp(SWAP_SCALE, 1, v).toFixed(3)) : "";
+        check.style.filter = leave4 ? `blur(${+(SWAP_BLUR * (1 - v)).toFixed(2)}px)` : "";
       }
     }
     const now2 = String(Math.round(p * 100));
@@ -7672,10 +9985,10 @@ function attachSlide(root, canvas, live, controller) {
   let active = false;
   const tick = (dt, still2) => {
     early = active && lensOn ? root.getBoundingClientRect() : null;
-    active = step(dt, still2);
+    active = step2(dt, still2);
     return active;
   };
-  const step = (dt, still2) => {
+  const step2 = (dt, still2) => {
     let goal = locked ? travel : 0;
     if (input === "drag") {
       goal = dragGoal < 0 ? pad * dragGoal / (d / 2 - dragGoal) : Math.min(dragGoal, travel);
@@ -7693,30 +10006,30 @@ function attachSlide(root, canvas, live, controller) {
     } else {
       const following = input === "drag" || input === "hold";
       if (input !== "none") homing = false;
-      const a = stepSpring2(x, goal, following ? SPRINGS.drag : homing ? HOME : SPRINGS.slide, dt);
+      const a = stepSpring(x, goal, following ? SPRINGS.drag : homing ? HOME : SPRINGS.slide, dt);
       if (!a) homing = false;
-      const open = lensOn && (following || Math.abs(x.x - goal) > d * 0.06);
-      const b = lensOn && stepSpring2(press, open ? 1 : 0, SPRINGS.press, dt);
+      const open2 = lensOn && (following || Math.abs(x.x - goal) > d * 0.06);
+      const b = lensOn && stepSpring(press, open2 ? 1 : 0, SPRINGS.press, dt);
       if (lensOn) {
         const landing = locked && input === "none" && !live.current.fill && press.x > 0.5;
-        if (!open && !landing) delete root.dataset.glassTraveling;
+        if (!open2 && !landing) delete root.dataset.glassTraveling;
         else if ("glassMoving" in root.dataset) root.dataset.glassTraveling = "";
       }
-      const c = stepSpring2(tail, x.x, TAIL, dt);
-      const e = stepSpring2(swell, following ? 1 : 0, MEMBRANE, dt);
+      const c = stepSpring(tail, x.x, TAIL, dt);
+      const e = stepSpring(swell, following ? 1 : 0, MEMBRANE, dt);
       moving = a || b || c || e;
     }
-    if (locked && !arrived && !reopening && Math.abs(x.x - travel) <= d * 0.06) {
-      arrived = true;
+    if (locked && !arrived2 && !reopening && Math.abs(x.x - travel) <= d * 0.06) {
+      arrived2 = true;
       nudged = true;
       live.current.run();
     }
-    const target = arrived ? 1 : 0;
+    const target = arrived2 ? 1 : 0;
     let closing2 = false;
     if (still2) {
       collapse.x = target;
       collapse.v = 0;
-    } else closing2 = stepSpring2(collapse, target, DRAW, dt);
+    } else closing2 = stepSpring(collapse, target, DRAW, dt);
     let freed = false;
     if (reopening && collapse.x <= REOPEN) {
       reopening = locked = false;
@@ -7741,12 +10054,12 @@ function attachSlide(root, canvas, live, controller) {
       popX.x = popY.x = 0;
       spin.v = dissolve.v = morph.v = swap.v = popX.v = popY.v = 0;
     } else {
-      const a = stepSpring2(spin, spinGoal, spinGoal ? SPIN : DISSOLVE, dt);
-      const b = stepSpring2(dissolve, dissolveGoal, DISSOLVE, dt);
-      const c = stepSpring2(morph, morphGoal, MORPH2, dt);
-      const e = stepSpring2(swap, dissolveGoal, ink ? DISSOLVE : SWAP, dt);
-      const f = stepSpring2(popX, 0, SPRINGS.hoverX, dt);
-      const g = stepSpring2(popY, 0, SPRINGS.hoverY, dt);
+      const a = stepSpring(spin, spinGoal, spinGoal ? SPIN : DISSOLVE, dt);
+      const b = stepSpring(dissolve, dissolveGoal, DISSOLVE, dt);
+      const c = stepSpring(morph, morphGoal, MORPH3, dt);
+      const e = stepSpring(swap, dissolveGoal, ink ? DISSOLVE : SWAP, dt);
+      const f = stepSpring(popX, 0, SPRINGS.hoverX, dt);
+      const g = stepSpring(popY, 0, SPRINGS.hoverY, dt);
       marking = a || b || c || e || f || g;
     }
     write2();
@@ -7802,10 +10115,10 @@ function attachSlide(root, canvas, live, controller) {
         hy: d / 2 * (1 + SWELL * p) * stretchY,
         radius: 999,
         bodyX: 0,
-        bevel: lerp2(OPTION_UNITS * 0.42, 62 * OPTICS, pc),
-        shadow: 0.12 * lerp2(0.55, 1, pc),
-        shadowSoftness: 34 * OPTICS * lerp2(0.6, 1, pc),
-        shadowOffset: 22 * OPTICS * lerp2(0.5, 1, pc),
+        bevel: lerp(OPTION_UNITS * 0.42, 62 * OPTICS, pc),
+        shadow: 0.12 * lerp(0.55, 1, pc),
+        shadowSoftness: 34 * OPTICS * lerp(0.6, 1, pc),
+        shadowOffset: 22 * OPTICS * lerp(0.5, 1, pc),
         strength: 1,
         color: mixRgb(color, fillColor, clamp(dissolve.x)),
         surface,
@@ -7824,11 +10137,11 @@ function attachSlide(root, canvas, live, controller) {
             });
             paintBand(back, box);
           },
-          refract: lerp2(6, 37, pc) * OPTICS * lerp2(0.06, 1, pc),
+          refract: lerp(6, 37, pc) * OPTICS * lerp(0.06, 1, pc),
           magnify: 0.12 * pc,
           dispersion: 0.12 * pc,
-          blurCenter: lerp2(0.35, 4, frost),
-          blurEdge: lerp2(2.2, 4, frost),
+          blurCenter: lerp(0.35, 4, frost),
+          blurEdge: lerp(2.2, 4, frost),
           frost,
           // The track is painted whole on every frame the thumb moves, and the thumb reads only
           // what lies around it: only that part is uploaded.
@@ -7893,8 +10206,8 @@ function attachSlide(root, canvas, live, controller) {
   const onDown = (e) => {
     if (e.button !== 0 || input === "drag" || !usable()) return;
     const at = localX(e);
-    const left = pad + x.x;
-    if (at < left - 10 || at > left + d + 10) return;
+    const left2 = pad + x.x;
+    if (at < left2 - 10 || at > left2 + d + 10) return;
     nudged = true;
     input = "drag";
     finger = e.pointerId;
@@ -7912,9 +10225,9 @@ function attachSlide(root, canvas, live, controller) {
   const onKeyDown = (e) => {
     if (!usable()) return;
     const k = e.key;
-    const step2 = k === "ArrowRight" || k === "ArrowUp" ? 0.1 : k === "ArrowLeft" || k === "ArrowDown" ? -0.1 : k === "PageUp" ? 0.25 : k === "PageDown" ? -0.25 : 0;
+    const step3 = k === "ArrowRight" || k === "ArrowUp" ? 0.1 : k === "ArrowLeft" || k === "ArrowDown" ? -0.1 : k === "PageUp" ? 0.25 : k === "PageDown" ? -0.25 : 0;
     const holds = k === " " || k === "Enter";
-    if (!step2 && !holds && k !== "Home" && k !== "End") return;
+    if (!step3 && !holds && k !== "Home" && k !== "End") return;
     e.preventDefault();
     if (input === "drag" || holds && e.repeat) return;
     nudged = true;
@@ -7922,7 +10235,7 @@ function attachSlide(root, canvas, live, controller) {
       input = "hold";
       hold = clamp(x.x / travel);
     } else {
-      keyValue = k === "Home" ? 0 : k === "End" ? 1 : clamp((input === "keys" ? keyValue : 0) + step2);
+      keyValue = k === "Home" ? 0 : k === "End" ? 1 : clamp((input === "keys" ? keyValue : 0) + step3);
       input = "keys";
       if (keyValue >= 0.999) commit();
       else if (keyValue <= 1e-3) input = "none";
@@ -7930,18 +10243,18 @@ function attachSlide(root, canvas, live, controller) {
     startLens();
     wake();
   };
-  const letGo = () => {
+  const letGo2 = () => {
     if (input !== "hold" && input !== "keys") return;
     input = "none";
     wake();
   };
   const onKeyUp = (e) => {
-    if (input === "hold" && (e.key === " " || e.key === "Enter")) letGo();
+    if (input === "hold" && (e.key === " " || e.key === "Enter")) letGo2();
   };
   controller.current = {
     unlock: () => {
       if (!locked) return;
-      arrived = false;
+      arrived2 = false;
       reopening = true;
       input = "none";
       wake();
@@ -7957,7 +10270,7 @@ function attachSlide(root, canvas, live, controller) {
   root.addEventListener("pointercancel", onUp);
   root.addEventListener("keydown", onKeyDown);
   root.addEventListener("keyup", onKeyUp);
-  root.addEventListener("blur", letGo);
+  root.addEventListener("blur", letGo2);
   const io = new IntersectionObserver(([entry]) => {
     view.visible = entry.isIntersecting;
     if (view.visible) {
@@ -7999,7 +10312,7 @@ function attachSlide(root, canvas, live, controller) {
     root.removeEventListener("pointercancel", onUp);
     root.removeEventListener("keydown", onKeyDown);
     root.removeEventListener("keyup", onKeyUp);
-    root.removeEventListener("blur", letGo);
+    root.removeEventListener("blur", letGo2);
     root.style.cursor = "";
     delete root.dataset.glassMoving;
     delete root.dataset.glassTraveling;
@@ -8009,7 +10322,7 @@ function attachSlide(root, canvas, live, controller) {
 }
 
 // js/slide.ts
-var ROOT2 = "[data-glass-slide-root]";
+var ROOT6 = "[data-glass-slide-root]";
 var SLIDE_ATTRIBUTES = [
   "data-state",
   "data-disabled",
@@ -8023,7 +10336,7 @@ var SLIDE_ATTRIBUTES = [
 ];
 var SLIDE_CSS = `:where([data-glass-slide=bed],[data-glass-slide=fill]){clip-path:inset(8px 0 round 999px)}
 [data-glass-slide-root]>canvas{position:absolute;z-index:30;max-width:none;pointer-events:none;width:0;height:0}`;
-var slides = /* @__PURE__ */ new Map();
+var slides2 = /* @__PURE__ */ new Map();
 var stateOf = (root) => {
   const state2 = root.getAttribute("data-state");
   return state2 === "pending" || state2 === "success" ? state2 : "idle";
@@ -8074,15 +10387,15 @@ function attach5(root) {
   };
   read(root, slide);
   writeStatus(root, slide);
-  slides.set(root, slide);
+  slides2.set(root, slide);
   slide.dispose = attachSlide(root, canvas, { current: slide.live }, slide.controller);
 }
 function syncSlide(root) {
-  const slide = slides.get(root);
-  if (!root.isConnected || !root.matches(ROOT2)) {
+  const slide = slides2.get(root);
+  if (!root.isConnected || !root.matches(ROOT6)) {
     if (!slide) return;
     slide.dispose?.();
-    slides.delete(root);
+    slides2.delete(root);
     return;
   }
   if (!slide) return attach5(root);
@@ -8095,13 +10408,2940 @@ function syncSlide(root) {
 function slidesIn(node, into) {
   const el = node instanceof Element ? node : node.parentElement;
   if (!el) return;
-  const around = el.closest(ROOT2);
+  const around = el.closest(ROOT6);
   if (around) into.add(around);
-  for (const root of el.querySelectorAll(ROOT2)) into.add(root);
-  for (const root of slides.keys()) if (!root.isConnected) into.add(root);
+  for (const root of el.querySelectorAll(ROOT6)) into.add(root);
+  for (const root of slides2.keys()) if (!root.isConnected) into.add(root);
 }
 function wakeSlide(el) {
-  if (el instanceof HTMLElement && slides.has(el)) syncSlide(el);
+  if (el instanceof HTMLElement && slides2.has(el)) syncSlide(el);
+}
+
+// vendor/liquid-glass/glass-sweep.ts
+init_engine();
+
+// vendor/liquid-glass/glass-gather.ts
+init_engine();
+var GATHER = {
+  span: 420,
+  reach: 1.15,
+  in: 360,
+  release: 220,
+  run: 1100,
+  ramp: 140,
+  ringIn: 120,
+  peek: 0.08,
+  tight: 28,
+  pull: 0.16,
+  falloff: 0.45,
+  haze: 16,
+  crest: 22,
+  trough: 8,
+  wake: 14,
+  split: 2
+};
+var RETAKE = 120;
+var VERTEX3 = `#version 300 es
+in vec2 aPos;
+out vec2 vUV;
+void main() {
+  vUV = aPos * 0.5 + 0.5;
+  vUV.y = 1.0 - vUV.y;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+var FRAGMENT3 = `#version 300 es
+precision highp float;
+in vec2 vUV;
+out vec4 outColor;
+uniform sampler2D uPage;
+uniform vec2  uRes;     // the field, CSS px
+uniform float uDpr;
+uniform vec2  uO;       // the point, CSS px from the field's top left
+uniform float uSpan;    // the length the lean is measured by, CSS px
+uniform float uReach;   // where the field ends, CSS px from the point
+uniform float uScale;   // 0..1, how hard the page moves, by the span
+uniform float uGather;  // 0..1, pull towards the point (a lean its caller drives: up to 2)
+uniform float uHaze;    // 0..1, how much the gather softens
+uniform float uFront;   // the crest, CSS px from the point
+uniform float uWidth;   // crest half-width, CSS px
+uniform float uRing;    // 0..1, ripple strength (fades as it travels)
+uniform vec2  uLean;    // the pull at the point, and the share of the span it fades over
+uniform vec4  uWave;    // the haze, the crest, the trough and the wake, CSS px
+uniform float uSplit;   // how far apart the colours are read at the crest, CSS px
+uniform vec4  uKeep;    // what is left as it is: its centre and its half size, CSS px (no size: nothing is)
+uniform float uKeepR;   // its corner radius, CSS px
+uniform float uKeepSoft; // how far in from its edge the picture fades out, CSS px (0: at the edge)
+
+vec4 page(vec2 p, float lod) {
+  return textureLod(uPage, clamp(p / uRes, vec2(0.0), vec2(1.0)), lod);
+}
+
+vec4 soft(vec2 p, float r) {
+  if (r < 0.4) return page(p, 0.0);
+  float lod = max(0.0, log2(r * uDpr / 5.0));
+  vec4 acc = page(p, lod);
+  for (int i = 1; i < 16; i++) {
+    float fi = float(i);
+    float a = fi * 2.39996;
+    acc += page(p + vec2(cos(a), sin(a)) * sqrt(fi / 16.0) * r, lod);
+  }
+  return acc / 16.0;
+}
+
+void main() {
+  vec2 px = vUV * uRes;
+  vec2 d = px - uO;
+  float dist = length(d);
+  vec2 dir = dist > 0.001 ? d / dist : vec2(0.0);
+  // The field ends where nothing is moved any more: past it the page itself shows.
+  float within = 1.0 - smoothstep(0.6 * uReach, uReach, dist);
+
+  // Gather: read further out near the point, so the page there is drawn in towards it. The
+  // softening rings it: the point is where something is about to stand, and the blur comes in around it.
+  float near = exp(-dist / (uLean.y * uSpan));
+  vec2 move = d * uGather * uLean.x * near;
+  float blur = uHaze * uWave.x * uScale * near * near * smoothstep(48.0, 48.0 + 0.22 * uSpan, dist);
+
+  // The crest pushes the page on as it passes and a weaker trough behind it pulls back, so the
+  // surface ripples and springs flat. It runs out of the point, every way alike.
+  float u = (dist - uFront) / uWidth;
+  float crest = exp(-u * u);
+  float trough = exp(-pow(abs((u + 2.6) / 1.4), 2.0));
+  move -= dir * (crest * uWave.y - trough * uWave.z) * uRing * uScale;
+  // Heaviest just behind the crest, easing out ahead of it and over a longer run behind.
+  blur += uWave.w * uScale * uRing * exp(-pow(abs((u * 0.5 + 0.2) / 0.9), 2.0));
+
+  move *= within;
+  blur *= within;
+
+  // The picture shows only where it differs from the page under it.
+  float shown = smoothstep(0.2, 1.2, length(move) + blur);
+  // What was pressed is left as it is, live: the page leans in around it.
+  if (uKeep.z > 0.0) {
+    vec2 q = abs(px - uKeep.xy) - uKeep.zw + uKeepR;
+    // (A box of room around what was pressed lets the picture go softly, over its room: light
+    // that reaches past the glass, a lit thumb's halo, fades there and is not cut off on a line.)
+    shown *= smoothstep(-0.5 - uKeepSoft, 0.5, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uKeepR);
+  }
+  // Where it does not show, the picture is not read at all. (Only this: the lines above stay as
+  // they are written. Keeping the ripple's own lines for when a ripple runs would spare three
+  // exponentials a pixel, and the compiler then rounds one value in two million another way.)
+  if (shown <= 0.0) {
+    outColor = vec4(0.0);
+    return;
+  }
+
+  vec2 sp = px + move;
+  vec4 col = soft(sp, blur);
+
+  // A hairline of colour either side of the crest, as soft as the page around it.
+  float split = crest * uRing * uSplit * uScale * within;
+  if (split > 0.3) {
+    float lod = max(0.0, log2(blur * uDpr / 5.0));
+    col.r = page(sp + dir * split, lod).r;
+    col.b = page(sp - dir * split, lod).b;
+  }
+
+  outColor = vec4(col.rgb * shown, shown);
+}`;
+var SHOWS = 0.19;
+function shownWithin(a, b, l, reach) {
+  const most = (dist) => dist * a * Math.exp(-dist / l) + b * Math.exp(-2 * dist / l);
+  if (a * l / Math.E + b * Math.exp(-96 / l) < SHOWS) return 0;
+  if (most(reach) >= SHOWS) return reach;
+  let lo = Math.min(l, reach);
+  if (most(lo) < SHOWS) return lo;
+  let hi = reach;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (most(mid) >= SHOWS) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+var field;
+function fieldOf() {
+  if (field !== void 0) return field;
+  field = null;
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+  const picture = document.createElement("canvas");
+  const ctx = picture.getContext("2d");
+  if (!gl || !ctx) return null;
+  const compile2 = (type, source) => {
+    const shader = gl.createShader(type);
+    if (!shader) return null;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  };
+  const vs = compile2(gl.VERTEX_SHADER, VERTEX3);
+  const fs = compile2(gl.FRAGMENT_SHADER, FRAGMENT3);
+  const program2 = gl.createProgram();
+  if (!vs || !fs || !program2) return null;
+  gl.attachShader(program2, vs);
+  gl.attachShader(program2, fs);
+  gl.linkProgram(program2);
+  if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
+    for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("[liquid-glass] gather shader failed to compile", gl.getShaderInfoLog(s));
+    return null;
+  }
+  gl.useProgram(program2);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const attr = gl.getAttribLocation(program2, "aPos");
+  gl.enableVertexAttribArray(attr);
+  gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform1i(gl.getUniformLocation(program2, "uPage"), 0);
+  const at = {};
+  for (const name of ["uRes", "uDpr", "uO", "uSpan", "uReach", "uScale", "uGather", "uHaze", "uFront", "uWidth", "uRing", "uLean", "uWave", "uSplit", "uKeep", "uKeepR", "uKeepSoft"]) at[name] = gl.getUniformLocation(program2, name);
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.setAttribute("data-glass-skip", "");
+  canvas.setAttribute("data-glass-gather", "");
+  canvas.style.cssText = "position:fixed;z-index:2147482999;pointer-events:none;margin:0";
+  canvas.addEventListener("webglcontextlost", () => {
+    running?.end();
+    field = null;
+  });
+  field = { canvas, gl, at, tex: null, tw: 0, th: 0, picture, ctx };
+  return field;
+}
+var running = null;
+var ease = (t) => t * t * (3 - 2 * t);
+function play2(point, options, frame, fixed) {
+  if (!canGather()) return null;
+  const engine2 = getGlassEngine();
+  const f = fieldOf();
+  if (!engine2 || !f) return null;
+  const { canvas, gl, at, picture, ctx } = f;
+  const span = Math.max(120, options.span ?? GATHER.span);
+  const reach = span * GATHER.reach;
+  const left2 = Math.max(0, Math.floor(point.x - reach));
+  const top = Math.max(0, Math.ceil(options.above ?? 0), Math.floor(point.y - reach));
+  const right = Math.min(innerWidth, Math.ceil(point.x + reach));
+  const bottom = Math.min(innerHeight, Math.ceil(point.y + reach));
+  const w = right - left2;
+  const h = bottom - top;
+  if (w < 8 || h < 8) return null;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const from = running?.gather ?? 0;
+  running?.end();
+  const skip = (el) => el.hasAttribute("data-glass-skip") || !!options.skip?.(el);
+  let stale = false;
+  const take = () => {
+    stale = false;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = surfaceColorOf(document.body);
+    ctx.fillRect(0, 0, w, h);
+    drawDom(ctx, document.body, { origin: { left: left2, top }, region: { left: left2, top, right, bottom }, skip, onStale: () => void (stale = true) });
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  };
+  const moving = () => document.getAnimations().some((animation) => {
+    if (animation.playState !== "running") return false;
+    const target = animation.effect?.target;
+    if (!target) return false;
+    for (let el = target; el; el = el.parentElement) if (skip(el)) return false;
+    const box = target.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && box.right > left2 && box.left < right && box.bottom > top && box.top < bottom;
+  });
+  picture.width = Math.round(w * dpr);
+  picture.height = Math.round(h * dpr);
+  canvas.width = picture.width;
+  canvas.height = picture.height;
+  canvas.style.left = `${left2}px`;
+  canvas.style.top = `${top}px`;
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.activeTexture(gl.TEXTURE0);
+  if (!f.tex || f.tw !== picture.width || f.th !== picture.height) {
+    if (f.tex) gl.deleteTexture(f.tex);
+    f.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, f.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(picture.width, picture.height))) + 1, gl.RGBA8, picture.width, picture.height);
+    f.tw = picture.width;
+    f.th = picture.height;
+  } else gl.bindTexture(gl.TEXTURE_2D, f.tex);
+  take();
+  let takenAt = performance.now();
+  const scale = clamp(span / 600, 0.25, 1);
+  const width = 0.5 * reach / Math.sqrt(GATHER.tight);
+  gl.uniform2f(at.uRes, w, h);
+  gl.uniform1f(at.uDpr, dpr);
+  gl.uniform2f(at.uO, point.x - left2, point.y - top);
+  gl.uniform1f(at.uSpan, span);
+  gl.uniform1f(at.uReach, reach);
+  gl.uniform1f(at.uScale, scale);
+  gl.uniform1f(at.uWidth, width);
+  const pull = GATHER.pull;
+  const fades2 = GATHER.falloff * span;
+  const hazePx = (options.haze ?? GATHER.haze) * scale;
+  gl.uniform2f(at.uLean, pull, GATHER.falloff);
+  gl.uniform4f(at.uWave, options.haze ?? GATHER.haze, GATHER.crest, GATHER.trough, GATHER.wake);
+  gl.uniform1f(at.uSplit, GATHER.split);
+  const keepRadius = options.keep ? parseFloat(getComputedStyle(options.keep).borderTopLeftRadius) || 0 : 0;
+  const keepSoft = Math.max(0, options.soft ?? 0);
+  let keptAt = "";
+  const keepWhere = () => {
+    const kept = options.keep?.getBoundingClientRect();
+    const where = kept ? `${kept.left},${kept.top},${kept.width},${kept.height}` : "";
+    if (!kept || where === keptAt) return;
+    keptAt = where;
+    gl.uniform4f(at.uKeep, kept.left + kept.width / 2 - left2, kept.top + kept.height / 2 - top, kept.width / 2, kept.height / 2);
+    gl.uniform1f(at.uKeepR, Math.min(kept.width / 2, kept.height / 2, keepRadius));
+    const drawn = options.keep instanceof HTMLElement && options.keep.offsetWidth ? kept.width / options.keep.offsetWidth : 1;
+    gl.uniform1f(at.uKeepSoft, keepSoft * drawn);
+  };
+  gl.uniform4f(at.uKeep, 0, 0, 0, 0);
+  gl.uniform1f(at.uKeepR, 0);
+  gl.uniform1f(at.uKeepSoft, 0);
+  keepWhere();
+  const began = performance.now();
+  let ended = false;
+  let release = () => {
+  };
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    release();
+    removeEventListener("scroll", scrolled, { capture: true });
+    removeEventListener("resize", end);
+    canvas.remove();
+    if (running === run) running = null;
+  };
+  const scrolled = () => {
+    if (!fixed?.()) end();
+  };
+  const run = { end, gather: from };
+  running = run;
+  let blank = true;
+  const step2 = () => {
+    if (ended) return false;
+    const now2 = performance.now();
+    if (!fixed?.()) {
+      if (stale) take();
+      else if (now2 - takenAt >= RETAKE) {
+        takenAt = now2;
+        if (moving()) take();
+      }
+    }
+    if (options.keep?.isConnected && !fixed?.()) keepWhere();
+    const page = frame(now2 - began, from, reach);
+    if (!page) {
+      end();
+      return false;
+    }
+    run.gather = page.gather;
+    const far = page.ring > 0 ? reach : shownWithin(Math.abs(page.gather) * pull, Math.abs(page.haze) * hazePx, fades2, reach);
+    if (far <= 0) {
+      if (!blank) {
+        blank = true;
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      return true;
+    }
+    blank = false;
+    gl.uniform1f(at.uGather, page.gather);
+    gl.uniform1f(at.uHaze, page.haze);
+    gl.uniform1f(at.uFront, page.front);
+    gl.uniform1f(at.uRing, page.ring);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const x0 = Math.max(0, Math.floor((point.x - left2 - far - 1) * dpr));
+    const x1 = Math.min(canvas.width, Math.ceil((point.x - left2 + far + 1) * dpr));
+    const y0 = Math.max(0, Math.floor((point.y - top - far - 1) * dpr));
+    const y1 = Math.min(canvas.height, Math.ceil((point.y - top + far + 1) * dpr));
+    const part2 = x1 - x0 < canvas.width || y1 - y0 < canvas.height;
+    if (part2) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, canvas.height - y1, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (part2) gl.disable(gl.SCISSOR_TEST);
+    return true;
+  };
+  addEventListener("scroll", scrolled, { capture: true, passive: true });
+  addEventListener("resize", end);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  document.body.appendChild(canvas);
+  release = engine2.drive(step2);
+  return { end, canvas };
+}
+function canGather() {
+  if (typeof window === "undefined" || document.hidden) return false;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  return !!getGlassEngine() && !!fieldOf();
+}
+function gatherPage(point, options = {}) {
+  let top0 = 1;
+  const run = play2(point, options, (t, from, reach) => {
+    if (t < GATHER.in) {
+      const pull = t / GATHER.in;
+      top0 = from + (1 - from) * ease(pull) * pull;
+      return { gather: top0, haze: top0, front: 0, ring: 0 };
+    }
+    const since = t - GATHER.in;
+    const k = clamp(since / GATHER.run);
+    if (k >= 1) return null;
+    const gather = top0 * Math.max(0, 1 - since / GATHER.release) ** 2;
+    const front = (GATHER.peek + (1 - GATHER.peek) * (1 - (1 - k) ** 2.4)) * reach;
+    const ring = (1 - k) ** 1.2 * ease(clamp(since / GATHER.ramp)) * ease(clamp(since / GATHER.ringIn));
+    return { gather, haze: gather, front, ring };
+  });
+  return run && run.end;
+}
+function warmLean(point, options = {}) {
+  if (running) return;
+  play2(point, options, () => null)?.end();
+}
+var DEEPEST = 2;
+function leanPage(point, options = {}) {
+  let gather = 0;
+  let haze2 = 0;
+  let front = 0;
+  let ring = 0;
+  let fixed = false;
+  const run = play2(
+    point,
+    options,
+    (_t, _from, reach) => ({ gather, haze: haze2, front: front * reach, ring }),
+    () => fixed
+  );
+  return run && {
+    lean: (to, soft = to) => {
+      gather = clamp(to, 0, DEEPEST);
+      haze2 = clamp(soft);
+    },
+    ripple: (along2, strength) => {
+      front = clamp(along2);
+      ring = clamp(strength, 0, DEEPEST);
+    },
+    still: () => void (fixed = true),
+    end: run.end,
+    canvas: run.canvas
+  };
+}
+
+// vendor/liquid-glass/glass-wave-model.ts
+var PALETTES = {
+  colorful: {
+    colors: [
+      [255, 201, 21],
+      [126, 196, 255],
+      [180, 40, 230],
+      [235, 100, 160],
+      [255, 176, 122],
+      [154, 160, 255],
+      [127, 217, 238]
+    ],
+    ahead: [255, 122, 182],
+    behind: [90, 190, 255]
+  },
+  green: {
+    colors: [
+      [53, 186, 0],
+      [140, 235, 90],
+      [0, 196, 110],
+      [190, 250, 130],
+      [40, 160, 60],
+      [110, 225, 160],
+      [90, 210, 40]
+    ],
+    ahead: [196, 255, 120],
+    behind: [0, 150, 70]
+  },
+  ocean: {
+    colors: [
+      [40, 120, 255],
+      [90, 200, 255],
+      [20, 80, 200],
+      [120, 230, 240],
+      [60, 150, 255],
+      [150, 180, 255],
+      [0, 180, 220]
+    ],
+    ahead: [150, 230, 255],
+    behind: [30, 70, 220]
+  },
+  sunset: {
+    colors: [
+      [255, 140, 60],
+      [255, 90, 120],
+      [255, 200, 80],
+      [240, 70, 90],
+      [255, 170, 120],
+      [220, 90, 200],
+      [255, 120, 80]
+    ],
+    ahead: [255, 220, 120],
+    behind: [200, 60, 160]
+  },
+  mono: {
+    colors: [
+      [240, 240, 245],
+      [200, 205, 215],
+      [255, 255, 255],
+      [170, 175, 190],
+      [225, 228, 235],
+      [190, 195, 205],
+      [245, 245, 250]
+    ],
+    ahead: [255, 255, 255],
+    behind: [160, 165, 180]
+  }
+};
+function defaultStyle(type) {
+  const base = {
+    type,
+    anticipation: 0.5,
+    travel: 2.28,
+    launchGap: 0,
+    linger: -0.35,
+    rimFade: 3.03,
+    returnSpeed: 1.45,
+    pull: 24,
+    inhale: 56,
+    gatherGlow: 0.33,
+    gatherDots: 1,
+    amplitude: 34,
+    lensWidth: 150,
+    aberration: 0.78,
+    swell: 22,
+    blur: 18,
+    blurAhead: 90,
+    blurBehind: 240,
+    lead: 130,
+    tail: 300,
+    strength: 0.92,
+    rimWidth: 14,
+    rimUnevenness: 1,
+    rimStrength: 0.82,
+    rimSoftness: 343,
+    cornerRadius: 62,
+    rimPulse: 0.6,
+    hairlineWidth: 1.5,
+    hairlineOpacity: 0.9,
+    hairlineWhite: 0.95,
+    hairlineLinger: 0.47,
+    hairlineFade: 3,
+    orientation: 0.5,
+    particleCount: 64,
+    particleSize: 1.8,
+    particleReach: 150,
+    particleFlight: 30,
+    particleGap: 24,
+    particleLife: 2.19,
+    particleSpread: 1,
+    palette: PALETTES.colorful
+  };
+  if (type !== "center") return base;
+  return {
+    ...base,
+    anticipation: 0.25,
+    travel: 3.43,
+    rimFade: 2.51,
+    hairlineLinger: 0.96,
+    strength: 0.6,
+    rimStrength: 0.6,
+    aberration: 0,
+    gatherGlow: 0,
+    gatherDots: 0,
+    particleCount: 89,
+    particleLife: 3.93,
+    particleSpread: 0.64,
+    palette: PALETTES.green,
+    cornerRadius: 48,
+    pull: 14.4,
+    inhale: 33.6,
+    amplitude: 20.4,
+    lensWidth: 90,
+    swell: 13.2,
+    blur: 10.8,
+    blurAhead: 54,
+    blurBehind: 144,
+    lead: 78,
+    tail: 180,
+    rimSoftness: 205.8,
+    particleReach: 90,
+    particleFlight: 18,
+    particleGap: 11
+  };
+}
+function duration(s) {
+  return s.anticipation + Math.max(s.travel * 0.6, s.linger + s.rimFade, s.linger + s.hairlineLinger + s.hairlineFade, s.particleLife);
+}
+function bezierEase(x1, y1, x2, y2) {
+  const b = (s, a, c) => {
+    const r = 1 - s;
+    return 3 * r * r * s * a + 3 * r * s * s * c + s * s * s;
+  };
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 24; i++) {
+      const s = (lo + hi) / 2;
+      if (b(s, x1, x2) < x) lo = s;
+      else hi = s;
+    }
+    return b((lo + hi) / 2, y1, y2);
+  };
+}
+var EASING = bezierEase(0.22, 1, 0.36, 1);
+var curve = [0.22, 1, 0.36, 1];
+var curveFn = EASING;
+function frontEasing(s) {
+  const a = s.easeX1 ?? 0.22;
+  const b = s.easeY1 ?? 1;
+  const c = s.easeX2 ?? 0.36;
+  const d = s.easeY2 ?? 1;
+  if (a === 0.22 && b === 1 && c === 0.36 && d === 1) return EASING;
+  if (a !== curve[0] || b !== curve[1] || c !== curve[2] || d !== curve[3]) {
+    curve = [a, b, c, d];
+    curveFn = bezierEase(Math.min(Math.max(a, 0), 1), b, Math.min(Math.max(c, 0), 1), d);
+  }
+  return curveFn;
+}
+var RIM_EASING = bezierEase(0.42, 0, 0.58, 1);
+var smooth2 = (a, b, x) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+function newFront() {
+  return {
+    ox: 0,
+    oy: 0,
+    tilt: 0,
+    spine: 0,
+    radius: 0,
+    moved: 0,
+    squash: 1,
+    time: 0,
+    energy: 0,
+    swell: 0,
+    width: 0,
+    height: 0,
+    gravity: 0,
+    glow: 0,
+    clearRadius: 0,
+    hairClearRadius: 0,
+    rim: 0,
+    sparkle: 0,
+    flying: 0,
+    launched: false,
+    hasCleared: false,
+    ring: false,
+    sideways: false,
+    hold: 0
+  };
+}
+var COVER_ZONE = 60;
+var ARC_SQUASH = 1.4;
+var RELEASE = 0.22;
+var GATHERED_GLOW = 0.5;
+var OVERSHOOT = 100;
+var MAX_TILT = 0.45;
+var SETTLE_START = 0.2;
+var SETTLE_END = 0.55;
+function waveFront(progress, source, width, height2, style, focus, out) {
+  const dur = duration(style);
+  const t = Math.min(Math.max(progress, 0), 1) * dur;
+  const sinceLaunch = t - style.anticipation;
+  const gathered = smooth2(0, Math.max(style.anticipation, 1e-3), t);
+  const x = Math.min(Math.max(sinceLaunch / style.travel, 0), 1);
+  const moved = frontEasing(style)(x);
+  const ring = style.type === "center";
+  const sideways = style.type === "horizontal";
+  const fullSquash = ring ? 1 : ARC_SQUASH;
+  const midX = source.x + source.w / 2;
+  const midY = source.y + source.h / 2;
+  const startRadius = Math.min(source.w, source.h) / 2;
+  const length = sideways ? source.h : source.w;
+  const startSpine = ring ? 0 : Math.max(0, length / 2 - startRadius);
+  const turned = sideways ? Math.PI / 2 : 0;
+  const ax = Math.cos(turned);
+  const ay = Math.sin(turned);
+  let lean = 0;
+  if (!ring && focus) {
+    const off = sideways ? focus.y - midY : focus.x - midX;
+    lean = Math.min(Math.max(off / Math.max(length / 2, 1), -1), 1);
+  }
+  const fullShift = lean * length / 2 * style.orientation;
+  const fullLean = lean * style.orientation * MAX_TILT;
+  const fullTilt = turned + fullLean;
+  const opening = smooth2(0, 0.45, moved);
+  const cs = Math.cos(fullTilt);
+  const sn = Math.sin(fullTilt);
+  let reach = 0;
+  for (let i = 0; i < 4; i++) {
+    const dx = (i & 1 ? width : 0) - midX - fullShift * ax;
+    const dy = (i & 2 ? height2 : 0) - midY - fullShift * ay;
+    reach = Math.max(reach, Math.hypot((cs * dx + sn * dy) * fullSquash, -sn * dx + cs * dy));
+  }
+  const crossed2 = reach + (style.swell + COVER_ZONE) * fullSquash;
+  const settling = 1 - smooth2(SETTLE_START, SETTLE_END, x);
+  const launchRadius = startRadius + Math.max(style.launchGap, 0);
+  const radius = sinceLaunch < 0 ? launchRadius + style.inhale * (1 - gathered) : launchRadius + (crossed2 + OVERSHOOT - launchRadius) * moved;
+  const gatheredGlow = Math.min(GATHERED_GLOW * Math.max(style.gatherGlow, 0), 1);
+  const clearStart = startRadius - style.rimSoftness;
+  const clearEnd = reach + (style.rimSoftness + style.swell) * fullSquash;
+  const f = out ?? newFront();
+  const facing = smooth2(0, 0.1, moved);
+  f.ox = midX + fullShift * facing * ax;
+  f.oy = midY + fullShift * facing * ay;
+  f.tilt = turned + fullLean * facing;
+  f.spine = startSpine * (1 - opening);
+  f.radius = radius;
+  f.moved = moved;
+  f.squash = 1 + (fullSquash - 1) * smooth2(0, 0.5, moved);
+  f.time = t;
+  f.energy = smooth2(0, 0.05, x) * settling;
+  f.swell = style.swell * smooth2(0, 0.3, moved);
+  f.width = width;
+  f.height = height2;
+  f.gravity = style.pull * gathered * (1 - smooth2(0, RELEASE, sinceLaunch));
+  f.glow = sinceLaunch < 0 ? gatheredGlow * gathered : (gatheredGlow + (1 - gatheredGlow) * smooth2(0, 0.07, x)) * settling;
+  f.clearRadius = clearStart + (clearEnd - clearStart) * RIM_EASING((sinceLaunch - style.linger) / Math.max(style.rimFade, 0.01));
+  f.hairClearRadius = clearStart + (clearEnd - clearStart) * RIM_EASING((sinceLaunch - style.linger - style.hairlineLinger) / Math.max(style.hairlineFade, 0.01));
+  f.rim = style.rimStrength * smooth2(0, 0.1, x) * (1 - smooth2(0.9, 1, t / dur));
+  f.sparkle = smooth2(0, Math.max(style.anticipation, 1e-3) * 0.35, t);
+  f.flying = Math.max(sinceLaunch, 0);
+  f.launched = sinceLaunch > 0;
+  f.hasCleared = radius > crossed2;
+  f.ring = ring;
+  f.sideways = sideways;
+  f.hold = ring ? startRadius : 0;
+  return f;
+}
+var LUMPS = 7;
+var LUMP_BUFFER = new Float32Array(LUMPS * 3);
+var lumpHash = (i, a, b) => {
+  const v = Math.sin(i * a + b) * 43758.5453;
+  return v - Math.floor(v);
+};
+function rimLumps(time, width, height2, cornerRadius, pulse) {
+  const ex = Math.max(width / 2 - cornerRadius, 0);
+  const ey = Math.max(height2 / 2 - cornerRadius, 0);
+  const perimeter = 4 * (ex + ey + 0.5 * Math.PI * cornerRadius);
+  const out = LUMP_BUFFER;
+  for (let i = 0; i < LUMPS; i++) {
+    const a = lumpHash(i, 12.9898, 1.3);
+    const b = lumpHash(i, 78.233, 4.1);
+    const c = lumpHash(i, 39.425, 2.7);
+    const centre = perimeter * (i + 0.35 * a) / LUMPS + time * (-22 + 44 * b) * (1 + 2 * pulse);
+    const length = perimeter / LUMPS * (0.2 + 0.25 * c);
+    const breath = (0.25 + 0.3 * pulse) * Math.sin(time * (1.1 + 1.2 * a) * (1 + pulse) + i * 2.4);
+    out[i * 3] = centre;
+    out[i * 3 + 1] = length;
+    out[i * 3 + 2] = (0.2 + 2.6 * b) * (1 + breath);
+  }
+  return out;
+}
+var FAN = 0.22;
+var BOW = 0.3;
+var pHash = (i, n, salt) => {
+  const v = Math.sin(i * 12.9898 + n * 78.233 + salt * 37.719) * 43758.5453;
+  return v - Math.floor(v);
+};
+function makeParticles(style) {
+  const out = [];
+  for (let k = 0; k < Math.round(style.particleCount); k++) {
+    const i = k + 1;
+    const scatter = (step2) => i * step2 % 1;
+    const small = scatter(0.5497004779);
+    out.push({
+      index: i,
+      column: (scatter(0.7548776662) * 2 - 1) * 0.92,
+      heading: scatter(0.7548776662) * 2 * Math.PI,
+      pace: 0.35 + 0.72 * Math.sqrt(scatter(0.8191725134)),
+      drift: 15 + 50 * scatter(0.6710436067),
+      sway: 3 + 11 * scatter(0.4142135624),
+      swayRate: 2.5 + 3.5 * scatter(0.7320508076),
+      twinkleRate: 8 + 12 * scatter(0.2360679775),
+      phase: scatter(0.6180339887) * 2 * Math.PI,
+      life: style.particleLife * (0.4 + 0.6 * scatter(0.6457513111)),
+      size: style.particleSize * (0.55 + 0.45 * small * small),
+      brightness: 0.3 + 0.7 * scatter(0.6055512755),
+      hop: 0.16 + 0.14 * scatter(0.1231056256),
+      hopOffset: scatter(0.472135955)
+    });
+  }
+  return out;
+}
+function particleAt(p, front, source, style, out = { x: 0, y: 0, a: 0 }) {
+  const twinkle = 0.5 + 0.5 * Math.sin(front.time * p.twinkleRate + p.phase);
+  const glint = p.brightness * (0.7 + 0.3 * twinkle);
+  const spread = Math.min(Math.max(style.particleSpread, 0), 1);
+  const midX = source.x + source.w / 2;
+  const midY = source.y + source.h / 2;
+  if (!front.launched) {
+    const hops = front.time / p.hop + p.hopOffset;
+    const count = Math.floor(hops);
+    const along2 = hops - count;
+    const hopping = smooth2(0, 0.25, along2) * (1 - smooth2(0.55, 1, along2));
+    const ending = 1 - smooth2(style.anticipation * 0.75, style.anticipation, front.time);
+    const a2 = front.sparkle * hopping * ending * glint * style.gatherDots;
+    if (front.ring) {
+      const angle = pHash(p.index, count, 1) * 2 * Math.PI;
+      const nearest2 = Math.min(source.w, source.h) / 2 + style.particleGap + style.particleFlight;
+      const away2 = nearest2 + Math.max(style.particleReach - nearest2, 0) * pHash(p.index, count, 2);
+      const d = away2 - style.particleFlight * along2 * along2;
+      out.x = midX + Math.cos(angle) * d;
+      out.y = midY + Math.sin(angle) * d;
+      out.a = a2;
+      return out;
+    }
+    const half = (front.sideways ? source.h : source.w) / 2;
+    const face = (front.sideways ? source.w : source.h) / 2;
+    const x = (pHash(p.index, count, 1) * 2 - 1) * (half + 24);
+    const nearest = style.particleGap + style.particleFlight;
+    const away = nearest + Math.max(style.particleReach - nearest, 0) * pHash(p.index, count, 2);
+    const corner = Math.min(source.w, source.h) / 2;
+    const far = face + away;
+    const landing = Math.min(Math.max(x, -half + corner), half - corner);
+    const startX = front.sideways ? midX + far : midX + x;
+    const startY = front.sideways ? midY + x : midY - far;
+    const dx = (front.sideways ? midX + face : midX + landing) - startX;
+    const dy = (front.sideways ? midY + landing : midY - face) - startY;
+    const len = Math.max(Math.hypot(dx, dy), 1);
+    const travelled = style.particleFlight * along2 * along2;
+    out.x = startX + dx / len * travelled;
+    out.y = startY + dy / len * travelled;
+    out.a = a2;
+    return out;
+  }
+  const burning = 1 - smooth2(p.life * 0.55, p.life, front.flying);
+  const a = burning * glint;
+  const swaying = p.sway * Math.sin(p.swayRate * front.flying + p.phase) * Math.min(front.flying / 0.25, 1);
+  if (front.ring) {
+    const edge = Math.min(source.w, source.h) / 2;
+    const d = edge + ((front.radius - edge) * p.pace + p.drift * front.flying) * spread;
+    const dx = Math.cos(p.heading);
+    const dy = Math.sin(p.heading);
+    out.x = front.ox + dx * d - dy * swaying;
+    out.y = front.oy + dy * d + dx * swaying;
+    out.a = a;
+    return out;
+  }
+  const start = Math.min(source.w, source.h) / 2;
+  const widening = 1 + FAN * front.moved * p.pace * spread;
+  const xx = p.column * (front.sideways ? source.h : source.w) / 2 * widening + swaying;
+  const h = (start + (front.radius - start) * p.pace * spread) * (1 - BOW * p.column * p.column) + p.drift * front.flying * spread;
+  const cs = Math.cos(front.tilt);
+  const sn = Math.sin(front.tilt);
+  out.x = front.ox + cs * xx + sn * h;
+  out.y = front.oy + sn * xx - cs * h;
+  out.a = a;
+  return out;
+}
+function oklab(c) {
+  const lin = (v) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  };
+  const [r, g, b] = [lin(c[0]), lin(c[1]), lin(c[2])];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+
+// vendor/liquid-glass/glass-wave-renderer.ts
+var VERT = `#version 300 es
+in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+var BLUR_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uStep;
+uniform float uSigma;
+out vec4 outColor;
+void main() {
+  float r = ceil(uSigma * 3.0);
+  vec4 acc = vec4(0.0);
+  float wsum = 0.0;
+  for (float i = -48.0; i <= 48.0; i += 1.0) {
+    if (abs(i) > r) continue;
+    float w = exp(-0.5 * i * i / (uSigma * uSigma));
+    acc += texture(uTex, vUv + uStep * i) * w;
+    wsum += w;
+  }
+  outColor = acc / wsum;
+}`;
+var COPY_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform float uLod;
+out vec4 outColor;
+void main() { outColor = textureLod(uTex, vUv, uLod); }`;
+var MAIN_FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uSize;
+uniform vec2 uPx;
+uniform float uF[19];
+uniform sampler2D uC0;
+uniform sampler2D uC1;
+uniform sampler2D uC2;
+uniform sampler2D uR0;
+uniform sampler2D uR1;
+uniform sampler2D uR2;
+uniform int uContent;
+uniform int uRevealed;
+uniform int uLens;
+uniform int uLive;
+uniform int uSame;
+uniform int uRound;
+uniform float uFloor;
+uniform float uRelease;
+uniform float uAmplitude;
+uniform float uLensWidth;
+uniform float uAberration;
+uniform float uBlur;
+uniform float uBlurAhead;
+uniform float uBlurBehind;
+uniform float uNear;
+uniform vec3 uPal[9];
+uniform int uPalCount;
+uniform vec3 uAhead;
+uniform vec3 uBehind;
+uniform float uLead;
+uniform float uTail;
+uniform float uStrength;
+uniform float uRimWidth;
+uniform float uRimSoftness;
+uniform float uCorner;
+uniform float uUneven;
+uniform float uPulse;
+uniform float uHairW;
+uniform float uHairO;
+uniform float uHairWhite;
+uniform vec3 uLumps[${LUMPS}];
+out vec4 outColor;
+
+const float coverZone = ${COVER_ZONE.toFixed(1)};
+const float PI = 3.14159265;
+
+struct Field { float d; vec2 n; vec2 q; vec2 raw; float g; };
+
+float heldAt(vec2 p) {
+  if (uF[16] <= 0.0) return 1.0;
+  return smoothstep(uF[16] * 0.9, uF[16] * 1.8, length(p - vec2(uF[0], uF[1])));
+}
+
+Field fieldAt(vec2 p) {
+  vec2 raw = p - vec2(uF[0], uF[1]);
+  float cs = cos(uF[14]), sn = sin(uF[14]);
+  vec2 q = vec2(cs * raw.x + sn * raw.y, -sn * raw.x + cs * raw.y);
+  float spine = uF[2], radius = uF[3], squash = uF[4], time = uF[5], swell = uF[7];
+  float mx = q.x * squash;
+  vec2 v = vec2(max(abs(mx) - spine, 0.0), q.y);
+  float l = max(length(v), 1e-3);
+  vec2 grad = vec2(v.x * sign(q.x) * squash, v.y) / l;
+  float g = max(length(grad), 1e-3);
+  float bend;
+  if (uF[15] > 0.5) {
+    float a = atan(q.y, q.x);
+    bend = 0.62 * sin(2.0 * a + time * 1.1) + 0.38 * sin(3.0 * a - time * 1.5 + 1.7);
+  } else {
+    float s = mx * 0.0058;
+    bend = 0.62 * sin(s + time * 1.1) + 0.38 * sin(s * 2.1 - time * 1.5 + 1.7);
+  }
+  vec2 n = grad / g;
+  Field o;
+  o.d = (l - radius) / g + swell * bend;
+  o.n = vec2(cs * n.x - sn * n.y, sn * n.x + cs * n.y);
+  o.q = q;
+  o.raw = raw;
+  o.g = g;
+  return o;
+}
+
+/* The progressive blur, as the stacked blurred copies: near over sharp, far
+   over that, each taking over where the last ends.
+
+   Every read names its level. These calls sit inside branches that differ
+   from one pixel to the next, where the derivatives a plain texture() picks
+   its mip level from are undefined: along each branch's boundary it would
+   read a far smaller level, and draw the boundary as a thin dotted line. */
+vec3 side(sampler2D a, sampler2D b, sampler2D c, vec2 s, float tn, float tf) {
+  vec2 uv = clamp(s, vec2(0.5), uSize - 0.5) / uSize;
+  vec3 col = textureLod(a, uv, 0.0).rgb;
+  if (tn > 0.0) col = mix(col, textureLod(b, uv, 0.0).rgb, tn);
+  if (tf > 0.0) col = mix(col, textureLod(c, uv, 0.0).rgb, tf);
+  return col;
+}
+
+const vec3 spectrum[5] = vec3[5](
+  vec3(0.571, 0.0, 0.0), vec3(0.343, 0.206, 0.0), vec3(0.086, 0.588, 0.086), vec3(0.0, 0.206, 0.343), vec3(0.0, 0.0, 0.571)
+);
+
+vec3 lensed(int which, vec2 s, vec2 split, float tn, float tf) {
+  if (dot(split, split) < 0.0625) {
+    return which == 0 ? side(uC0, uC1, uC2, s, tn, tf) : side(uR0, uR1, uR2, s, tn, tf);
+  }
+  vec3 o = vec3(0.0);
+  for (int i = 0; i < 5; i++) {
+    float along = float(i) / 4.0 * 2.0 - 1.0;
+    vec3 c = which == 0 ? side(uC0, uC1, uC2, s + split * along, tn, tf) : side(uR0, uR1, uR2, s + split * along, tn, tf);
+    o += c * spectrum[i];
+  }
+  return o;
+}
+
+float continuousRectSDF(vec2 p, vec2 halfSize, float radius) {
+  float a = min(radius * 1.528665, min(halfSize.x, halfSize.y));
+  vec2 q = abs(p) - (halfSize - a);
+  if (q.x <= 0.0 || q.y <= 0.0) return max(abs(p.x) - halfSize.x, abs(p.y) - halfSize.y);
+  const float n = 3.26;
+  vec2 u = q / a;
+  float norm = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+  vec2 gg = pow(u / max(norm, 1e-4), vec2(n - 1.0));
+  return (norm - 1.0) * a / max(length(gg), 1e-3);
+}
+
+/* The area's edge: the continuous corners of an iOS screen, or the circular
+   ones CSS draws. */
+float edgeSDF(vec2 p, vec2 halfSize, float radius) {
+  if (uRound == 0) return continuousRectSDF(p, halfSize, radius);
+  float r = min(radius, min(halfSize.x, halfSize.y));
+  vec2 q = abs(p) - (halfSize - r);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+vec2 perimeterAt(vec2 p, vec2 halfSize, float r) {
+  float ex = max(halfSize.x - r, 0.0);
+  float ey = max(halfSize.y - r, 0.0);
+  float arc = 0.5 * PI * r;
+  float P = 4.0 * (ex + ey + arc);
+  float ax = abs(p.x), ay = abs(p.y);
+  if (ax > ex && ay > ey) {
+    vec2 v = p - vec2(sign(p.x) * ex, sign(p.y) * ey);
+    float a, base;
+    if (p.x >= 0.0 && p.y < 0.0) { a = atan(v.x, -v.y); base = ex; }
+    else if (p.x >= 0.0) { a = atan(v.y, v.x); base = ex + arc + 2.0 * ey; }
+    else if (p.y >= 0.0) { a = atan(-v.x, v.y); base = 3.0 * ex + 2.0 * arc + 2.0 * ey; }
+    else { a = atan(-v.y, -v.x); base = 3.0 * ex + 3.0 * arc + 4.0 * ey; }
+    return vec2(base + r * clamp(a, 0.0, 0.5 * PI), P);
+  }
+  bool sideHit = ax > ex ? true : (ay > ey ? false : (halfSize.x - ax) < (halfSize.y - ay));
+  if (sideHit) return vec2(p.x >= 0.0 ? ex + arc + (p.y + ey) : 3.0 * ex + 3.0 * arc + 2.0 * ey + (ey - p.y), P);
+  return vec2(p.y < 0.0 ? (p.x >= 0.0 ? p.x : P + p.x) : ex + 2.0 * arc + 2.0 * ey + (ex - p.x), P);
+}
+
+float rimThickness(float s, float P) {
+  float t = 0.08;
+  for (int i = 0; i < ${LUMPS}; i++) {
+    float ds = s - uLumps[i].x;
+    ds -= P * floor(ds / P + 0.5);
+    float k = ds / uLumps[i].y;
+    t += uLumps[i].z * exp(-k * k);
+  }
+  return t / 1.0498;
+}
+
+float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5; }
+
+vec3 paletteAt(float u) {
+  float x = fract(u) * float(uPalCount);
+  int i = min(int(x), uPalCount - 1);
+  int j = i + 1 == uPalCount ? 0 : i + 1;
+  float m = fract(x);
+  m = m * m * (3.0 - 2.0 * m);
+  return mix(uPal[i], uPal[j], m);
+}
+
+vec3 oklabToSRGB(vec3 c) {
+  float l = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z;
+  float m = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z;
+  float s = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z;
+  l = l * l * l; m = m * m * m; s = s * s * s;
+  vec3 lin = clamp(vec3(
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+  ), 0.0, 1.0);
+  return mix(12.92 * lin, 1.055 * pow(lin, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), lin));
+}
+
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uPx.y - gl_FragCoord.y) * (uSize.x / uPx.x);
+
+  if (uLive == 0) {
+    outColor = vec4(uRevealed == 1 ? textureLod(uR0, p / uSize, 0.0).rgb : textureLod(uC0, p / uSize, 0.0).rgb, 1.0);
+    return;
+  }
+
+  Field w = fieldAt(p);
+  float energy = uF[6], gravity = uF[10];
+  float held = heldAt(p);
+
+  // \u2500\u2500\u2500 The two screens, through the swell (waveLens) \u2500\u2500\u2500
+  vec2 s = p;
+  vec2 split = vec2(0.0);
+  if (uLens == 1) {
+    float u = w.d / (uLensWidth * (w.d > 0.0 ? 0.85 : 1.5));
+    float lift = exp(-u * u);
+    float r = max(length(w.raw), 1.0);
+    vec2 swollen = w.n * energy * uAmplitude * lift * held;
+    vec2 inward = w.raw / r;
+    s = p - swollen + inward * gravity * exp(-r / 900.0) * held;
+    split = (swollen - inward * gravity * exp(-r / 240.0) * held) * uAberration;
+  }
+  // The progressive blur, read where the pixel is (waveBlurMask).
+  float bu = w.d / (w.d > 0.0 ? uBlurAhead : uBlurBehind);
+  float radius = energy * uBlur * exp(-bu * bu) * held;
+  float tn = clamp(radius / max(uNear, 1e-3), 0.0, 1.0);
+  tn = tn * tn * (3.0 - 2.0 * tn);
+  float tf = clamp((radius - uNear) / max(uBlur - uNear, 1e-3), 0.0, 1.0);
+  tf = tf * tf * (3.0 - 2.0 * tf);
+
+  float cover = 1.0;
+  if (uContent == 1 && uF[17] > 0.5) cover = smoothstep(-coverZone, coverZone, w.d);
+  if (uContent == 0) cover = 0.0;
+
+  // How much of this pixel the canvas owns. All of it when opaque; over a
+  // page, only what the wave changes: where the lens moves, splits or blurs
+  // the screen, and where the revealed screen has taken over from the
+  // content the page is still showing. Each reaches 1 well before its
+  // effect can be seen, so the hand-over to the page has no seam.
+  float own = uFloor;
+  if (own < 1.0) {
+    float moved = max(smoothstep(0.03, 0.4, length(s - p)), smoothstep(0.03, 0.4, length(split)));
+    own = max(own, max(moved, smoothstep(0.0, 0.6, radius)));
+    // (Ours, for a whole page: behind the front the page itself is the revealed screen already, so
+    // the canvas lets go of it uRelease points behind the front. 0: it keeps all of it, as the package does.)
+    float kept = uRelease > 0.0 ? smoothstep(-uRelease - 40.0, -uRelease, w.d) : 1.0;
+    if (uSame == 0 && uContent == 1) own = max(own, (1.0 - smoothstep(0.9, 1.0, cover)) * kept);
+  }
+
+  vec3 col = vec3(0.0);
+  if (own > 0.0) {
+    if (uSame == 1) {
+      col = lensed(0, s, split, tn, tf);
+    } else {
+      bool showRevealed = uRevealed == 1 && w.d <= coverZone + 6.0 && cover < 1.0;
+      if (showRevealed) col = lensed(1, s, split, tn, tf);
+      if (cover > 0.0) col = mix(col, lensed(0, s, split, tn, tf), cover);
+    }
+  }
+
+  // \u2500\u2500\u2500 The colour (waveBand) \u2500\u2500\u2500
+  float d = w.d, time = uF[5], glow = uF[11], rim = uF[13];
+  vec2 c = p - uSize * 0.5;
+  float inset = max(-edgeSDF(c, uSize * 0.5, uCorner), 0.0);
+  bool nearEdge = rim > 0.0 && inset < max(uRimWidth * 2.2 * (1.0 + 1.9 * uUneven), uHairW * 0.5 + 0.75);
+  if (glow <= 0.0 && !nearEdge) {
+    outColor = vec4((col + dither(gl_FragCoord.xy) / 255.0) * own, own);
+    return;
+  }
+  bool ring = uF[15] > 0.5;
+  float turn = atan(w.q.y, w.q.x);
+  float along = w.q.x * 0.0068;
+  float lobes = ring
+    ? 0.5 + 0.5 * sin(2.0 * turn + time * 1.4) * cos(turn - time * 0.7 + 1.2)
+    : 0.5 + 0.5 * sin(along * 1.3 + time * 1.4) * cos(along * 0.6 - time * 0.7 + 1.2);
+  float bandA = 0.0;
+  if (glow > 0.0 && d < uLead) {
+    if (d >= 0.0) {
+      float k = 1.0 - d / uLead;
+      bandA = k * k * k * (k * (k * 6.0 - 15.0) + 10.0);
+    } else {
+      bandA = pow(1.0 - clamp(-d / (uTail * mix(0.6, 1.3, lobes)), 0.0, 1.0), 2.3);
+    }
+    bandA *= glow * uStrength * mix(0.6, 1.0, exp(-inset / 140.0)) * held;
+  }
+  float aroundA = atan(c.y / uSize.y, c.x / uSize.x);
+  float rimA = 0.0;
+  float hairA = 0.0;
+  float shimmer = 0.5;
+  if (nearEdge) {
+    vec2 edge = perimeterAt(c, uSize * 0.5, uCorner);
+    float thickness = 1.0;
+    if (uUneven > 0.0) thickness = max(1.0 + (rimThickness(edge.x, edge.y) - 1.0) * uUneven, 0.04);
+    float hk = inset / (uRimWidth * thickness);
+    float hug = exp(-hk * hk);
+    float reached = 1.0 - smoothstep(-uLead * 0.7, uLead * 0.5, d);
+    float kept = smoothstep(-uRimSoftness, uRimSoftness, d + (uF[3] - uF[12]) / w.g);
+    shimmer = 0.5 + 0.5 * sin(time * 3.4 - edge.x / edge.y * 4.0 * PI);
+    rimA = hug * reached * kept * rim * mix(1.0, 0.7 + 0.3 * shimmer, uPulse);
+    if (uHairW > 0.0) {
+      float line = 1.0 - smoothstep(uHairW * 0.5, uHairW * 0.5 + 0.75, inset);
+      float hairKept = smoothstep(-uRimSoftness, uRimSoftness, d + (uF[3] - uF[18]) / w.g);
+      hairA = line * reached * hairKept * rim * uHairO
+        * mix(0.5, 1.0, smoothstep(0.1, 1.5, thickness))
+        * mix(1.0, 0.55 + 0.45 * shimmer, uPulse);
+    }
+  }
+  float a = 1.0 - (1.0 - bandA) * (1.0 - rimA);
+  float total = 1.0 - (1.0 - a) * (1.0 - hairA);
+  if (total <= 0.0005) {
+    outColor = vec4((col + dither(gl_FragCoord.xy) / 255.0) * own, own);
+    return;
+  }
+  float flow = 0.62 + (ring ? turn / (2.0 * PI) : along * 0.2) + time * 0.13 + d * 0.0015 + (ring ? 0.0 : 0.05 * sin(w.q.y * 0.009 + time));
+  vec3 lab = paletteAt(flow);
+  lab = mix(lab, uAhead, 0.5 * exp(-pow(abs((d - 30.0) / 50.0), 2.0)));
+  lab = mix(lab, uBehind, 0.5 * exp(-pow(abs((d + 84.0) / 72.0), 2.0)));
+  lab.yz *= 1.22;
+  lab = mix(lab, vec3(0.99, 0.0, 0.0), 0.7 * exp(-pow(abs((d + 8.0) / 26.0), 2.0)));
+  vec3 rimLab = paletteAt(aroundA / (2.0 * PI) + time * (0.12 + 0.25 * uPulse) + inset * 0.0012);
+  rimLab.yz *= 1.1;
+  lab = mix(lab, rimLab, rimA / (rimA + bandA + 1e-4));
+  vec3 rgb = oklabToSRGB(lab);
+  if (hairA > 0.0) {
+    vec3 hair = mix(oklabToSRGB(rimLab), vec3(1.0), uHairWhite * (0.5 + 0.5 * shimmer));
+    rgb = (rgb * a * (1.0 - hairA) + hair * hairA) / total;
+  }
+  float noise = dither(gl_FragCoord.xy) * 2.0 / 255.0;
+  // The colour over the screens, as the band view over the transition \u2014
+  // premultiplied, so it lies as well over the page where the canvas is clear.
+  float over = clamp(total + noise, 0.0, 1.0);
+  outColor = vec4(col * own * (1.0 - over) + clamp(rgb + noise, 0.0, 1.0) * over, 1.0 - (1.0 - own) * (1.0 - over));
+}`;
+var DOT_VERT = `#version 300 es
+in vec3 aDot;
+uniform vec2 uSize;
+uniform float uPoint;
+out float vA;
+void main() {
+  vec2 clip = vec2(aDot.x / uSize.x * 2.0 - 1.0, 1.0 - aDot.y / uSize.y * 2.0);
+  gl_Position = vec4(clip, 0.0, 1.0);
+  gl_PointSize = uPoint;
+  vA = aDot.z;
+}`;
+var DOT_FRAG = `#version 300 es
+precision highp float;
+in float vA;
+uniform float uScale;
+uniform float uPoint;
+out vec4 outColor;
+void main() {
+  float a = fract(vA);
+  float size = floor(vA) / 10.0;
+  float r = length(gl_PointCoord - 0.5) * uPoint;
+  float edge = size * uScale * 0.5;
+  float cov = clamp(edge - r + 0.5, 0.0, 1.0);
+  outColor = vec4(vec3(1.0) * a * cov, a * cov);
+}`;
+function compile(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    throw new Error(`${type === gl.VERTEX_SHADER ? "vertex" : "fragment"} shader: ${gl.isContextLost() ? "context lost" : gl.getShaderInfoLog(sh)}`);
+  }
+  return sh;
+}
+function program(gl, vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, "aPos");
+  gl.bindAttribLocation(p, 0, "aDot");
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
+  const cache = /* @__PURE__ */ new Map();
+  const loc = (name) => {
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(p, name));
+    return cache.get(name);
+  };
+  return { p, loc };
+}
+var SCREEN_UNIFORMS = ["uC0", "uC1", "uC2", "uR0", "uR1", "uR2"];
+var NEAR = 7;
+function pixelSize(source) {
+  const s = source;
+  return {
+    w: s.naturalWidth || s.videoWidth || s.displayWidth || s.width || 1,
+    h: s.naturalHeight || s.videoHeight || s.displayHeight || s.height || 1
+  };
+}
+var WaveRenderer = class {
+  constructor(canvas, options = {}) {
+    this.canvas = canvas;
+    this.alpha = !!options.alpha;
+    const gl = canvas.getContext("webgl2", {
+      antialias: false,
+      premultipliedAlpha: true,
+      alpha: this.alpha,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false
+    });
+    this.ok = !!gl;
+    this.gl = gl;
+    if (!gl) {
+      this.quad = this.dots = null;
+      this.main = this.blur = this.copy = this.dot = null;
+      return;
+    }
+    this.main = program(gl, VERT, MAIN_FRAG);
+    this.blur = program(gl, VERT, BLUR_FRAG);
+    this.copy = program(gl, VERT, COPY_FRAG);
+    this.dot = program(gl, DOT_VERT, DOT_FRAG);
+    this.quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    this.dots = gl.createBuffer();
+  }
+  gl;
+  quad;
+  dots;
+  main;
+  blur;
+  copy;
+  dot;
+  screens = { content: null, revealed: null };
+  blank = null;
+  sizePt = { w: 1, h: 1 };
+  farBlur = -1;
+  /* Reused every frame, so a wave allocates nothing as it plays. */
+  field = new Float32Array(19);
+  dotsSize = 0;
+  pal = new Float32Array(27);
+  palKey = null;
+  ahead = new Float32Array(3);
+  behind = new Float32Array(3);
+  alpha;
+  ok;
+  /** True once the browser has taken the context away; make a new renderer
+      on the canvas when `webglcontextrestored` fires. */
+  get lost() {
+    return !this.ok || this.gl.isContextLost();
+  }
+  /** The largest picture a screen can hold, per side, in pixels. */
+  get maxTextureSize() {
+    return this.ok ? this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) : 0;
+  }
+  /** Whether a screen has been given for this slot. */
+  has(which) {
+    return !!this.screens[which];
+  }
+  texture(w, h, source, mip = false) {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    return tex;
+  }
+  target(w, h) {
+    const gl = this.gl;
+    const tex = this.texture(w, h);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb, w, h };
+  }
+  drop(t) {
+    if (!t) return;
+    this.gl.deleteTexture(t.tex);
+    this.gl.deleteFramebuffer(t.fb);
+  }
+  quadDraw(prog) {
+    const gl = this.gl;
+    gl.useProgram(prog.p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  /** A blurred copy of `sharp` into `into` (made, or remade at a new size):
+      downsampled so the kernel stays short, then blurred along x and y.
+      `sigmaPt` is the blur radius in points. */
+  blurred(sharp, w, h, sigmaPt, into) {
+    const gl = this.gl;
+    const pxPerPt = w / this.sizePt.w;
+    const sigmaPx = sigmaPt * pxPerPt;
+    const f = Math.max(1, Math.round(sigmaPx / 5));
+    const dw = Math.max(1, Math.round(w / f));
+    const dh = Math.max(1, Math.round(h / f));
+    let small = into;
+    if (!small || small.w !== dw || small.h !== dh) {
+      this.drop(small);
+      small = this.target(dw, dh);
+    }
+    const tmp = this.scratch(dw, dh);
+    gl.viewport(0, 0, dw, dh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sharp);
+    gl.useProgram(this.copy.p);
+    gl.uniform1i(this.copy.loc("uTex"), 0);
+    gl.uniform1f(this.copy.loc("uLod"), Math.log2(f));
+    this.quadDraw(this.copy);
+    const sigma = sigmaPx / f;
+    gl.useProgram(this.blur.p);
+    gl.uniform1i(this.blur.loc("uTex"), 0);
+    gl.uniform1f(this.blur.loc("uSigma"), Math.max(sigma, 0.01));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, tmp.fb);
+    gl.bindTexture(gl.TEXTURE_2D, small.tex);
+    gl.uniform2f(this.blur.loc("uStep"), 1 / dw, 0);
+    this.quadDraw(this.blur);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb);
+    gl.bindTexture(gl.TEXTURE_2D, tmp.tex);
+    gl.uniform2f(this.blur.loc("uStep"), 0, 1 / dh);
+    this.quadDraw(this.blur);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return small;
+  }
+  /** A scratch target per size, kept for the next blur. */
+  scratches = /* @__PURE__ */ new Map();
+  scratch(w, h) {
+    const key = `${w}x${h}`;
+    let t = this.scratches.get(key);
+    if (!t) {
+      t = this.target(w, h);
+      this.scratches.set(key, t);
+    }
+    return t;
+  }
+  /** A screen — any picture WebGL can read, drawn at the backing resolution —
+        with its blurred copies. `widthPt` × `heightPt` is the wave's area.
+  
+        With only the content given, both sides of the wave show it, as both
+        sides of the app's wave show the same morphing view; give the revealed
+        screen too and the wave carries one into the other. Called again while
+        a screen changes: the textures are refilled in place. */
+  setScreen(source, widthPt, heightPt, blurPt, which = "content") {
+    if (!this.ok) return;
+    const gl = this.gl;
+    const { w, h } = pixelSize(source);
+    this.sizePt.w = widthPt;
+    this.sizePt.h = heightPt;
+    let s = this.screens[which];
+    if (s && (s.w !== w || s.h !== h)) {
+      this.dropScreen(s);
+      s = null;
+    }
+    if (!s) {
+      s = { sharp: this.texture(w, h, source, true), near: null, far: null, w, h };
+    } else {
+      gl.bindTexture(gl.TEXTURE_2D, s.sharp);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    s.near = this.blurred(s.sharp, s.w, s.h, NEAR, s.near);
+    s.far = this.blurred(s.sharp, s.w, s.h, Math.max(blurPt, NEAR), s.far);
+    this.screens[which] = s;
+    this.farBlur = blurPt;
+  }
+  /** The wave's area in points, where no screen has said it: a renderer
+      over a page can draw the colour alone. */
+  setSize(widthPt, heightPt) {
+    this.sizePt.w = Math.max(widthPt, 1);
+    this.sizePt.h = Math.max(heightPt, 1);
+  }
+  /** Lets a screen go: the revealed one, to go back to one screen on both
+      sides, or the content, to draw the colour alone. */
+  clearScreen(which) {
+    if (!this.ok) return;
+    this.dropScreen(this.screens[which]);
+    this.screens[which] = null;
+  }
+  dropScreen(s) {
+    if (!s) return;
+    this.gl.deleteTexture(s.sharp);
+    this.drop(s.near);
+    this.drop(s.far);
+  }
+  /** Writes `source` over part of a screen, its top left corner at pixel
+      (x, y): a part of the element that changes while the wave is out, such
+      as a canvas animating under it. Call `reblur` once the frame's patches
+      are in, so the blurred copies carry them too. */
+  patchScreen(which, source, x, y) {
+    if (!this.ok) return;
+    const s = this.screens[which];
+    if (!s) return;
+    const { w, h } = pixelSize(source);
+    if (x < 0 || y < 0 || x + w > s.w || y + h > s.h) return;
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, s.sharp);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  /** Remakes a screen's blurred copies from its sharp one, after patches. */
+  reblur(which) {
+    if (!this.ok) return;
+    const s = this.screens[which];
+    if (!s) return;
+    s.near = this.blurred(s.sharp, s.w, s.h, NEAR, s.near);
+    s.far = this.blurred(s.sharp, s.w, s.h, Math.max(this.farBlur, NEAR), s.far);
+  }
+  /** Remake the far copies when the style's blur radius moves. */
+  setBlur(blurPt) {
+    if (!this.ok || blurPt === this.farBlur) return;
+    this.farBlur = blurPt;
+    for (const s of [this.screens.content, this.screens.revealed]) {
+      if (s) s.far = this.blurred(s.sharp, s.w, s.h, Math.max(blurPt, NEAR), s.far);
+    }
+  }
+  /** Empties the canvas: over a page, the page alone shows. */
+  clear() {
+    if (!this.ok) return;
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  /** A single clear texel, bound where a screen is missing. */
+  blankTexture() {
+    if (!this.blank) {
+      const gl = this.gl;
+      this.blank = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.blank);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+    return this.blank;
+  }
+  /** One frame. `front` null draws the content at rest — or, over a page,
+        nothing: the page is the picture.
+  
+        Without a content screen an opaque renderer has nothing to draw; one
+        over a page draws the colour, the rim and the dots alone. */
+  render(front, style, lumps, dots, options = {}) {
+    if (!this.ok) return;
+    const content = this.screens.content;
+    if (!content && !this.alpha) return;
+    if (!front && this.alpha) {
+      this.clear();
+      return;
+    }
+    const revealed = options.same ? content : this.screens.revealed ?? content;
+    const gl = this.gl;
+    const pw = this.canvas.width;
+    const ph = this.canvas.height;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, pw, ph);
+    gl.disable(gl.BLEND);
+    const m = this.main;
+    gl.useProgram(m.p);
+    const blank = content ? null : this.blankTexture();
+    for (let i = 0; i < 6; i++) {
+      const s = i < 3 ? content : revealed;
+      const t = !s ? blank : i % 3 === 0 ? s.sharp : i % 3 === 1 ? s.near.tex : s.far.tex;
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.uniform1i(m.loc(SCREEN_UNIFORMS[i]), i);
+    }
+    gl.uniform2f(m.loc("uSize"), this.sizePt.w, this.sizePt.h);
+    gl.uniform2f(m.loc("uPx"), pw, ph);
+    const live = !!front;
+    gl.uniform1i(m.loc("uLive"), live ? 1 : 0);
+    if (!front) {
+      gl.uniform1i(m.loc("uRevealed"), 0);
+      this.quadDraw(m);
+      return;
+    }
+    const gain = content ? Math.min(Math.max(options.gain ?? 1, 0), 1) : 0;
+    const energy = front.energy * gain;
+    const gravity = front.gravity * gain;
+    const f = this.field;
+    f[0] = front.ox;
+    f[1] = front.oy;
+    f[2] = front.spine;
+    f[3] = front.radius;
+    f[4] = front.squash;
+    f[5] = front.time;
+    f[6] = energy;
+    f[7] = front.swell;
+    f[8] = front.width;
+    f[9] = front.height;
+    f[10] = gravity;
+    f[11] = front.glow;
+    f[12] = front.clearRadius;
+    f[13] = front.rim;
+    f[14] = front.tilt;
+    f[15] = front.ring ? 1 : 0;
+    f[16] = front.hold;
+    f[17] = front.launched ? 1 : 0;
+    f[18] = front.hairClearRadius;
+    gl.uniform1fv(m.loc("uF"), f);
+    const acting = energy > 0;
+    gl.uniform1i(m.loc("uContent"), front.hasCleared ? 0 : 1);
+    gl.uniform1i(m.loc("uRevealed"), front.launched ? 1 : 0);
+    gl.uniform1i(m.loc("uLens"), acting || gravity > 0 ? 1 : 0);
+    gl.uniform1i(m.loc("uSame"), options.same || revealed === content ? 1 : 0);
+    gl.uniform1i(m.loc("uRound"), options.round ? 1 : 0);
+    gl.uniform1f(m.loc("uFloor"), Math.min(Math.max(options.floor ?? (this.alpha ? 0 : 1), 0), 1));
+    gl.uniform1f(m.loc("uRelease"), Math.max(options.release ?? 0, 0));
+    gl.uniform1f(m.loc("uAmplitude"), style.amplitude);
+    gl.uniform1f(m.loc("uLensWidth"), style.lensWidth);
+    gl.uniform1f(m.loc("uAberration"), style.aberration);
+    gl.uniform1f(m.loc("uBlur"), acting ? Math.max(style.blur, NEAR) : 0);
+    gl.uniform1f(m.loc("uBlurAhead"), style.blurAhead);
+    gl.uniform1f(m.loc("uBlurBehind"), style.blurBehind);
+    gl.uniform1f(m.loc("uNear"), NEAR);
+    const colors = Math.min(style.palette.colors.length, 9);
+    if (this.palKey !== style.palette) {
+      this.palKey = style.palette;
+      for (let i = 0; i < colors; i++) this.pal.set(oklab(style.palette.colors[i]), i * 3);
+      this.ahead.set(oklab(style.palette.ahead));
+      this.behind.set(oklab(style.palette.behind));
+    }
+    gl.uniform3fv(m.loc("uPal"), this.pal);
+    gl.uniform1i(m.loc("uPalCount"), Math.max(colors, 1));
+    gl.uniform3fv(m.loc("uAhead"), this.ahead);
+    gl.uniform3fv(m.loc("uBehind"), this.behind);
+    gl.uniform1f(m.loc("uLead"), style.lead);
+    gl.uniform1f(m.loc("uTail"), style.tail);
+    gl.uniform1f(m.loc("uStrength"), style.strength);
+    gl.uniform1f(m.loc("uRimWidth"), style.rimWidth);
+    gl.uniform1f(m.loc("uRimSoftness"), style.rimSoftness);
+    gl.uniform1f(m.loc("uCorner"), style.cornerRadius);
+    gl.uniform1f(m.loc("uUneven"), style.rimUnevenness);
+    gl.uniform1f(m.loc("uPulse"), style.rimPulse);
+    gl.uniform1f(m.loc("uHairW"), style.hairlineWidth);
+    gl.uniform1f(m.loc("uHairO"), style.hairlineOpacity);
+    gl.uniform1f(m.loc("uHairWhite"), style.hairlineWhite);
+    gl.uniform3fv(m.loc("uLumps"), lumps);
+    this.quadDraw(m);
+    if (dots && dots.count > 0) {
+      const d = this.dot;
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(d.p);
+      gl.uniform2f(d.loc("uSize"), this.sizePt.w, this.sizePt.h);
+      const scale = pw / this.sizePt.w;
+      gl.uniform1f(d.loc("uScale"), scale);
+      gl.uniform1f(d.loc("uPoint"), Math.ceil((style.particleSize + 1) * scale) + 2);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.dots);
+      if (this.dotsSize < dots.data.length) {
+        gl.bufferData(gl.ARRAY_BUFFER, dots.data.byteLength, gl.DYNAMIC_DRAW);
+        this.dotsSize = dots.data.length;
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dots.data, 0, dots.count * 3);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.POINTS, 0, dots.count);
+      gl.disable(gl.BLEND);
+    }
+  }
+  /** Draws a frame nobody sees. A driver puts off the last of the work on a
+      program until it first draws with it, and that would otherwise land in
+      the first frame of the first wave. Call it with the screens in, at
+      rest: the canvas is left clear. */
+  prime(front, style, lumps, dots, options = {}) {
+    if (!this.ok) return;
+    const gl = this.gl;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, 1, 1);
+    this.render(front, style, lumps, dots, options);
+    gl.disable(gl.SCISSOR_TEST);
+    this.clear();
+  }
+  /* Frees the textures and programs, but keeps the context: React's strict
+     mode mounts the same canvas again straight after, and a lost context
+     would not come back. The canvas going away frees it. */
+  dispose() {
+    if (!this.ok) return;
+    const gl = this.gl;
+    this.dropScreen(this.screens.content);
+    this.dropScreen(this.screens.revealed);
+    this.screens = { content: null, revealed: null };
+    if (this.blank) gl.deleteTexture(this.blank);
+    this.blank = null;
+    for (const t of this.scratches.values()) this.drop(t);
+    this.scratches.clear();
+    for (const p of [this.main, this.blur, this.copy, this.dot]) gl.deleteProgram(p.p);
+    gl.deleteBuffer(this.quad);
+    gl.deleteBuffer(this.dots);
+  }
+};
+
+// vendor/liquid-glass/glass-sweep.ts
+var FROM = ["top", "bottom", "left", "right", "center"];
+var SWEEP = {
+  look: "wave",
+  wave: {},
+  letGo: 240,
+  from: "top",
+  colors: null,
+  edge: 0,
+  tones: 1,
+  soft: 0,
+  dusk: 0,
+  wake: 600,
+  line: 30,
+  dots: 0.5,
+  linger: 0.5,
+  drag: 0.2,
+  dragCurve: 3,
+  dragHaze: 1,
+  warm: 3e3,
+  gather: 1500,
+  hold: 1.35,
+  strike: 1.8,
+  sink: 0,
+  beat: 0,
+  snap: 700,
+  ripple: 1,
+  rippleRun: 900,
+  release: 1200,
+  run: 1700,
+  ramp: 140,
+  peek: 0.08,
+  tight: 15,
+  curve: 0.4,
+  alpha: 1.1,
+  brightness: 1.8,
+  dim: 1.8,
+  swell: 0.3,
+  palette: {
+    a: [0.3868, 0.4775, 0.9051],
+    b: [0.3987, 0.2431, 0.0931],
+    c: [0.5, 0.5, 0.5],
+    d: [0.4333, 0.0268, 0.7671]
+  }
+};
+var SWEEP_CSS = `
+html[data-sweep] { view-transition-name: root !important; }
+html[data-sweep] [data-sweep-unnamed] { view-transition-name: none !important; }
+html[data-sweep] [data-glass-gather] { view-transition-name: sweep-lean !important; }
+html[data-sweep] [data-sweep-band] { view-transition-name: sweep-band !important; }
+html[data-sweep] [data-sweep-kept] { view-transition-name: sweep-keep !important; }
+@keyframes sweep-hold { from { opacity: 1; } to { opacity: 1; } }
+html[data-sweep]::view-transition { pointer-events: none; }
+html[data-sweep]::view-transition-group(*) { animation: sweep-hold 86400s linear both; }
+html[data-sweep]::view-transition-image-pair(*) { isolation: auto; }
+html[data-sweep]::view-transition-old(*),
+html[data-sweep]::view-transition-new(*) { animation: none; mix-blend-mode: normal; opacity: 1; }
+html[data-sweep]::view-transition-old(root) { z-index: 2; }
+html[data-sweep]::view-transition-new(root) { z-index: 1; }
+html[data-sweep]::view-transition-group(sweep-lean) { z-index: 2147483645; }
+html[data-sweep]::view-transition-group(sweep-band) { z-index: 2147483646; }
+html[data-sweep]::view-transition-group(sweep-keep) { z-index: 2147483647; }
+html[data-sweep]::view-transition-old(sweep-lean),
+html[data-sweep]::view-transition-old(sweep-band),
+html[data-sweep]::view-transition-old(sweep-keep) { display: none; }
+html[data-sweep]::view-transition-old(sweep-keep):only-child { display: block; }
+`;
+var FREEZE = 200;
+var INPUT2 = ["pointerdown", "wheel", "keydown"];
+var VERTEX4 = `
+attribute vec2 a;
+void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
+var FRAGMENT4 = `
+precision mediump float;
+uniform vec2  uRes;
+uniform float uTime;
+uniform float uProgress;    // 0..1 along the travel
+uniform float uAlpha;
+uniform float uTight;
+uniform vec2  uTravel;      // where the crest starts and ends, in screens from the side it leaves
+uniform float uFrom;        // 0 top, 1 bottom, 2 left, 3 right, 4 a ring from uOrigin
+uniform vec2  uOrigin;      // where the ring opens, in pixels from the top left corner
+uniform float uEdge;        // how far in from the edges its colour is left, in pixels (0: none)
+uniform float uWake;        // how long the wake behind the front is, in pixels (0: a crest)
+uniform float uLine;        // how thick the pale line at the front is, in pixels
+uniform float uDots;        // how many specks of light the wake carries, 0..1
+uniform float uDpr;
+uniform float uLinger;      // how far past an edge the front is when its colour has gone, in screens
+uniform vec4  uUnder;       // what a ring comes out from under: its centre and half size, in pixels (no size: nothing)
+uniform float uUnderR;      // its corner radius, in pixels
+uniform float uUnderA;      // 0..1, how much of it is still kept clear of the band
+uniform float uDusk;        // 0..1, how much the page away from uOrigin darkens (while it leans in)
+uniform float uTones;       // how far the colours run across the band and along it
+uniform float uStops;       // 1: four colours of its own, 0: the palette
+uniform vec3  uC0;
+uniform vec3  uC1;
+uniform vec3  uC2;
+uniform vec3  uC3;
+uniform float uHue;
+uniform float uBrightness;
+uniform float uSwell;
+uniform float uCurve;       // how far the ends trail the middle, in screen heights
+uniform float uCenter;      // where the curve centres, 0..1 across
+uniform vec3  uPalA;
+uniform vec3  uPalB;
+uniform vec3  uPalC;
+uniform vec3  uPalD;
+
+#define PI 3.14159265359
+
+vec3 pal(float t) {
+  if (uStops < 0.5) return uPalA + uPalB * cos(2.0 * PI * (uPalC * t + uPalD));
+  // Four colours in a ring, each run into the next.
+  float f = fract(t) * 4.0;
+  float k = smoothstep(0.0, 1.0, fract(f));
+  if (f < 1.0) return mix(uC0, uC1, k);
+  if (f < 2.0) return mix(uC1, uC2, k);
+  if (f < 3.0) return mix(uC2, uC3, k);
+  return mix(uC3, uC0, k);
+}
+
+// The page under the band darkens a little while it leans in, least at the point it leans towards.
+vec4 dusked(vec4 c) {
+  if (uDusk <= 0.0) return c;
+  vec2 at = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  float near = exp(-distance(at, uOrigin) / (0.45 * min(uRes.x, uRes.y)));
+  return vec4(c.rgb, c.a + (1.0 - c.a) * uDusk * (1.0 - near));
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 s = vec2(uv.x, 1.0 - uv.y);   // from the top left corner
+  // What a ring comes out from under is left clear: the band is drawn around it, not over it.
+  float clear = 1.0;
+  if (uUnder.z > 0.0) {
+    vec2 q = abs(s * uRes - uUnder.xy) - uUnder.zw + uUnderR;
+    float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uUnderR;
+    clear = mix(1.0, smoothstep(-0.5 * uDpr, 0.5 * uDpr, edge), uUnderA);
+  }
+  float pos = uTravel.x + uProgress * (uTravel.y - uTravel.x);
+  float cross = s.x;
+  float unit = uRes.y;   // what d is measured in, in pixels
+  float d;
+  if (uFrom > 3.5) {
+    // A ring: how far out from where it opened, in screen heights.
+    d = distance(s * uRes, uOrigin) / uRes.y - pos;
+  } else {
+    // A band: away from the side it leaves, down the screen from the top.
+    bool sideways = uFrom > 1.5;
+    float axis = sideways ? s.x : s.y;
+    if (sideways) cross = s.y;
+    if (mod(uFrom, 2.0) > 0.5) axis = 1.0 - axis;
+    float shape = sideways ? uRes.x / uRes.y : uRes.y / uRes.x;
+    if (sideways) unit = uRes.x;
+
+    // The ends trail the middle on a parabola.
+    float c = (cross - uCenter) / 0.5;
+    float cc = clamp(c, -1.0, 1.0);
+    d = axis - pos + uCurve * cc * cc;
+    // Measured square to the band, not along its travel: its slanted ends would come out thinner.
+    // Past the end of the curve (a band centred on something near a side of the screen runs
+    // straight from there on) the measure is let go over a quarter of the screen, not at once:
+    // the band would change its width along a line.
+    float bend = 2.0 * uCurve * cc / 0.5 * (1.0 - smoothstep(1.0, 1.5, abs(c))) * shape;
+    d /= sqrt(1.0 + bend * bend);
+  }
+  if (uWake > 0.5 && uStops > 0.5) {
+    // A front with a wake. From the front back: a pale line, the light colour, the vivid one,
+    // then the deep one thinning out; ahead of it, a faint dark haze.
+    float far = d * unit;
+    vec2 at = s * uRes;
+    float turn = uFrom > 3.5 ? atan(at.y - uOrigin.y, at.x - uOrigin.x) / (2.0 * PI) : cross;
+    float uneven = 1.0 + uTones * (sin(turn * 2.0 * PI * 3.0 + uTime * 0.6) * 0.18 + sin(turn * 2.0 * PI * 7.0 - uTime * 0.4) * 0.08);
+    float b = max(-far, 0.0) / (uWake * uneven);
+    float a = max(far, 0.0) / (uWake * 0.3);
+    vec3 wakeCol = b < 0.07 ? mix(uC3, uC2, b / 0.07) : b < 0.22 ? mix(uC2, uC1, (b - 0.07) / 0.15) : mix(uC1, uC0, clamp((b - 0.22) / 0.4, 0.0, 1.0));
+    float wakeA = step(far, 0.0) * min(0.9 * exp(-b * 4.5) + 0.35 * (1.0 - smoothstep(0.35, 1.0, b)), 1.0);
+    float hazeA = step(0.0, far) * 0.45 * exp(-a * a * 1.6);
+    vec3 rgb = uC0 * 0.45 * hazeA + wakeCol * wakeA;
+    float alpha = hazeA + wakeA;
+
+    // Specks of light in the wake, each in a cell of its own, coming and going.
+    vec2 cell = floor(at / (16.0 * uDpr));
+    float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+    vec2 spot = (cell + 0.2 + 0.6 * vec2(fract(h * 17.0), fract(h * 71.0))) * 16.0 * uDpr;
+    float speck = step(1.0 - uDots * 0.35, h) * (1.0 - smoothstep(0.5 * uDpr, 1.5 * uDpr, distance(at, spot)));
+    speck *= (0.5 + 0.5 * sin(uTime * 3.0 + h * 40.0)) * step(far, 0.0) * (1.0 - smoothstep(0.1, 1.0, b));
+    rgb = rgb * (1.0 - speck) + vec3(speck);
+    alpha = alpha * (1.0 - speck) + speck;
+
+    // The colour it leaves on the edges of the screen: pale as it arrives, then vivid, then deep, then gone.
+    float behindIt = max(-d, 0.0);
+    float inset = min(min(at.x, uRes.x - at.x), min(at.y, uRes.y - at.y)) / max(uEdge, 1.0);
+    float age = clamp(behindIt / uLinger, 0.0, 1.0);
+    vec3 rimCol = age < 0.12 ? mix(uC3, uC2, age / 0.12) : age < 0.4 ? mix(uC2, uC1, (age - 0.12) / 0.28) : mix(uC1, uC0, (age - 0.4) / 0.6);
+    rimCol = mix(rimCol, uC0, clamp(inset * 0.6, 0.0, 1.0));
+    float rimA = exp(-inset * inset) * smoothstep(0.0, 0.04, behindIt) * (1.0 - smoothstep(0.55, 1.0, age)) * step(0.5, uEdge);
+    rgb = rgb * (1.0 - rimA) + rimCol * rimA;
+    alpha = alpha * (1.0 - rimA) + rimA;
+
+    // The line at the front, over all of it.
+    float line = 0.85 * exp(-far * far / (uLine * uLine));
+    rgb = rgb * (1.0 - line) + mix(uC3, vec3(1.0), 0.6) * line;
+    alpha = alpha * (1.0 - line) + line;
+
+    float k = min(uAlpha, 1.0);
+    gl_FragColor = dusked(vec4(rgb * uBrightness * k, alpha * k) * clear);
+    return;
+  }
+
+  float band = exp(-d * d * uTight);
+
+  // The slope of the crest, as if it stood up from the page: the colours turn with it.
+  float slope = -2.0 * d * uTight * band;
+  vec3 N = normalize(vec3(0.0, -slope * 0.18, 1.0));
+
+  // A short, faint wake behind the crest, and a halo while it is mid-screen.
+  float behind = max(-d, 0.0);
+  float trail = smoothstep(0.0, 0.08, behind) * (1.0 - smoothstep(0.12, 0.65, behind)) * 0.10;
+  float halo = exp(-d * d * 2.5) * 0.05 * 4.0 * uProgress * (1.0 - uProgress);
+  // The colour it leaves on the edges of the screen, where it has passed.
+  vec2 px = s * uRes;
+  float inset = min(min(px.x, uRes.x - px.x), min(px.y, uRes.y - px.y)) / max(uEdge, 1.0);
+  float rim = exp(-inset * inset) * smoothstep(0.0, 0.12, behind) * step(0.5, uEdge);
+  float intensity = clamp(max(band, trail) + halo * (1.0 - band) + rim, 0.0, 1.0);
+
+  float ripple = sin(cross * 12.0 + uv.y * 3.0 + uTime * 0.40) * 0.015;
+  float t = N.y * 0.08 + uv.y * 0.90 + cross * 0.16 + ripple + uHue + uTime * 0.04;
+  // Several tones at once: the colours run across the band, front to back, and drift along it.
+  float along = uFrom > 3.5 ? atan(s.y * uRes.y - uOrigin.y, s.x * uRes.x - uOrigin.x) / (2.0 * PI) : cross;
+  t += uTones * (d * 2.4 + sin(along * 2.0 * PI * 2.0 + uTime * 0.30) * 0.14 + sin(along * 2.0 * PI * 5.0 - uTime * 0.22) * 0.06);
+  // Neighbouring hues run into one another instead of standing in lanes (less so with tones on: they would run into one).
+  float near = mix(0.18, 0.05, clamp(uTones, 0.0, 1.0));
+  vec3 col = (pal(t) * 0.50 + pal(t - near) * 0.25 + pal(t + near) * 0.25) * uBrightness;
+
+  vec3 H = normalize(normalize(vec3(0.35, 0.55, 0.9)) + vec3(0.0, 0.0, 1.0));
+  float fresnel = pow(1.0 - clamp(N.z, 0.0, 1.0), 3.0);
+  float spec = pow(clamp(dot(N, H), 0.0, 1.0), 80.0);
+
+  // Weaker as it comes on and as it leaves the screen.
+  float entry = mix(0.2, 1.0, 4.0 * uProgress * (1.0 - uProgress));
+  float bodyA = intensity * uAlpha * entry;
+  float high = band * uAlpha * entry * uSwell;
+  vec3 emit = (col * fresnel * 0.55 + vec3(spec) * 1.1) * high;
+  gl_FragColor = dusked(vec4(col * bodyA + emit, min(bodyA + (fresnel * 0.4 + spec * 0.9) * high, 1.0)) * clear);
+}`;
+var band;
+function bandOf() {
+  if (band !== void 0) return band;
+  band = null;
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true });
+  if (!gl) return null;
+  const compile2 = (type, source) => {
+    const shader = gl.createShader(type);
+    if (!shader) return null;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  };
+  const vs = compile2(gl.VERTEX_SHADER, VERTEX4);
+  const fs = compile2(gl.FRAGMENT_SHADER, FRAGMENT4);
+  const program2 = gl.createProgram();
+  if (!vs || !fs || !program2) return null;
+  gl.attachShader(program2, vs);
+  gl.attachShader(program2, fs);
+  gl.linkProgram(program2);
+  if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
+    console.warn("[sweep] the band shader failed to compile", gl.getShaderInfoLog(fs));
+    return null;
+  }
+  gl.useProgram(program2);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const attr = gl.getAttribLocation(program2, "a");
+  gl.enableVertexAttribArray(attr);
+  gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0);
+  const at = {};
+  for (const name of ["uRes", "uTime", "uProgress", "uAlpha", "uTight", "uTravel", "uHue", "uBrightness", "uSwell", "uCurve", "uCenter", "uFrom", "uOrigin", "uEdge", "uWake", "uLine", "uDots", "uDpr", "uLinger", "uUnder", "uUnderR", "uUnderA", "uDusk", "uTones", "uStops", "uC0", "uC1", "uC2", "uC3", "uPalA", "uPalB", "uPalC", "uPalD"]) at[name] = gl.getUniformLocation(program2, name);
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.setAttribute("data-glass-skip", "");
+  canvas.setAttribute("data-sweep-band", "");
+  canvas.style.cssText = "position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;margin:0";
+  canvas.addEventListener("webglcontextlost", () => {
+    canvas.remove();
+    band = void 0;
+  });
+  bringCss();
+  band = { canvas, gl, at, hue: Math.random() * 0.4, born: performance.now() };
+  return band;
+}
+function bringCss() {
+  if (document.querySelector("style[data-sweep-css]")) return;
+  const css = document.createElement("style");
+  css.setAttribute("data-sweep-css", "");
+  css.textContent = SWEEP_CSS;
+  document.head.appendChild(css);
+}
+function unname(marked) {
+  const walk2 = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT);
+  let el = walk2.nextNode();
+  while (el) {
+    let shown = true;
+    if (!marked.has(el) && !el.hasAttribute("data-glass-gather") && !el.hasAttribute("data-sweep-band")) {
+      const style = getComputedStyle(el);
+      const name = style.getPropertyValue("view-transition-name");
+      if (name && name !== "none") {
+        el.setAttribute("data-sweep-unnamed", "");
+        marked.add(el);
+      }
+      shown = style.display !== "none";
+    }
+    el = shown ? walk2.nextNode() : past2(walk2);
+  }
+}
+function past2(walk2) {
+  do {
+    if (walk2.nextSibling()) return walk2.currentNode;
+  } while (walk2.parentNode());
+  return null;
+}
+function rename(marked) {
+  for (const el of marked) el.removeAttribute("data-sweep-unnamed");
+  marked.clear();
+}
+var wave;
+var PHONE = 393 * 852;
+var MOST = 9e6;
+var AT_ONCE = { anticipation: 0, pull: 0, inhale: 0, gatherGlow: 0, gatherDots: 0 };
+function waveOf() {
+  if (wave !== void 0) return wave;
+  wave = null;
+  const canvas = document.createElement("canvas");
+  const renderer = new WaveRenderer(canvas, { alpha: true });
+  if (!renderer.ok) return null;
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.setAttribute("data-glass-skip", "");
+  canvas.setAttribute("data-sweep-band", "");
+  canvas.style.cssText = "position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;margin:0";
+  const picture = () => {
+    const made2 = document.createElement("canvas");
+    made2.setAttribute("aria-hidden", "true");
+    made2.setAttribute("data-glass-skip", "");
+    made2.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none";
+    return made2;
+  };
+  const made = { canvas, renderer, pictures: [picture(), picture()], cut: null };
+  canvas.addEventListener("webglcontextlost", () => {
+    canvas.remove();
+    for (const p of made.pictures) p.remove();
+    wave = void 0;
+  });
+  bringCss();
+  try {
+    const css = document.createElement("style");
+    css.setAttribute("data-sweep-cut", "");
+    document.head.appendChild(css);
+    const sheet = css.sheet;
+    if (sheet) {
+      sheet.insertRule("html[data-sweep]::view-transition-old(root) {}", 0);
+      sheet.insertRule("html[data-sweep]::view-transition-new(sweep-lean) {}", 1);
+      made.cut = [sheet.cssRules[0], sheet.cssRules[1]];
+    }
+  } catch {
+  }
+  wave = made;
+  return made;
+}
+var rgb255 = (hex) => {
+  const [r, g, b] = rgb(hex);
+  return [r * 255, g * 255, b * 255];
+};
+var blend = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function paletteOf(colors, pal) {
+  if (colors) {
+    const [deep, vivid, light, pale] = [0, 1, 2, 3].map((i) => rgb255(colors[i % colors.length]));
+    return { colors: [vivid, light, deep, pale, vivid, blend(light, pale, 0.5), blend(vivid, deep, 0.5)], ahead: pale, behind: deep };
+  }
+  const at = (t) => [0, 1, 2].map((i) => clamp(pal.a[i] + pal.b[i] * Math.cos(2 * Math.PI * (pal.c[i] * t + pal.d[i]))) * 255);
+  return { colors: [0, 1, 2, 3, 4, 5, 6].map((i) => at(i / 7)), ahead: blend(at(0.2), [255, 255, 255], 0.45), behind: blend(at(0.7), [0, 0, 0], 0.3) };
+}
+function turnBehindWave({ point, keep, under, span, above, work, change, S, from, colors, taken, engine: engine2, w }) {
+  playing = true;
+  const pressed = keep instanceof HTMLElement ? keep : null;
+  const focused = pressed?.contains(document.activeElement) ? document.activeElement : null;
+  if (pressed) pressed.inert = true;
+  const giveBack = () => {
+    if (!pressed || !pressed.inert) return;
+    pressed.inert = false;
+    if (focused?.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true });
+  };
+  const { canvas, renderer, pictures } = w;
+  const root = document.documentElement;
+  const W = innerWidth;
+  const H = innerHeight;
+  const held = taken?.lean.canvas.isConnected ? taken : null;
+  let lean = held ? held.lean : leanAround(point, span, keep, above);
+  const leanFrom = held?.gather ?? 0;
+  const hazeFrom = held?.haze ?? 0;
+  const sunk = sinking(keep, point, S.sink, leanFrom);
+  const after = () => S.beat > 0 ? wait(S.beat) : void 0;
+  const ring = from === "center";
+  const type = ring ? "center" : from === "left" || from === "right" ? "horizontal" : "vertical";
+  const flipX = from === "right";
+  const flipY = from === "top";
+  const k = clamp(Math.sqrt(W * H / PHONE), 0.6, 2.2);
+  const vw = W / k;
+  const vh = H / k;
+  const style = defaultStyle(type);
+  const into = style;
+  for (const [key, v] of Object.entries({ ...AT_ONCE, ...S.wave })) if (typeof v === "number" && Number.isFinite(v)) into[key] = v;
+  style.palette = paletteOf(colors, S.palette);
+  style.cornerRadius = 0;
+  style.hairlineWidth /= Math.sqrt(k);
+  style.particleSize /= Math.sqrt(k);
+  const total = duration(style);
+  const particles = makeParticles(style);
+  const dots = { data: new Float32Array(particles.length * 3), count: 0 };
+  const front = newFront();
+  const spot = { x: 0, y: 0, a: 0 };
+  const over = ring && under?.isConnected ? under.getBoundingClientRect() : null;
+  const px2 = flipX ? W - point.x : point.x;
+  const py = flipY ? H - point.y : point.y;
+  let css;
+  if (ring) css = over && over.width > 0 ? { x: over.left, y: over.top, w: over.width, h: over.height } : { x: px2 - 29 * k, y: py - 29 * k, w: 58 * k, h: 58 * k };
+  else if (type === "horizontal") {
+    const long = Math.min(H * 0.5, 240 * k);
+    css = { x: -20 * k, y: py - long / 2, w: 40 * k, h: long };
+  } else {
+    const long = Math.min(W - 48 * k, 345 * k);
+    css = { x: px2 - long / 2, y: H - 20 * k, w: long, h: 40 * k };
+  }
+  const src = { x: css.x / k, y: css.y / k, w: css.w / k, h: css.h / k };
+  const bs = Math.min(2, devicePixelRatio || 1, Math.sqrt(MOST / (W * H)));
+  const PW = Math.max(1, Math.round(W * bs));
+  const PH = Math.max(1, Math.round(H * bs));
+  const skip = (el) => el.hasAttribute("data-glass-skip") || el === keep;
+  const take = (which, slot) => {
+    const picture = pictures[which];
+    if (!picture.isConnected) document.body.appendChild(picture);
+    if (picture.width !== PW || picture.height !== PH) {
+      picture.width = PW;
+      picture.height = PH;
+    }
+    const ctx = picture.getContext("2d");
+    if (!ctx) return false;
+    ctx.setTransform(flipX ? -bs : bs, 0, 0, flipY ? -bs : bs, flipX ? PW : 0, flipY ? PH : 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = surfaceColorOf(document.body);
+    ctx.fillRect(0, 0, W, H);
+    drawDom(ctx, document.body, { origin: { left: 0, top: 0 }, region: { left: 0, top: 0, right: W, bottom: H }, skip });
+    renderer.setScreen(picture, vw, vh, style.blur, slot);
+    return true;
+  };
+  canvas.width = PW;
+  canvas.height = PH;
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
+  canvas.style.transform = flipX || flipY ? `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})` : "";
+  renderer.clear();
+  const ahead = (dx = 0, dy = 0) => {
+    const l = front.radius - COVER_ZONE;
+    if (l <= 0) return "none";
+    const points = [];
+    const add = (x, y) => points.push(`${(x - dx).toFixed(1)}px ${(y - dy).toFixed(1)}px`);
+    for (const [x, y] of [[-0.02, -0.02], [1.02, -0.02], [1.02, 1.02], [-0.02, 1.02], [-0.02, -0.02]]) add(x * W, y * H);
+    const cs = Math.cos(front.tilt);
+    const sn = Math.sin(front.tilt);
+    for (let i = 0; i <= 56; i++) {
+      const turn3 = i / 56 * Math.PI * 2;
+      const qx = ((Math.cos(turn3) >= 0 ? front.spine : -front.spine) + l * Math.cos(turn3)) / front.squash;
+      const qy = l * Math.sin(turn3);
+      const x = (front.ox + cs * qx - sn * qy) * k;
+      const y = (front.oy + sn * qx + cs * qy) * k;
+      add(flipX ? W - x : x, flipY ? H - y : y);
+    }
+    return `polygon(evenodd, ${points.join(", ")})`;
+  };
+  const release = COVER_ZONE + style.swell + 12;
+  let phase = "waiting";
+  const began = performance.now();
+  let readyAt = 0;
+  let snapFrom = 0;
+  let runAt = 0;
+  let breakFrom = 1;
+  let now2 = { gather: leanFrom, haze: hazeFrom };
+  let two = false;
+  let transition = null;
+  let keptFade = null;
+  const unnamed = /* @__PURE__ */ new Set();
+  const uncut = () => {
+    for (const rule of w.cut ?? []) rule.style.clipPath = "";
+  };
+  const leave4 = () => {
+    const early = !!transition && !front.hasCleared;
+    transition?.skipTransition();
+    lean?.end();
+    lean = null;
+    giveBack();
+    if (early && two) {
+      two = false;
+      take(1, "content");
+    }
+  };
+  const release_ = (event) => {
+    leave4();
+    if (event instanceof PointerEvent && event.isPrimary && event.button === 0) handOn(event);
+  };
+  const settle = () => {
+    transition = null;
+    keptFade?.cancel();
+    keptFade = null;
+    uncut();
+    for (const type2 of INPUT2) removeEventListener(type2, release_, true);
+    root.removeAttribute("data-sweep");
+    rename(unnamed);
+    keep?.removeAttribute("data-sweep-kept");
+    if (phase === "run") leave4();
+  };
+  const run = () => {
+    runAt = performance.now();
+    breakFrom = now2.gather;
+    phase = "run";
+  };
+  const alone = (changed) => changed.catch(() => {
+  }).then(() => {
+    leave4();
+    two = false;
+    take(0, "content");
+    requestAnimationFrame(run);
+  });
+  const turn2 = () => {
+    phase = "turn";
+    lean?.still();
+    take(0, "content");
+    document.body.appendChild(canvas);
+    unname(unnamed);
+    root.setAttribute("data-sweep", "");
+    if (over) keep?.setAttribute("data-sweep-kept", "");
+    let changed = Promise.resolve();
+    let late = false;
+    const vt = document.startViewTransition(async () => {
+      changed = Promise.resolve().then(change);
+      late = !await Promise.race([changed.then(() => true, () => true), wait(FREEZE).then(() => false)]);
+      if (!late) {
+        two = take(1, "revealed");
+        unname(unnamed);
+      }
+    });
+    transition = vt;
+    vt.finished.catch(() => {
+    }).then(settle);
+    vt.ready.then(
+      () => {
+        if (late) {
+          vt.skipTransition();
+          void alone(changed);
+          return;
+        }
+        if (over) {
+          try {
+            keptFade = root.animate({ opacity: [1, 0] }, { duration: 1e3, fill: "both", easing: "linear", pseudoElement: "::view-transition-old(sweep-keep)" });
+            keptFade.pause();
+          } catch {
+          }
+        }
+        for (const type2 of INPUT2) addEventListener(type2, release_, { capture: true, passive: true });
+        run();
+      },
+      () => void alone(changed)
+    );
+  };
+  const finish = () => {
+    lean?.end();
+    lean = null;
+    sunk.end();
+    transition?.skipTransition();
+    uncut();
+    if (!renderer.lost) renderer.clear();
+    canvas.remove();
+    playing = false;
+    giveBack();
+  };
+  Promise.all([work, wait(S.gather)]).then(after).then(
+    () => {
+      readyAt = performance.now();
+      snapFrom = now2.gather;
+      phase = "snap";
+    },
+    // The work failed: the page is let go and nothing turns.
+    finish
+  );
+  const farthest = over ? Math.max(...[over.left, over.right].flatMap((x) => [over.top, over.bottom].map((y) => Math.hypot(x - (over.left + over.width / 2), y - (over.top + over.height / 2))))) : 0;
+  engine2.drive(() => {
+    if (!playing) return false;
+    const time = performance.now();
+    let { gather, haze: haze2 } = now2;
+    if (phase === "waiting" || phase === "snap") {
+      const pull = clamp((time - began) / (S.gather + S.beat));
+      gather = leanFrom + Math.max(0, S.hold - leanFrom) * ease2(pull) * pull;
+      haze2 = hazeFrom;
+      if (phase === "snap") {
+        const top = Math.max(S.strike, snapFrom);
+        const length = top > 0 ? S.snap * (1 - snapFrom / top) : 0;
+        const blow = length > 0 ? clamp((time - readyAt) / length) : 1;
+        gather = snapFrom + (top - snapFrom) * land(blow);
+        haze2 = hazeFrom + (1 - hazeFrom) * ease2(blow);
+        if (blow >= 1) {
+          now2 = { gather, haze: haze2 };
+          lean?.lean(gather, haze2);
+          sunk.to(gather);
+          turn2();
+          return true;
+        }
+      }
+    } else if (phase === "run") {
+      if (renderer.lost) {
+        finish();
+        return false;
+      }
+      const since = time - runAt;
+      const p = clamp(since / (total * 1e3));
+      const go = Math.max(0, 1 - since / Math.max(1, S.letGo)) ** 2;
+      gather = breakFrom * go;
+      haze2 = Math.min(1, breakFrom) * go;
+      if (p >= 1) {
+        finish();
+        return false;
+      }
+      waveFront(p, src, vw, vh, style, null, front);
+      if (transition) {
+        if (front.hasCleared) leave4();
+        else if (w.cut) {
+          w.cut[0].style.clipPath = ahead();
+          const box = lean?.canvas.getBoundingClientRect();
+          w.cut[1].style.clipPath = box ? ahead(box.left, box.top) : "";
+        }
+        if (keptFade) keptFade.currentTime = ease2(clamp((front.radius * k - farthest - 24) / (0.3 * H))) * 1e3;
+      }
+      let count = 0;
+      for (const particle of particles) {
+        particleAt(particle, front, src, style, spot);
+        if (spot.a <= 2e-3) continue;
+        dots.data[count * 3] = spot.x;
+        dots.data[count * 3 + 1] = spot.y;
+        dots.data[count * 3 + 2] = Math.floor(particle.size * 10) + Math.min(spot.a, 0.999);
+        count++;
+      }
+      dots.count = count;
+      renderer.setSize(vw, vh);
+      renderer.setBlur(style.blur);
+      renderer.render(front, style, rimLumps(p * total, vw, vh, 0, style.rimPulse), dots, { floor: 0, gain: 1, round: true, same: !two, release: two ? release : 0 });
+    }
+    now2 = { gather, haze: haze2 };
+    lean?.lean(gather, haze2);
+    sunk.to(gather);
+    return true;
+  });
+  return true;
+}
+var ease2 = (t) => t * t * (3 - 2 * t);
+var land = (t) => 1 - (1 - t) ** 3;
+var rgb = (hex) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.replace(/./g, "$&$&") : h, 16) || 0;
+  return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+};
+var wait = (ms) => new Promise((done) => setTimeout(done, ms));
+function handOn(press) {
+  const onClick = (event) => {
+    stop();
+    if (event.target !== document.documentElement) return;
+    const target = document.elementFromPoint(press.clientX, press.clientY);
+    if (!(target instanceof HTMLElement) || target === document.documentElement) return;
+    event.stopImmediatePropagation();
+    target.closest("a[href], button, input, select, textarea, summary, [tabindex]")?.focus({ preventScroll: true });
+    target.click();
+  };
+  const timer = setTimeout(() => stop(), 1500);
+  const stop = () => {
+    clearTimeout(timer);
+    removeEventListener("click", onClick, true);
+  };
+  addEventListener("click", onClick, true);
+}
+function veilOf({ zone, along: along2, lag, center, sideways, far }) {
+  const coarse = 4;
+  const across = 96;
+  const crest = lag + zone;
+  const rows = Math.ceil((crest + zone + 1.5 * along2) / coarse);
+  const length = rows * coarse;
+  const canvas = document.createElement("canvas");
+  canvas.width = sideways ? rows : across;
+  canvas.height = sideways ? across : rows;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const picture = ctx.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < across; i++) {
+    const cc = clamp(((i + 0.5) / across - center) / 0.5, -1, 1);
+    const front = crest - lag * cc * cc;
+    for (let j = 0; j < rows; j++) {
+      const t = clamp(((j + 0.5) * coarse - front + zone) / (2 * zone));
+      const row = far ? rows - 1 - j : j;
+      picture.data[(sideways ? i * canvas.width + row : row * canvas.width + i) * 4 + 3] = Math.round(255 * t * t * (3 - 2 * t));
+    }
+  }
+  ctx.putImageData(picture, 0, 0);
+  const url = canvas.toDataURL("image/png");
+  const read3 = new Image();
+  read3.src = url;
+  read3.decode?.().catch(() => {
+  });
+  return { url, length, crest, read: read3 };
+}
+var playing = false;
+var canSweep = () => typeof document !== "undefined" && !document.hidden && typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+var leanAround = (at, span, keep, above) => leanPage(at, { span: span ?? Math.min(innerWidth, innerHeight), keep, soft: roomOf(keep), above, skip: keep && ((element) => element === keep) });
+var roomOf = (keep) => {
+  if (!keep?.hasAttribute("data-sweep-keep")) return 0;
+  const style = getComputedStyle(keep);
+  return Math.max(0, Math.min(parseFloat(style.paddingTop), parseFloat(style.paddingRight), parseFloat(style.paddingBottom), parseFloat(style.paddingLeft)) || 0);
+};
+function sinking(keep, point, sink, from) {
+  const el = sink > 0 && keep instanceof HTMLElement ? keep : null;
+  if (!el) return { to: (_gather) => {
+  }, end: () => {
+  } };
+  const box = el.getBoundingClientRect();
+  const was = { origin: el.style.transformOrigin, transform: el.style.transform };
+  el.style.transformOrigin = `${point.x - box.left}px ${point.y - box.top}px`;
+  return {
+    to: (gather) => void (el.style.transform = `scale(${(1 / (1 + sink * GATHER.pull * Math.max(0, gather - from))).toFixed(4)})`),
+    end: () => {
+      el.style.transformOrigin = was.origin;
+      el.style.transform = was.transform;
+    }
+  };
+}
+var pulled = null;
+function sweepPage({ at: point, keep, under = keep, span, above, tune, work, change, ...own }) {
+  const S = { ...SWEEP, ...tune };
+  const from = own.from ?? S.from;
+  const given = own.colors !== void 0 ? own.colors : S.colors;
+  const taken = pulled;
+  pulled = null;
+  const engine2 = canSweep() && !playing ? getGlassEngine() : null;
+  const w = engine2 && S.look === "wave" ? waveOf() : null;
+  if (engine2 && w) return turnBehindWave({ point, keep, under, span, above, work, change, S, from, colors: given?.length ? given : null, taken, engine: engine2, w });
+  const b = engine2 && bandOf();
+  if (!engine2 || !b) {
+    taken?.lean.end();
+    return false;
+  }
+  playing = true;
+  const pressed = keep instanceof HTMLElement ? keep : null;
+  const focused = pressed?.contains(document.activeElement) ? document.activeElement : null;
+  if (pressed) pressed.inert = true;
+  const { canvas, gl, at } = b;
+  const root = document.documentElement;
+  const W = innerWidth;
+  const H = innerHeight;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const held = taken?.lean.canvas.isConnected ? taken : null;
+  let lean = held ? held.lean : leanAround(point, span, keep, above);
+  const leanFrom = held?.gather ?? 0;
+  const hazeFrom = held?.haze ?? 0;
+  const sunk = sinking(keep, point, S.sink, leanFrom);
+  const after = () => S.beat > 0 ? wait(S.beat) : void 0;
+  const colors = given?.length ? given : null;
+  const ring = from === "center";
+  const sideways = from === "left" || from === "right";
+  const far = from === "bottom" || from === "right";
+  const waked = S.wake > 0 && !!colors;
+  const linger = Math.max(0.2, S.linger);
+  const tail = waked ? linger : Math.max(0.2, Math.sqrt(4.6 / S.tight));
+  const reach = Math.hypot(Math.max(point.x, W - point.x), Math.max(point.y, H - point.y)) / H;
+  const travel = ring ? { start: 0, end: reach + tail } : { start: -0.2, end: 1 + tail + S.curve };
+  const center = clamp(sideways ? point.y / H : point.x / W);
+  const place2 = (across, along3) => {
+    const a2 = far ? 1 - along3 : along3;
+    return sideways ? [a2 * W, across * H] : [across * W, a2 * H];
+  };
+  const ahead = (k, dx = 0, dy = 0) => {
+    const pos = travel.start + (travel.end - travel.start) * k;
+    const points = [];
+    const add = (x, y) => points.push(`${(x - dx).toFixed(1)}px ${(y - dy).toFixed(1)}px`);
+    if (ring) {
+      const corners = [[-0.02, -0.02], [1.02, -0.02], [1.02, 1.02], [-0.02, 1.02], [-0.02, -0.02]];
+      for (const [x, y] of corners) add(x * W, y * H);
+      for (let i = 0; i <= 48; i++) {
+        const turn3 = i / 48 * Math.PI * 2;
+        add(point.x + Math.cos(turn3) * pos * H, point.y + Math.sin(turn3) * pos * H);
+      }
+      return `polygon(evenodd, ${points.join(", ")})`;
+    }
+    for (let i = 0; i <= 32; i++) {
+      const u = -0.02 + 1.04 * i / 32;
+      const cc = clamp((u - center) / 0.5, -1, 1);
+      add(...place2(u, pos - S.curve * cc * cc));
+    }
+    add(...place2(1.02, pos + 3));
+    add(...place2(-0.02, pos + 3));
+    return `polygon(${points.join(", ")})`;
+  };
+  const along2 = sideways ? W : H;
+  const zone = ring ? 0 : Math.max(0, S.soft) * 0.5 * along2 / Math.sqrt(S.tight);
+  const veil = zone > 0 ? veilOf({ zone, along: along2, lag: S.curve * along2, center, sideways, far }) : null;
+  const gone = ((ring ? reach : 1 + S.curve + zone / along2) - travel.start) / (travel.end - travel.start);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.uniform2f(at.uRes, canvas.width, canvas.height);
+  gl.uniform1f(at.uTight, S.tight);
+  gl.uniform2f(at.uTravel, travel.start, travel.end);
+  gl.uniform1f(at.uHue, b.hue);
+  gl.uniform1f(at.uBrightness, root.getAttribute("data-theme") === "dark" ? S.dim : S.brightness);
+  gl.uniform1f(at.uSwell, S.swell);
+  gl.uniform1f(at.uCurve, S.curve);
+  gl.uniform1f(at.uCenter, center);
+  gl.uniform1f(at.uFrom, FROM.indexOf(from));
+  gl.uniform2f(at.uOrigin, point.x * dpr, point.y * dpr);
+  gl.uniform1f(at.uEdge, S.edge * dpr);
+  gl.uniform1f(at.uTones, S.tones);
+  gl.uniform1f(at.uWake, S.wake * dpr);
+  gl.uniform1f(at.uLine, Math.max(0.5, S.line) * dpr);
+  gl.uniform1f(at.uDots, S.dots);
+  gl.uniform1f(at.uDpr, dpr);
+  gl.uniform1f(at.uLinger, linger);
+  const over = ring && under ? under.getBoundingClientRect() : null;
+  const clear = () => {
+    const box = under?.isConnected ? under.getBoundingClientRect() : null;
+    if (!under || !box || box.width <= 0) return;
+    const corner = Math.min(box.width / 2, box.height / 2, parseFloat(getComputedStyle(under).borderTopLeftRadius) || 0);
+    gl.uniform4f(at.uUnder, (box.left + box.width / 2) * dpr, (box.top + box.height / 2) * dpr, box.width / 2 * dpr, box.height / 2 * dpr);
+    gl.uniform1f(at.uUnderR, corner * dpr);
+  };
+  gl.uniform4f(at.uUnder, 0, 0, 0, 0);
+  if (over) clear();
+  const farthest = over ? Math.max(Math.hypot(over.left - point.x, over.top - point.y), Math.hypot(over.right - point.x, over.top - point.y), Math.hypot(over.left - point.x, over.bottom - point.y), Math.hypot(over.right - point.x, over.bottom - point.y)) : 0;
+  const passed = [(farthest + 24) / (travel.end * H), (farthest + 24) / (travel.end * H) + 0.3 / travel.end].map((v) => clamp(v, 0, 0.98));
+  const kept = (progress) => 1 - ease2(clamp((progress - passed[0]) / Math.max(1e-3, passed[1] - passed[0])));
+  gl.uniform1f(at.uStops, colors ? 1 : 0);
+  if (colors) for (let i = 0; i < 4; i++) gl.uniform3f(at[`uC${i}`], ...rgb(colors[i % colors.length]));
+  const { a, b: pb, c, d } = S.palette;
+  gl.uniform3f(at.uPalA, a[0], a[1], a[2]);
+  gl.uniform3f(at.uPalB, pb[0], pb[1], pb[2]);
+  gl.uniform3f(at.uPalC, c[0], c[1], c[2]);
+  gl.uniform3f(at.uPalD, d[0], d[1], d[2]);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  document.body.appendChild(canvas);
+  const whole = S.hold >= S.strike;
+  let phase = "waiting";
+  const began = performance.now();
+  let readyAt = 0;
+  let snapFrom = 0;
+  let runAt = 0;
+  let rampFrom = 1;
+  let breakFrom = 1;
+  let now2 = { gather: leanFrom, haze: hazeFrom, progress: 0, strength: 0 };
+  let transition = null;
+  let clips = [];
+  const unnamed = /* @__PURE__ */ new Set();
+  const leave4 = () => {
+    transition?.skipTransition();
+    lean?.end();
+    lean = null;
+  };
+  const release = (event) => {
+    leave4();
+    if (event instanceof PointerEvent && event.isPrimary && event.button === 0) handOn(event);
+  };
+  const settle = () => {
+    transition = null;
+    for (const clip of clips) clip.cancel();
+    clips = [];
+    for (const type of INPUT2) removeEventListener(type, release, true);
+    root.removeAttribute("data-sweep");
+    rename(unnamed);
+    keep?.removeAttribute("data-sweep-kept");
+    if (phase === "run") leave4();
+  };
+  const run = () => {
+    runAt = performance.now();
+    rampFrom = now2.strength;
+    breakFrom = now2.gather;
+    phase = "run";
+  };
+  const turn2 = () => {
+    phase = "turn";
+    lean?.still();
+    unname(unnamed);
+    root.setAttribute("data-sweep", "");
+    if (over) keep?.setAttribute("data-sweep-kept", "");
+    let changed = Promise.resolve();
+    let late = false;
+    const vt = document.startViewTransition(async () => {
+      changed = Promise.resolve().then(change);
+      late = !await Promise.race([changed.then(() => true, () => true), wait(FREEZE).then(() => false)]);
+      if (!late) unname(unnamed);
+    });
+    transition = vt;
+    vt.finished.catch(() => {
+    }).then(settle);
+    vt.ready.then(
+      () => {
+        if (late) {
+          vt.skipTransition();
+          changed.catch(() => {
+          }).then(() => {
+            leave4();
+            requestAnimationFrame(run);
+          });
+          return;
+        }
+        const clip = (pseudoElement, dx = 0, dy = 0) => {
+          try {
+            const animation = root.animate({ clipPath: [ahead(0, dx, dy), ahead(1, dx, dy)] }, { duration: 1e3, fill: "both", easing: "linear", pseudoElement });
+            animation.pause();
+            clips.push(animation);
+          } catch {
+          }
+        };
+        const fade3 = (pseudoElement, dx = 0, dy = 0) => {
+          if (!veil) return false;
+          try {
+            const corner = (k) => {
+              const a0 = (travel.start + (travel.end - travel.start) * k) * along2 - veil.crest;
+              const from0 = far ? along2 - a0 - veil.length : a0;
+              return sideways ? `${(from0 - dx).toFixed(1)}px ${-dy}px` : `${-dx}px ${(from0 - dy).toFixed(1)}px`;
+            };
+            const size2 = sideways ? `${veil.length}px ${H}px` : `${W}px ${veil.length}px`;
+            const image = `url("${veil.url}")`;
+            const animation = root.animate(
+              { maskImage: [image, image], maskSize: [size2, size2], maskRepeat: ["no-repeat", "no-repeat"], maskPosition: [corner(0), corner(1)] },
+              { duration: 1e3, fill: "both", easing: "linear", pseudoElement }
+            );
+            animation.pause();
+            clips.push(animation);
+            return true;
+          } catch {
+            return false;
+          }
+        };
+        const cut = (pseudoElement, dx = 0, dy = 0) => void (fade3(pseudoElement, dx, dy) || clip(pseudoElement, dx, dy));
+        cut("::view-transition-old(root)");
+        const box = lean?.canvas.getBoundingClientRect();
+        if (box) cut("::view-transition-new(sweep-lean)", box.left, box.top);
+        if (over) {
+          try {
+            const fade4 = root.animate({ opacity: [1, 1, 0, 0], offset: [0, passed[0], passed[1], 1] }, { duration: 1e3, fill: "both", easing: "linear", pseudoElement: "::view-transition-old(sweep-keep)" });
+            fade4.pause();
+            clips.push(fade4);
+          } catch {
+          }
+        }
+        for (const type of INPUT2) addEventListener(type, release, { capture: true, passive: true });
+        run();
+      },
+      // No transition after all (the browser skipped it): the band still runs, over the new page.
+      () => changed.catch(() => {
+      }).then(() => {
+        leave4();
+        run();
+      })
+    );
+  };
+  const finish = () => {
+    lean?.end();
+    lean = null;
+    sunk.end();
+    transition?.skipTransition();
+    canvas.remove();
+    playing = false;
+    if (pressed) {
+      pressed.inert = false;
+      if (focused?.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true });
+    }
+  };
+  Promise.all([work, wait(S.gather)]).then(after).then(
+    () => {
+      readyAt = performance.now();
+      snapFrom = now2.gather;
+      phase = "snap";
+    },
+    // The work failed: the page is let go and nothing turns.
+    finish
+  );
+  engine2.drive(() => {
+    if (!playing) return false;
+    const time = performance.now();
+    let { gather, haze: haze2, progress, strength } = now2;
+    let crest = { along: 0, ring: 0 };
+    if (phase === "waiting" || phase === "snap") {
+      const pull = clamp((time - began) / (S.gather + S.beat));
+      gather = leanFrom + Math.max(0, S.hold - leanFrom) * ease2(pull) * pull;
+      haze2 = whole ? Math.max(hazeFrom, Math.min(1, gather)) : hazeFrom;
+      strength = (whole ? 1 : 0.55) * ease2(pull);
+      progress = S.peek * ease2(pull);
+      if (phase === "snap") {
+        const top = Math.max(S.strike, snapFrom);
+        const length = top > 0 ? S.snap * (1 - snapFrom / top) : 0;
+        const k = length > 0 ? clamp((time - readyAt) / length) : 1;
+        gather = snapFrom + (top - snapFrom) * land(k);
+        haze2 = hazeFrom + (1 - hazeFrom) * ease2(k);
+        strength = Math.max(strength, ease2(k));
+        if (k >= 1) turn2();
+      }
+    } else if (phase === "run") {
+      const since = time - runAt;
+      const k = clamp(since / S.run);
+      const go = Math.max(0, 1 - since / S.release) ** 2;
+      gather = breakFrom * go;
+      haze2 = Math.min(1, breakFrom) * go;
+      const r = S.rippleRun > 0 ? clamp(since / S.rippleRun) : 1;
+      crest = { along: GATHER.peek + (1 - GATHER.peek) * (1 - (1 - r) ** 2.4), ring: S.ripple * (1 - r) ** 1.2 * ease2(clamp(since / S.ramp)) };
+      progress = S.peek + (1 - S.peek) * (1 - (1 - k) ** 2.4);
+      strength = (waked ? 1 - ease2(clamp((k - 0.7) / 0.3)) : (1 - k) ** 1.2) * (rampFrom + (1 - rampFrom) * ease2(clamp(since / S.ramp)));
+      for (const clip of clips) clip.currentTime = clamp(progress) * 1e3;
+      if (transition && progress >= gone) leave4();
+      if (k >= 1) {
+        finish();
+        return false;
+      }
+    }
+    now2 = { gather, haze: haze2, progress, strength };
+    lean?.lean(gather, haze2);
+    sunk.to(gather);
+    lean?.ripple(crest.along, crest.ring);
+    gl.uniform1f(at.uTime, (time - b.born) / 1e3);
+    gl.uniform1f(at.uProgress, progress);
+    gl.uniform1f(at.uAlpha, clamp(strength * S.alpha, 0, 1.5));
+    gl.uniform1f(at.uUnderA, phase === "run" ? kept(progress) : 1);
+    gl.uniform1f(at.uDusk, clamp(S.dusk) * clamp(gather));
+    if (over) clear();
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  });
+  return true;
+}
+function sweepFrom(control, from = SWEEP.from) {
+  const box = control.getBoundingClientRect();
+  const ended = from === "center" && control.matches('[role="slider"]');
+  const middle = { x: ended ? box.right - box.height / 2 : box.left + box.width / 2, y: box.top + box.height / 2 };
+  let above = 0;
+  for (const marked of document.querySelectorAll("[data-sweep-above]")) above = Math.max(above, marked.getBoundingClientRect().bottom);
+  const over = above < middle.y ? above : 0;
+  const at = from === "top" ? { x: middle.x, y: over } : from === "bottom" ? { x: middle.x, y: innerHeight } : from === "left" ? { x: 0, y: middle.y } : from === "right" ? { x: innerWidth, y: middle.y } : middle;
+  const reach = from === "center" && above < middle.y ? (middle.y - above) / GATHER.reach : Infinity;
+  const under = ended && control.querySelector('[data-glass-slide="disc"]') || control;
+  return { at, keep: control.closest("[data-sweep-keep]") ?? control, under, span: Math.min(innerWidth, innerHeight, reach), above: over, from };
+}
+function warmSweep(control, from = SWEEP.from) {
+  if (typeof window === "undefined") return () => {
+  };
+  let timer = 0;
+  let idle = 0;
+  let stopped = false;
+  const steps = [
+    () => {
+      if (!control?.isConnected) return;
+      const { at, keep, span, above } = sweepFrom(control, from);
+      warmLean(at, { span: span ?? Math.min(innerWidth, innerHeight), keep, soft: roomOf(keep), above, skip: keep && ((element) => element === keep) });
+    },
+    () => void (SWEEP.look === "wave" && waveOf() ? null : bandOf())
+  ];
+  const next2 = () => {
+    if (stopped) return;
+    const step2 = !playing && !pulled && canSweep() && getGlassEngine() ? steps.shift() : void 0;
+    if (!step2) return;
+    try {
+      step2();
+    } catch {
+    }
+    if (steps.length) later();
+  };
+  const later = () => {
+    if (typeof requestIdleCallback === "function") idle = requestIdleCallback(next2, { timeout: 2e3 });
+    else timer = window.setTimeout(next2, 120);
+  };
+  later();
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    if (idle && typeof cancelIdleCallback === "function") cancelIdleCallback(idle);
+  };
+}
+function pullPage(slider, from = SWEEP.from) {
+  let down = false;
+  let watching = false;
+  let mine = null;
+  let rest = () => {
+  };
+  let unwarm = () => {
+  };
+  const warming = typeof window !== "undefined" && SWEEP.warm > 0 ? window.setTimeout(() => void (unwarm = warmSweep(slider, from)), SWEEP.warm) : 0;
+  const cool = () => {
+    window.clearTimeout(warming);
+    unwarm();
+  };
+  const drop = () => {
+    if (mine && pulled === mine) {
+      pulled = null;
+      mine.lean.end();
+    }
+    mine = null;
+  };
+  const step2 = () => {
+    if (mine && pulled !== mine) mine = null;
+    else {
+      const along2 = clamp(Number(slider.getAttribute("aria-valuenow")) / 100 || 0);
+      if (!mine && along2 > 0 && SWEEP.drag > 0) {
+        const { at, keep, span, above } = sweepFrom(slider, from);
+        const lean = leanAround(at, span, keep, above);
+        if (lean) mine = pulled = { lean, gather: 0, haze: 0 };
+        else down = false;
+      }
+      if (mine && (along2 <= 0 && !down || !mine.lean.canvas.isConnected)) {
+        drop();
+        down = false;
+      }
+      if (mine) {
+        const k = along2 ** Math.max(0.05, SWEEP.dragCurve);
+        mine.gather = SWEEP.drag * k;
+        mine.haze = SWEEP.dragHaze * k;
+        mine.lean.lean(mine.gather, mine.haze);
+        return true;
+      }
+      if (down) return true;
+    }
+    return watching = false;
+  };
+  const press = () => {
+    down = true;
+    cool();
+    if (watching || !canSweep() || playing) return;
+    const engine2 = getGlassEngine();
+    if (!engine2) return;
+    watching = true;
+    rest = engine2.drive(step2);
+  };
+  const lift = () => void (down = false);
+  const on = ["pointerdown", "keydown"];
+  const off = ["pointerup", "pointercancel", "keyup", "blur"];
+  for (const type of on) slider.addEventListener(type, press);
+  for (const type of off) slider.addEventListener(type, lift);
+  return () => {
+    for (const type of on) slider.removeEventListener(type, press);
+    for (const type of off) slider.removeEventListener(type, lift);
+    cool();
+    rest();
+    drop();
+  };
+}
+
+// js/sweep.ts
+var turns = /* @__PURE__ */ new Map();
+var SAFETY = 12e3;
+var FROM2 = ["top", "bottom", "left", "right", "center"];
+var fromOf = (word2) => FROM2.includes(word2) ? word2 : void 0;
+function flushed(send) {
+  const real = window.requestAnimationFrame;
+  const asked = [];
+  window.requestAnimationFrame = (cb) => asked.push(cb);
+  try {
+    send();
+  } finally {
+    window.requestAnimationFrame = real;
+  }
+  const now2 = performance.now();
+  for (const cb of asked) cb(now2);
+}
+function beginSweep(name, selector, from, colors, tune) {
+  letGoSweep(name);
+  let done = () => {
+  };
+  let fail = () => {
+  };
+  const work = new Promise((resolve, reject) => {
+    done = resolve;
+    fail = reject;
+  });
+  work.catch(() => {
+  });
+  const t = { played: false, done, fail, turn: null, turned: false, late: 0 };
+  turns.set(name, t);
+  const control = selector ? document.querySelector(selector) : null;
+  if (!control) return;
+  let numbers;
+  try {
+    numbers = tune ? JSON.parse(tune) : void 0;
+  } catch {
+    numbers = void 0;
+  }
+  const options = sweepFrom(control, fromOf(from));
+  const layer = control.matches("[data-glass-host]") ? control.querySelector(":scope > canvas[data-glass-layer]") : null;
+  if (layer && layer.getAttribute("data-layer-material") !== "tinted") options.under = null;
+  t.played = sweepPage({
+    ...options,
+    ...colors !== void 0 ? { colors } : null,
+    tune: numbers,
+    work,
+    change: () => {
+      if (turns.get(name) === t) turns.delete(name);
+      return turnNow(t);
+    }
+  });
+}
+function turnNow(t) {
+  window.clearTimeout(t.late);
+  if (t.turned || !t.turn) return;
+  t.turned = true;
+  const turn2 = t.turn;
+  flushed(() => void turn2());
+  return new Promise((done) => setTimeout(done, 0));
+}
+function landSweep(name, turn2) {
+  const t = turns.get(name);
+  if (!t || !t.played) {
+    if (t) turns.delete(name);
+    t?.done();
+    turn2();
+    return;
+  }
+  t.turn = turn2;
+  t.done();
+  t.late = window.setTimeout(() => {
+    if (turns.get(name) === t) turns.delete(name);
+    void turnNow(t);
+  }, SAFETY);
+}
+function letGoSweep(name) {
+  const t = turns.get(name);
+  if (!t) return;
+  turns.delete(name);
+  window.clearTimeout(t.late);
+  t.fail(new Error("let go"));
+}
+function warmSweepAt(selector, from) {
+  const control = selector ? document.querySelector(selector) : null;
+  if (control) warmSweep(control, fromOf(from));
+}
+var PULL2 = "[data-glass-sweep-pull]";
+var pulls = /* @__PURE__ */ new Map();
+var PULL_ATTRIBUTES = ["data-glass-sweep-pull"];
+function pullsIn(node, into) {
+  if (node instanceof HTMLElement) {
+    if (node.matches(PULL2)) into.add(node);
+    for (const el of node.querySelectorAll(PULL2)) into.add(el);
+  }
+  for (const el of pulls.keys()) if (!el.isConnected) into.add(el);
+}
+function pullAround(node, into) {
+  if (node instanceof HTMLElement && (node.matches(PULL2) || pulls.has(node))) into.add(node);
+}
+function syncPull(el) {
+  const was = pulls.get(el);
+  const from = el.isConnected && el.matches(PULL2) ? el.getAttribute("data-glass-sweep-pull") ?? "" : null;
+  if (was && was.from === from) return;
+  if (was) {
+    was.stop();
+    pulls.delete(el);
+  }
+  if (from === null) return;
+  pulls.set(el, { from, stop: pullPage(el, fromOf(from)) });
 }
 
 // js/swap.ts
@@ -8127,6 +13367,436 @@ function swapMutations(records) {
   for (const r of records) for (const n of r.addedNodes) slotsIn(n, fresh);
   still(fresh);
 }
+
+// js/toast.ts
+init_engine();
+
+// js/toast-effect.ts
+var GAP2 = 10;
+var ROW2 = 44;
+var HEAD = ROW2 + 10;
+var HAZE = { x: 40, top: 50, bottom: 40, rampX: 143, rampTop: 120, rampBottom: 0, layers: 4, peak: 2 };
+function hazeLayers(blur, cut) {
+  const n = Math.max(1, Math.round(HAZE.layers));
+  const squares = n * (n + 1) * (2 * n + 1) / 6;
+  const most = Math.max(0, blur * HAZE.peak);
+  return Array.from({ length: n }, (_, i) => {
+    const at = (length, step2, less = 0) => `${(Math.max(0, length) * step2 / n - less).toFixed(1)}px`;
+    const across = `linear-gradient(to right, transparent ${at(HAZE.rampX, i, cut.left)}, #000 ${at(HAZE.rampX, i + 1, cut.left)}, #000 calc(100% - ${at(HAZE.rampX, i + 1, cut.right)}), transparent calc(100% - ${at(HAZE.rampX, i, cut.right)}))`;
+    const down = `linear-gradient(to bottom, transparent ${at(HAZE.rampTop, i)}, #000 ${at(HAZE.rampTop, i + 1)}, #000 calc(100% - ${at(HAZE.rampBottom, i + 1)}), transparent calc(100% - ${at(HAZE.rampBottom, i)}))`;
+    return { blur: `blur(${(most * (i + 1) / Math.sqrt(squares)).toFixed(2)}px)`, mask: `${across}, ${down}` };
+  });
+}
+var ARRIVE = { wait: 0.5, from: 0.8, mass: 1, stiffness: 256, damping: 19.2, haze: 40 };
+var LEAVE = { time: 0.15, blur: 10, scale: 1.03 };
+var LEAD = 48;
+function springEasing({ mass, stiffness, damping }) {
+  const omega = Math.sqrt(Math.max(1, stiffness) / Math.max(0.05, mass));
+  const zeta = Math.max(0.05, damping / (2 * Math.sqrt(Math.max(1, stiffness) * Math.max(0.05, mass))));
+  const time = Math.min(3, Math.max(0.15, Math.log(500) / (Math.min(zeta, 1) * omega)));
+  const at = (t) => {
+    if (zeta < 1) {
+      const wd = omega * Math.sqrt(1 - zeta * zeta);
+      return 1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + zeta * omega / wd * Math.sin(wd * t));
+    }
+    return 1 - Math.exp(-omega * t) * (1 + omega * t);
+  };
+  const steps = 24;
+  const points = Array.from({ length: steps + 1 }, (_, i) => i === steps ? 1 : Number(at(time * i / steps).toFixed(3)));
+  return { time, easing: `linear(${points.join(",")})` };
+}
+function arrive2(host, { side, gather, moved, seen }, setArriving) {
+  moved(host);
+  const follow2 = () => moved(host);
+  const drag = (event) => event.buttons && moved(host);
+  host.addEventListener("transitionrun", follow2);
+  host.addEventListener("pointerdown", follow2);
+  host.addEventListener("pointermove", drag);
+  const region = host.closest('[data-slot="toast-region"]');
+  let stood = { index: "", offset: "", count: "", stack: "" };
+  let frame = 0;
+  const remember = () => {
+    frame = 0;
+    if (host.hasAttribute("data-ending-style")) return;
+    stood = { index: host.style.getPropertyValue("--toast-index"), offset: host.style.getPropertyValue("--toast-offset"), count: region?.style.getPropertyValue("--toast-count") ?? "", stack: region?.style.getPropertyValue("--toast-stack-height") ?? "" };
+  };
+  const watch = new MutationObserver(() => {
+    if (!host.hasAttribute("data-ending-style")) return void (frame ||= requestAnimationFrame(remember));
+    if (!stood.index || host.style.getPropertyValue("--glass-toast-index")) return;
+    host.style.setProperty("--glass-toast-index", stood.index);
+    host.style.setProperty("--glass-toast-offset", stood.offset || "0px");
+    if (stood.count) host.style.setProperty("--glass-toast-count", stood.count);
+    if (stood.stack) host.style.setProperty("--glass-toast-stack", stood.stack);
+  });
+  watch.observe(host, { attributes: true, attributeFilter: ["style", "data-ending-style"] });
+  if (region) watch.observe(region, { attributes: true, attributeFilter: ["style"] });
+  remember();
+  if (region) seen(region);
+  const met = gather && !!region && host.hasAttribute("data-front") && !host.hasAttribute("data-ending-style") && canGather();
+  const begin = window.setTimeout(() => {
+    if (!met || !region || !host.isConnected || host.hasAttribute("data-ending-style")) return;
+    const box = region.getBoundingClientRect();
+    const height2 = host.offsetHeight;
+    const behind = Math.max(0, (Number(region.style.getPropertyValue("--toast-count")) || 1) - 1);
+    const y = side === "top" ? box.top + height2 / 2 : region.hasAttribute("data-listed") ? box.top + HEAD + height2 / 2 : box.bottom - behind * 10 - height2 / 2;
+    gatherPage({ x: box.left + box.width / 2, y }, { skip: (el) => el === region, haze: ARRIVE.haze });
+  }, LEAD);
+  const wait2 = met ? LEAD + Math.round(GATHER.in * ARRIVE.wait) : 0;
+  const spring2 = springEasing(ARRIVE);
+  host.style.setProperty("--glass-toast-wait", `${wait2}ms`);
+  host.style.setProperty("--glass-toast-from", String(ARRIVE.from));
+  host.style.setProperty("--glass-toast-time", `${spring2.time.toFixed(3)}s`);
+  host.style.setProperty("--glass-toast-spring", spring2.easing);
+  host.style.setProperty("--glass-toast-leave", `${LEAVE.time}s`);
+  host.style.setProperty("--glass-toast-leave-blur", `${LEAVE.blur}px`);
+  host.style.setProperty("--glass-toast-leave-scale", String(LEAVE.scale));
+  const timer = window.setTimeout(() => setArriving(false), wait2 + spring2.time * 1e3 + 50);
+  return () => {
+    clearTimeout(timer);
+    clearTimeout(begin);
+    cancelAnimationFrame(frame);
+    watch.disconnect();
+    host.removeEventListener("transitionrun", follow2);
+    host.removeEventListener("pointerdown", follow2);
+    host.removeEventListener("pointermove", drag);
+  };
+}
+
+// js/toast.ts
+var REGION = "ui-toast-region[data-glass-toaster]";
+var TOAST = "[data-glass-toast]";
+var pageToaster = null;
+function useToaster(toaster) {
+  pageToaster = toaster;
+}
+var regions = /* @__PURE__ */ new Map();
+var stands = /* @__PURE__ */ new Set();
+var toasterOf = (el) => el.toaster ?? pageToaster;
+var sideOf = (el) => el.getAttribute("side") === "bottom" ? "bottom" : "top";
+var alignOf = (el) => el.getAttribute("align") ?? "end";
+var always = (el) => el.hasAttribute("data-glass-toast-expanded");
+var number3 = (el, name, fallback) => {
+  const value = Number(el.getAttribute(name));
+  return el.hasAttribute(name) && Number.isFinite(value) ? value : fallback;
+};
+function follower() {
+  const hosts = /* @__PURE__ */ new Set();
+  const placed = /* @__PURE__ */ new WeakMap();
+  const s = { running: false, still: 0, release: null };
+  const moved = (host) => {
+    if (host) hosts.add(host);
+    s.still = 0;
+    if (s.running) return;
+    const engine2 = getGlassEngine();
+    if (!engine2) return;
+    s.running = true;
+    s.release = engine2.drive((dt) => {
+      let moved2 = false;
+      for (const el of hosts) {
+        if (!el.isConnected) {
+          hosts.delete(el);
+          continue;
+        }
+        const box = el.getBoundingClientRect();
+        const at = `${box.left.toFixed(2)}|${box.top.toFixed(2)}|${box.width.toFixed(2)}|${box.height.toFixed(2)}`;
+        if (at === placed.get(el)) continue;
+        placed.set(el, at);
+        el.dispatchEvent(new Event("glass-measure"));
+        moved2 = true;
+      }
+      s.still = moved2 ? 0 : s.still + dt;
+      s.running = s.still < 0.25;
+      return s.running;
+    });
+  };
+  return { moved, stop: () => s.release?.() };
+}
+function bind4(el) {
+  const follow2 = follower();
+  const region = {
+    el,
+    listed: false,
+    count: 0,
+    staying: 0,
+    held: { stack: 0, count: 1 },
+    kept: false,
+    keepTimer: 0,
+    head: null,
+    headKey: null,
+    clearing: false,
+    cut: { left: 0, right: 0 },
+    down: { x: 0, y: 0 },
+    list: null,
+    watch: new MutationObserver(() => read2(region)),
+    glass: { side: sideOf(el), gather: el.getAttribute("data-glass-toast-gather") !== "false", moved: follow2.moved, seen: () => {
+    } },
+    toasts: /* @__PURE__ */ new Map(),
+    stand: null,
+    undo: () => {
+    }
+  };
+  regions.set(el, region);
+  const down = (event) => region.down = { x: event.clientX, y: event.clientY };
+  const press = (event) => {
+    if (open(region) || region.count < 2) return;
+    if (!(event.target instanceof Element) || event.target.closest("button, a, input, textarea, select")) return;
+    if (Math.hypot(event.clientX - region.down.x, event.clientY - region.down.y) > 6) return;
+    region.listed = true;
+    render(region);
+  };
+  const focus = (event) => {
+    if (!open(region) && region.count > 1 && event.target instanceof Element && event.target.matches(":focus-visible")) {
+      region.listed = true;
+      render(region);
+    }
+  };
+  const resize = () => measureCut(region);
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("click", press);
+  el.addEventListener("focusin", focus);
+  window.addEventListener("resize", resize);
+  region.watch.observe(el, { attributes: true, attributeFilter: ["style"] });
+  region.undo = () => {
+    el.removeEventListener("pointerdown", down);
+    el.removeEventListener("click", press);
+    el.removeEventListener("focusin", focus);
+    window.removeEventListener("resize", resize);
+    region.watch.disconnect();
+    clearTimeout(region.keepTimer);
+    follow2.stop();
+    region.stand?.stop();
+    for (const stop of region.toasts.values()) stop();
+    region.head?.remove();
+  };
+  sync3(region);
+}
+function unbind5(el) {
+  regions.get(el)?.undo();
+  regions.delete(el);
+}
+function standFor(region) {
+  const toaster = toasterOf(region.el);
+  const place2 = `${sideOf(region.el)} ${alignOf(region.el)}`;
+  if (region.stand && region.stand.toaster === toaster && region.stand.place === place2) return;
+  region.stand?.stop();
+  region.stand = null;
+  if (!toaster) return;
+  const stand = { toaster, place: place2 };
+  stands.add(stand);
+  let seen = new Set(toaster.toasts().map((item) => item.id));
+  const stop = toaster.subscribe(() => {
+    const ids = toaster.toasts().map((item) => item.id);
+    const arrived2 = ids.some((id) => !seen.has(id));
+    seen = new Set(ids);
+    if (!arrived2) return;
+    for (const other of stands) {
+      if (other.place !== place2 && other.toaster !== toaster && other.toaster.toasts().length) other.toaster.dismiss();
+    }
+  });
+  region.stand = {
+    ...stand,
+    stop: () => {
+      stop();
+      stands.delete(stand);
+    }
+  };
+}
+var open = (region) => always(region.el) || region.listed && region.count > 1;
+function read2(region) {
+  const { el, list } = region;
+  if (!list) return;
+  const count = list.children.length;
+  const stay = list.querySelectorAll(":scope > :not([data-ending-style])").length;
+  const stack = parseFloat(el.style.getPropertyValue("--toast-stack-height"));
+  if (stay > 1 && stack > 0 && Number(el.style.getPropertyValue("--toast-count")) === stay) region.held = { stack, count: stay };
+  const changed = count !== region.count || stay !== region.staying;
+  region.count = count;
+  region.staying = stay;
+  if (!changed) return;
+  if (count < 2) region.listed = false;
+  clearTimeout(region.keepTimer);
+  if (count > 1) region.kept = true;
+  else
+    region.keepTimer = window.setTimeout(() => {
+      region.kept = false;
+      render(region);
+    }, 320);
+  render(region);
+}
+function measureCut(region) {
+  const row = region.head;
+  if (!row) return;
+  const reach = Math.max(0, HAZE.x);
+  const box = row.getBoundingClientRect();
+  const left2 = Math.max(0, Math.ceil(reach - box.left));
+  const right = Math.max(0, Math.ceil(reach - (document.documentElement.clientWidth - box.right)));
+  if (left2 === region.cut.left && right === region.cut.right) return;
+  region.cut = { left: left2, right };
+  haze(region);
+}
+function haze(region) {
+  const frost = region.head?.querySelector("[data-glass-toast-haze]");
+  if (!frost) return;
+  const reach = Math.max(0, HAZE.x);
+  const { cut } = region;
+  frost.style.top = `${-HAZE.top}px`;
+  frost.style.bottom = `${-HAZE.bottom}px`;
+  frost.style.left = `${cut.left - reach}px`;
+  frost.style.right = `${cut.right - reach}px`;
+  const blur = number3(region.el, "data-glass-toast-blur", 10.25);
+  const layers = hazeLayers(blur, cut);
+  const spans = [...frost.children];
+  while (spans.length < layers.length) {
+    const span = document.createElement("span");
+    span.className = spans[0]?.className ?? "";
+    frost.append(span);
+    spans.push(span);
+  }
+  spans.forEach((span, i) => {
+    const layer = layers[i];
+    span.hidden = !layer;
+    if (!layer) return;
+    span.style.setProperty("backdrop-filter", layer.blur);
+    span.style.setProperty("-webkit-backdrop-filter", layer.blur);
+    span.style.setProperty("mask-image", layer.mask);
+    span.style.setProperty("-webkit-mask-image", layer.mask);
+    span.style.setProperty("mask-composite", "intersect");
+    span.style.setProperty("-webkit-mask-composite", "source-in");
+  });
+}
+function headOf(region) {
+  if (region.head) return region.head;
+  const template = region.el.querySelector(":scope > template[data-glass-toast-head]");
+  const row = template?.content.firstElementChild?.cloneNode(true);
+  if (!(row instanceof HTMLElement)) return null;
+  region.head = row;
+  region.headKey = template?.getAttribute("data-glass-toast-head") ?? null;
+  const toaster = () => toasterOf(region.el);
+  const less = row.querySelector("[data-glass-toast-less]");
+  const clear = row.querySelector("[data-glass-toast-clear]");
+  less?.addEventListener("click", () => {
+    region.listed = false;
+    render(region);
+  });
+  clear?.addEventListener("click", () => toaster()?.dismiss());
+  const reach = (clearing) => () => {
+    region.clearing = clearing;
+    render(region);
+  };
+  clear?.addEventListener("pointerenter", reach(true));
+  clear?.addEventListener("pointerleave", reach(false));
+  clear?.addEventListener("focus", (event) => event.target instanceof Element && event.target.matches(":focus-visible") && reach(true)());
+  clear?.addEventListener("blur", reach(false));
+  const follow2 = () => row.querySelectorAll("[data-glass-host]").forEach(region.glass.moved);
+  row.addEventListener("transitionrun", follow2);
+  return row;
+}
+function render(region) {
+  const { el } = region;
+  const side = sideOf(el);
+  const align = alignOf(el);
+  const listed = open(region);
+  const head2 = listed && region.count > 1;
+  const headed = head2 && region.staying > 1;
+  el.toggleAttribute("data-listed", listed);
+  if (el.hasAttribute("expanded") !== listed) el.toggleAttribute("expanded", listed);
+  const edge = `${Math.max(0, number3(el, "data-glass-toast-offset", 16))}px`;
+  const style = el.style;
+  style.setProperty("inset", "auto");
+  style.setProperty(side, side === "top" ? `calc(env(safe-area-inset-top, 0px) + ${edge})` : `calc(var(--keyboard-inset, 0px) + env(safe-area-inset-bottom, 0px) + ${edge})`);
+  for (const key of ["translate", "inset-inline-start", "inset-inline-end"]) style.removeProperty(key);
+  if (align === "center") {
+    style.setProperty("left", "50%");
+    style.setProperty("translate", "-50% 0");
+  } else style.setProperty(align === "start" ? "inset-inline-start" : "inset-inline-end", `calc(env(safe-area-inset-${align === "start" ? "left" : "right"}, 0px) + ${edge})`);
+  style.setProperty("--glass-toast-gap", `${GAP2}px`);
+  style.setProperty("--glass-toast-open", listed ? "1" : "0");
+  style.setProperty("--glass-toast-head", head2 ? `${HEAD}px` : "0px");
+  style.setProperty("--glass-toast-behind", listed ? "visible" : "hidden");
+  style.setProperty("--glass-toast-tint", `${Math.min(1, Math.max(0, number3(el, "data-glass-toast-tint", 0.6))) * 100}%`);
+  style.setProperty("--glass-toast-blur", `${Math.max(0, number3(el, "data-glass-toast-blur", 10.25))}px`);
+  if (!(region.count > 1 || region.kept)) {
+    region.head?.remove();
+    return;
+  }
+  const row = headOf(region);
+  if (!row) return;
+  if (!row.isConnected) {
+    el.append(row);
+    measureCut(region);
+    haze(region);
+  }
+  if (!headed) region.clearing = false;
+  row.toggleAttribute("data-shown", headed);
+  row.inert = !headed;
+  row.toggleAttribute("data-clearing", region.clearing);
+  if (side === "bottom") {
+    const lift = headed ? `calc(-1 * (var(--toast-stack-height, 0px) + (var(--toast-count, 1) - 1) * ${GAP2}px + ${HEAD - ROW2}px))` : `${-(region.held.stack + (region.held.count - 1) * GAP2 + HEAD - ROW2)}px`;
+    row.style.translate = `0 calc(${lift} + ${headed ? 0 : 8}px)`;
+  } else row.style.translate = "";
+  const less = row.querySelector("[data-glass-toast-less]");
+  less?.closest("ui-button")?.toggleAttribute("hidden", always(el));
+  const word2 = (button, shown) => {
+    const reveal = button?.querySelector("[data-glass-reveal]");
+    if (reveal && reveal.getAttribute("data-glass-shown") !== String(shown)) reveal.setAttribute("data-glass-shown", String(shown));
+  };
+  word2(less, !region.clearing);
+  word2(row.querySelector("[data-glass-toast-clear]"), region.clearing);
+}
+function sync3(region) {
+  const { el } = region;
+  region.glass.side = sideOf(el);
+  region.glass.gather = el.getAttribute("data-glass-toast-gather") !== "false";
+  standFor(region);
+  const key = el.querySelector(":scope > template[data-glass-toast-head]")?.getAttribute("data-glass-toast-head") ?? null;
+  if (region.head && key !== region.headKey) {
+    region.head.remove();
+    region.head = null;
+  }
+  const list = el.querySelector(':scope > [data-slot="toast-list"]');
+  if (list && list !== region.list) {
+    region.list = list;
+    region.watch.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ending-style"] });
+  }
+  const hosts = new Set(list ? list.querySelectorAll(`:scope > ${TOAST}`) : []);
+  for (const [host, stop] of region.toasts)
+    if (!hosts.has(host)) {
+      stop();
+      region.toasts.delete(host);
+    }
+  for (const host of hosts) {
+    if (region.toasts.has(host)) continue;
+    host.setAttribute("data-arriving", "");
+    let stop = null;
+    const frame = requestAnimationFrame(() => {
+      if (host.isConnected) stop = arrive2(host, region.glass, (arriving) => host.toggleAttribute("data-arriving", arriving));
+    });
+    region.toasts.set(host, () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    });
+  }
+  read2(region);
+  render(region);
+}
+function toastersIn(node, into) {
+  if (node instanceof HTMLElement) {
+    if (node.matches(REGION)) into.add(node);
+    for (const region of node.querySelectorAll(REGION)) into.add(region);
+  }
+  for (const region of regions.keys()) if (!region.isConnected) into.add(region);
+}
+function toasterAround(node, into) {
+  const around = (node instanceof Element ? node : node.parentElement)?.closest(REGION);
+  if (around) into.add(around);
+}
+function syncToaster(el) {
+  if (!el.isConnected || !el.matches(REGION)) return unbind5(el);
+  const region = regions.get(el);
+  if (!region) return bind4(el);
+  sync3(region);
+}
+var TOASTER_ATTRIBUTES = ["side", "align", "data-glass-toast-head", "data-glass-toast-expanded", "data-glass-toast-offset", "data-glass-toast-gather", "data-glass-toast-tint", "data-glass-toast-blur"];
 
 // js/badge.ts
 init_engine();
@@ -8312,11 +13982,11 @@ function attachBadge(canvas, { children, dotColor, speed, tint }) {
   const enter = (e) => {
     if (e.pointerType === "mouse") hovered = true;
   };
-  const leave2 = () => {
+  const leave4 = () => {
     hovered = false;
   };
   parent?.addEventListener("pointerenter", enter);
-  parent?.addEventListener("pointerleave", leave2);
+  parent?.addEventListener("pointerleave", leave4);
   engine2.add(view);
   return () => {
     engine2.remove(view);
@@ -8324,7 +13994,7 @@ function attachBadge(canvas, { children, dotColor, speed, tint }) {
     io.disconnect();
     ro2.disconnect();
     parent?.removeEventListener("pointerenter", enter);
-    parent?.removeEventListener("pointerleave", leave2);
+    parent?.removeEventListener("pointerleave", leave4);
     delete host.dataset.glassReady;
   };
 }
@@ -8368,7 +14038,7 @@ function paintOptions(back, front, root, selectedColor, through, redraw) {
     lang = Intl.getCanonicalLocales(document.documentElement.lang)[0];
   } catch {
   }
-  const walk = (el) => {
+  const walk2 = (el) => {
     if (el instanceof HTMLCanvasElement || el.hasAttribute("data-glass-highlight")) return;
     const st = getComputedStyle(el);
     if (st.display === "none" || st.visibility === "hidden") return;
@@ -8399,7 +14069,7 @@ function paintOptions(back, front, root, selectedColor, through, redraw) {
       }
     }
     for (const n of el.childNodes) {
-      if (n instanceof Element) walk(n);
+      if (n instanceof Element) walk2(n);
       else if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) {
         const range = document.createRange();
         range.selectNodeContents(n);
@@ -8422,7 +14092,7 @@ function paintOptions(back, front, root, selectedColor, through, redraw) {
       }
     }
   };
-  walk(root);
+  walk2(root);
 }
 function attachLens(canvas, { orientation, disabled }, handle) {
   const root = canvas?.parentElement;
@@ -8442,7 +14112,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
   let leaving = false;
   let holdTimer = 0;
   let graceTimer = 0;
-  let fade2 = null;
+  let fade3 = null;
   let color = [0, 0, 0];
   let surface = [1, 1, 1];
   let selectedColor = "white";
@@ -8453,7 +14123,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
   };
   const reads = (css) => {
     const c = engine2.resolveColor(css);
-    const a = luminance([0, 1, 2].map((i) => lerp2(track[i], c[i], c[3])));
+    const a = luminance([0, 1, 2].map((i) => lerp(track[i], c[i], c[3])));
     const b = luminance(track);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   };
@@ -8514,8 +14184,8 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     apart = leaving = false;
     bud.x = 1;
     bud.v = 0;
-    fade2?.cancel();
-    fade2 = null;
+    fade3?.cancel();
+    fade3 = null;
     if (target) place2(target);
     delete root.dataset.glassMoving;
     delete root.dataset.glassTraveling;
@@ -8546,25 +14216,25 @@ function attachLens(canvas, { orientation, disabled }, handle) {
       const dragging = dragX !== null || dragY !== null;
       if (dragging) {
         const all = options();
-        const px = dragX ?? mx.x;
+        const px2 = dragX ?? mx.x;
         const py = dragY ?? my.x;
-        const near = nearest(px, py, all);
-        if (near && all.length) goal = clampGoal(px, py, all, near, target.r);
+        const near = nearest(px2, py, all);
+        if (near && all.length) goal = clampGoal(px2, py, all, near, target.r);
       } else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r };
-      const spring = dragging ? SPRINGS.drag : SPRINGS.slide;
-      const a = stepSpring2(mx, goal.x, spring, dt);
-      const b = stepSpring2(my, goal.y, spring, dt);
-      const c = stepSpring2(mw, goal.w, spring, dt);
-      const d = stepSpring2(mh, goal.h, spring, dt);
-      const f = goal.r !== null && stepSpring2(mr, goal.r, spring, dt);
+      const spring2 = dragging ? SPRINGS.drag : SPRINGS.slide;
+      const a = stepSpring(mx, goal.x, spring2, dt);
+      const b = stepSpring(my, goal.y, spring2, dt);
+      const c = stepSpring(mw, goal.w, spring2, dt);
+      const d = stepSpring(mh, goal.h, spring2, dt);
+      const f = goal.r !== null && stepSpring(mr, goal.r, spring2, dt);
       const traveling = !dragging && Math.hypot(mx.x - goal.x, my.x - goal.y) > (vertical ? target.h : target.w) * 0.06;
       if (wasTraveling && !traveling && !pressed && !apart && !leaving) engine2.light(view, { brief: true });
       wasTraveling = traveling;
-      const open = pressed || traveling || apart;
-      if (!open || leaving) delete root.dataset.glassTraveling;
+      const open2 = pressed || traveling || apart;
+      if (!open2 || leaving) delete root.dataset.glassTraveling;
       else if ("glassMoving" in root.dataset) root.dataset.glassTraveling = "";
-      const e = stepSpring2(press, open ? 1 : 0, SPRINGS.press, dt);
-      const g = stepSpring2(bud, leaving ? 0 : 1, SPRINGS.press, dt);
+      const e = stepSpring(press, open2 ? 1 : 0, SPRINGS.press, dt);
+      const g = stepSpring(bud, leaving ? 0 : 1, SPRINGS.press, dt);
       if (leaving && bud.x < 0.02) {
         stop();
         return false;
@@ -8589,7 +14259,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
       const swell = 1 + TRAVEL_H * p;
       const hx = mw.x / 2 * (1 + TRAVEL_W * p) * s;
       const hy = mh.x / 2 * swell * s;
-      const bevel = lerp2(OPTION_UNITS3 * 0.42, 62 * OPTICS3, pc);
+      const bevel = lerp(OPTION_UNITS3 * 0.42, 62 * OPTICS3, pc);
       const pill = target.r === null;
       const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy);
       return {
@@ -8608,9 +14278,9 @@ function attachLens(canvas, { orientation, disabled }, handle) {
         // within the corner, and the bend keeps the depth it has on a pill.
         bevel: pill ? bevel : Math.min(bevel, radius / unit * 1.2),
         band: pill ? void 0 : bevel * 0.35,
-        shadow: 0.12 * lerp2(0.55, 1, pc),
-        shadowSoftness: 34 * OPTICS3 * lerp2(0.6, 1, pc),
-        shadowOffset: 22 * OPTICS3 * lerp2(0.5, 1, pc),
+        shadow: 0.12 * lerp(0.55, 1, pc),
+        shadowSoftness: 34 * OPTICS3 * lerp(0.6, 1, pc),
+        shadowOffset: 22 * OPTICS3 * lerp(0.5, 1, pc),
         strength: pc,
         color,
         surface,
@@ -8624,11 +14294,11 @@ function attachLens(canvas, { orientation, disabled }, handle) {
               engine2.wake();
             });
           },
-          refract: lerp2(6, 37, pc) * OPTICS3 * lerp2(0.06, 1, pc),
+          refract: lerp(6, 37, pc) * OPTICS3 * lerp(0.06, 1, pc),
           magnify: 0.12 * pc,
           dispersion: 0.12 * pc,
-          blurCenter: lerp2(0.35, 4, frost),
-          blurEdge: lerp2(2.2, 4, frost),
+          blurCenter: lerp(0.35, 4, frost),
+          blurEdge: lerp(2.2, 4, frost),
           frost
         },
         cursorLight: true,
@@ -8677,7 +14347,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     const s = engine2.resolveColor(surfaceColorOf(root.parentElement));
     surface = [s[0], s[1], s[2]];
     const t = engine2.resolveColor(getComputedStyle(root).backgroundColor);
-    track = [lerp2(s[0], t[0], t[3]), lerp2(s[1], t[1], t[3]), lerp2(s[2], t[2], t[3])];
+    track = [lerp(s[0], t[0], t[3]), lerp(s[1], t[1], t[3]), lerp(s[2], t[2], t[3])];
     const st = getComputedStyle(el);
     if (!active) selectedColor = st.color;
     let r = cornerOf(hl, b.width, b.height);
@@ -8686,30 +14356,30 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     const h = b.height;
     return { x: b.left - a.left + w / 2, y: b.top - a.top + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r };
   };
-  const sync2 = (slide) => {
+  const sync4 = (slide) => {
     const keepColor = selectedColor;
     const old = target;
-    const next = measure2();
-    const same = !!next && !!old && Math.abs(next.x - old.x) < 0.5 && Math.abs(next.y - old.y) < 0.5 && Math.abs(next.w - old.w) < 0.5 && Math.abs(next.h - old.h) < 0.5 && next.r === old.r;
+    const next2 = measure2();
+    const same = !!next2 && !!old && Math.abs(next2.x - old.x) < 0.5 && Math.abs(next2.y - old.y) < 0.5 && Math.abs(next2.w - old.w) < 0.5 && Math.abs(next2.h - old.h) < 0.5 && next2.r === old.r;
     if (same) return;
     if (apart) {
       apart = leaving = false;
       clearTimeout(graceTimer);
-      fade2?.cancel();
-      fade2 = null;
+      fade3?.cancel();
+      fade3 = null;
     }
-    if (!slide || byKey || !next || !old || !view.visible || reduced2.matches) {
-      target = next;
+    if (!slide || byKey || !next2 || !old || !view.visible || reduced2.matches) {
+      target = next2;
       if (active && !pressed) stop();
       return;
     }
     selectedColor = keepColor;
     start();
-    target = next;
+    target = next2;
     engine2.wake();
   };
-  handle.sync = sync2;
-  sync2(false);
+  handle.sync = sync4;
+  sync4(false);
   let downX = 0;
   let downY = 0;
   let moved = false;
@@ -8732,14 +14402,14 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     dragX = x;
     dragY = y;
     const hl = root.querySelector("[data-glass-highlight]");
-    fade2 = hl?.animate([{ opacity: getComputedStyle(hl).opacity }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "both" }) ?? null;
+    fade3 = hl?.animate([{ opacity: getComputedStyle(hl).opacity }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "both" }) ?? null;
     engine2.wake();
   };
-  const leave2 = () => {
+  const leave4 = () => {
     graceTimer = 0;
     if (!apart || pressed) return;
     leaving = true;
-    fade2?.reverse();
+    fade3?.reverse();
     engine2.wake();
   };
   const onMove = (e) => {
@@ -8773,8 +14443,8 @@ function attachLens(canvas, { orientation, disabled }, handle) {
       } else apart = false;
     }
     if (apart) {
-      if (e.type === "pointercancel") leave2();
-      else graceTimer = window.setTimeout(leave2, GRACE);
+      if (e.type === "pointercancel") leave4();
+      else graceTimer = window.setTimeout(leave4, GRACE);
     }
     dragX = dragY = null;
     engine2.wake();
@@ -8820,7 +14490,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
   io.observe(root);
   const ro2 = new ResizeObserver(() => {
     syncOrientation();
-    if (!active) sync2(false);
+    if (!active) sync4(false);
   });
   ro2.observe(root);
   engine2.add(view);
@@ -8838,7 +14508,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     removeEventListener("pointercancel", onUp);
     clearTimeout(holdTimer);
     clearTimeout(graceTimer);
-    fade2?.cancel();
+    fade3?.cancel();
     root.style.touchAction = touchAction;
     handle.sync = null;
     delete root.dataset.glassMoving;
@@ -8860,7 +14530,7 @@ var kindOf2 = (c) => c.matches(BADGE) ? "badge" : c.matches(LENS2) ? "lens" : nu
 function keyOf(c, kind) {
   return [kind, ...(kind === "badge" ? BADGE_PROPS : LENS_PROPS).map((n) => c.getAttribute(n) ?? "")].join("\0");
 }
-var number3 = (c, name, fallback) => {
+var number4 = (c, name, fallback) => {
   const v = c.getAttribute(name);
   const n = v === null || v.trim() === "" ? NaN : Number(v);
   return Number.isFinite(n) ? n : fallback;
@@ -8879,8 +14549,8 @@ function attach6(c, host, kind) {
     a.detach = attachBadge(c, {
       children: c.getAttribute("data-badge-text") ?? "",
       dotColor: c.getAttribute("data-badge-dot") ?? void 0,
-      speed: number3(c, "data-badge-speed", 0.4),
-      tint: number3(c, "data-badge-tint", 0.82)
+      speed: number4(c, "data-badge-speed", 0.4),
+      tint: number4(c, "data-badge-tint", 0.82)
     });
   } else {
     const o = c.getAttribute("data-lens-orientation");
@@ -8927,7 +14597,7 @@ function viewsIn(node, into) {
 // js/watch.ts
 var started = false;
 function syncCanvas(c) {
-  sync(c);
+  sync2(c);
   syncView(c);
   syncControl(c);
   syncPopupCanvas(c);
@@ -8959,6 +14629,10 @@ ${INPUT_CSS}
 ${SLIDE_CSS}
 ${POPUP_CSS2}
 ${GROUP_CSS}
+${ACCORDION_CSS}
+${SEARCH_CSS}
+${DATE_REEL_CSS}
+${CAROUSEL_CSS2}
 ${SWAP_CSS}
 ${CARD_CSS}
 `;
@@ -8971,6 +14645,7 @@ function startGlass() {
   cancelOnCommandPeriod();
   listenInputs();
   listenGroups();
+  listenAccordions();
   const root = document.documentElement;
   scanSwaps(root);
   for (const r of root.querySelectorAll(REVEAL)) syncReveal(r);
@@ -8980,15 +14655,33 @@ function startGlass() {
   inputsIn(root, hosts, errors);
   for (const h of hosts) syncInput(h);
   for (const e of errors) syncError(e);
-  const slides2 = /* @__PURE__ */ new Set();
-  slidesIn(root, slides2);
+  const slides3 = /* @__PURE__ */ new Set();
+  slidesIn(root, slides3);
   const canvases = /* @__PURE__ */ new Set();
   layersIn(root, canvases);
   viewsIn(root, canvases);
   controlsIn(root, canvases);
   popupsIn(root, canvases);
   for (const c of canvases) syncCanvas(c);
-  for (const s of slides2) syncSlide(s);
+  for (const s of slides3) syncSlide(s);
+  const accordions2 = /* @__PURE__ */ new Set();
+  accordionsIn(root, accordions2);
+  for (const a of accordions2) syncAccordion(a);
+  const searches2 = /* @__PURE__ */ new Set();
+  searchesIn(root, searches2);
+  for (const s of searches2) syncSearch(s);
+  const toasters = /* @__PURE__ */ new Set();
+  toastersIn(root, toasters);
+  for (const t of toasters) syncToaster(t);
+  const reels = /* @__PURE__ */ new Set();
+  dateReelsIn(root, reels);
+  for (const d of reels) syncDateReel(d);
+  const carousels2 = /* @__PURE__ */ new Set();
+  carouselsIn(root, carousels2);
+  for (const c of carousels2) syncCarousel(c);
+  const pulls2 = /* @__PURE__ */ new Set();
+  pullsIn(root, pulls2);
+  for (const p of pulls2) syncPull(p);
   new MutationObserver((records) => {
     swapMutations(records);
     const reveals = /* @__PURE__ */ new Set();
@@ -8996,7 +14689,13 @@ function startGlass() {
     const fits = /* @__PURE__ */ new Set();
     const hosts2 = /* @__PURE__ */ new Set();
     const errors2 = /* @__PURE__ */ new Set();
-    const slides3 = /* @__PURE__ */ new Set();
+    const slides4 = /* @__PURE__ */ new Set();
+    const accordions3 = /* @__PURE__ */ new Set();
+    const searches3 = /* @__PURE__ */ new Set();
+    const toasters2 = /* @__PURE__ */ new Set();
+    const reels2 = /* @__PURE__ */ new Set();
+    const carousels3 = /* @__PURE__ */ new Set();
+    const pulls3 = /* @__PURE__ */ new Set();
     for (const r of records) {
       if (r.type === "attributes") {
         if (r.target instanceof HTMLCanvasElement) canvases2.add(r.target);
@@ -9006,6 +14705,12 @@ function startGlass() {
           wakeInput(r.target, r.attributeName);
           wakeSlide(r.target);
           wakePopup(r.target);
+          wakeAccordion(r.target);
+          searchAround(r.target, searches3);
+          toasterAround(r.target, toasters2);
+          dateReelAround(r.target, reels2);
+          carouselAround(r.target, carousels3);
+          pullAround(r.target, pulls3);
         }
         continue;
       }
@@ -9015,9 +14720,18 @@ function startGlass() {
         viewsIn(n, canvases2);
         controlsIn(n, canvases2);
         popupsIn(n, canvases2);
+        accordionsIn(n, accordions3);
+        searchesIn(n, searches3);
+        toastersIn(n, toasters2);
+        dateReelsIn(n, reels2);
+        carouselsIn(n, carousels3);
+        pullsIn(n, pulls3);
       }
+      searchAround(r.target, searches3);
+      toasterAround(r.target, toasters2);
+      dateReelAround(r.target, reels2);
       for (const n of r.addedNodes) inputsIn(n, hosts2, errors2);
-      slidesIn(r.target, slides3);
+      slidesIn(r.target, slides4);
       if (r.addedNodes.length) fitsIn(r.target, fits);
     }
     for (const r of reveals) syncReveal(r);
@@ -9025,12 +14739,18 @@ function startGlass() {
     for (const h of hosts2) syncInput(h);
     for (const e of errors2) syncError(e);
     for (const c of canvases2) syncCanvas(c);
-    for (const s of slides3) syncSlide(s);
+    for (const s of slides4) syncSlide(s);
+    for (const a of accordions3) syncAccordion(a);
+    for (const s of searches3) syncSearch(s);
+    for (const t of toasters2) syncToaster(t);
+    for (const d of reels2) syncDateReel(d);
+    for (const c of carousels3) syncCarousel(c);
+    for (const p of pulls3) syncPull(p);
   }).observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES]
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES]
   });
 }
 
@@ -9040,12 +14760,17 @@ export {
   GLASS_CSS,
   attachLayer,
   attachedLayers,
+  beginSweep,
   followGlass,
   getGlassEngine,
   glassTempo,
   injectGlassStyles,
+  landSweep,
+  letGoSweep,
   lightGlass,
   setGlassTempo,
   startGlass,
+  useToaster,
+  warmSweepAt,
   whenSettled
 };

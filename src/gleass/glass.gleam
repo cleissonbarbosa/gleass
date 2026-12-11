@@ -77,6 +77,8 @@ pub opaque type Layer {
     pulse: Option(Int),
     pulse_hold: Option(Float),
     rest_height: Option(Float),
+    slack: Option(#(Int, Int)),
+    fixed_width: Bool,
     optics: List(Optic),
   )
 }
@@ -98,6 +100,8 @@ pub fn layer() -> Layer {
     pulse: None,
     pulse_hold: None,
     rest_height: None,
+    slack: None,
+    fixed_width: False,
     optics: [],
   )
 }
@@ -177,6 +181,20 @@ pub fn pulse_hold(layer: Layer, seconds: Float) -> Layer {
 /// Shade the glass as if it were this tall, in px. Default: its own height.
 pub fn rest_height(layer: Layer, px: Float) -> Layer {
   Layer(..layer, rest_height: Some(px))
+}
+
+/// Clear glass that travels over a page that stays still (an accordion's
+/// tile): its picture of the page is taken this many px wider on each side
+/// (`x`) and taller above and below (`y`), and read from while it moves,
+/// instead of picturing the page again on every frame.
+pub fn slack(layer: Layer, x x: Int, y y: Int) -> Layer {
+  Layer(..layer, slack: Some(#(x, y)))
+}
+
+/// With `slack`: the glass never changes width (a toast), so its picture
+/// keeps no room for it to grow sideways and its canvas ends 8 px past it.
+pub fn fixed_width(layer: Layer, fixed_width: Bool) -> Layer {
+  Layer(..layer, fixed_width:)
 }
 
 /// Fine-tuning of the glass: tint colour, lines at the rim, frost, bend,
@@ -488,6 +506,20 @@ fn options(layer: Layer) -> List(Attribute(msg)) {
     option.map(layer.pulse, fn(v) { #("pulse", int.to_string(v)) }),
     option.map(layer.pulse_hold, fn(v) { #("pulse-hold", float.to_string(v)) }),
     option.map(layer.rest_height, fn(v) { #("rest-height", float.to_string(v)) }),
+    option.map(layer.slack, fn(v) {
+      #(
+        "slack",
+        "{\"x\":"
+          <> int.to_string(v.0)
+          <> ",\"y\":"
+          <> int.to_string(v.1)
+          <> case layer.fixed_width {
+          True -> ",\"fixedWidth\":true"
+          False -> ""
+        }
+          <> "}",
+      )
+    }),
     case optics.to_json(layer.optics) {
       "" -> None
       json -> Some(#("optics", json))

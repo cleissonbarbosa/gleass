@@ -1,8 +1,11 @@
-// One observer for the whole page: glass layers, badges, lenses, controls, fields, slides, popups, swaps and reveals come and go with whatever
+// One observer for the whole page: glass layers, badges, lenses, controls, fields, slides, popups, accordions, searches, toasters, date reels, carousels, slides that pull the page, swaps and reveals come and go with whatever
 // renders them (Lustre, plain HTML), and this brings each up to date, in the order that keeps a
 // frame right: swaps first (a still face must not start its animation), then reveals (their
 // widths), then the glass (which measures its host).
 
+import { ACCORDION_ATTRIBUTES, ACCORDION_CSS, accordionsIn, listenAccordions, syncAccordion, wakeAccordion } from './accordion'
+import { CAROUSEL_ATTRIBUTES, CAROUSEL_CSS, carouselAround, carouselsIn, syncCarousel } from './carousel'
+import { DATE_REEL_ATTRIBUTES, DATE_REEL_CSS, dateReelAround, dateReelsIn, syncDateReel } from './date-reel'
 import { CONTROL_ATTRIBUTES, CONTROL_CSS, controlsIn, syncControl, wakeControl } from './controls'
 import { FIT_CSS, fitsIn, syncFit } from './fit'
 import { GROUP_CSS, listenGroups } from './group'
@@ -10,9 +13,12 @@ import { INPUT_ATTRIBUTES, INPUT_CSS, inputsIn, listenInputs, syncError, syncInp
 import { GLASS_CSS } from './glass-layer'
 import { LAYER_ATTRIBUTES, LAYER_CSS, layersIn, syncLayer } from './layers'
 import { POPUP_ATTRIBUTES, POPUP_CSS, popupsIn, syncPopupCanvas, wakePopup } from './popup'
+import { SEARCH_ATTRIBUTES, SEARCH_CSS, searchAround, searchesIn, syncSearch } from './search'
 import { REVEAL, REVEAL_ATTRIBUTES, revealsIn, syncReveal } from './reveal'
 import { SLIDE_ATTRIBUTES, SLIDE_CSS, slidesIn, syncSlide, wakeSlide } from './slide'
+import { PULL_ATTRIBUTES, pullAround, pullsIn, syncPull } from './sweep'
 import { SWAP_CSS, scanSwaps, swapMutations } from './swap'
+import { TOASTER_ATTRIBUTES, syncToaster, toasterAround, toastersIn } from './toast'
 import { VIEW_ATTRIBUTES, VIEW_CSS, syncView, viewsIn } from './views'
 
 let started = false
@@ -59,7 +65,7 @@ export function injectGlassStyles() {
   if (typeof document === 'undefined' || document.querySelector('style[data-gleass]')) return
   const style = document.createElement('style')
   style.setAttribute('data-gleass', '')
-  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
+  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${ACCORDION_CSS}\n${SEARCH_CSS}\n${DATE_REEL_CSS}\n${CAROUSEL_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
   document.head.prepend(style)
 }
 
@@ -74,6 +80,7 @@ export function startGlass() {
   cancelOnCommandPeriod()
   listenInputs()
   listenGroups()
+  listenAccordions()
   const root = document.documentElement
   scanSwaps(root)
   for (const r of root.querySelectorAll<HTMLElement>(REVEAL)) syncReveal(r)
@@ -92,6 +99,24 @@ export function startGlass() {
   popupsIn(root, canvases)
   for (const c of canvases) syncCanvas(c)
   for (const s of slides) syncSlide(s)
+  const accordions = new Set<HTMLElement>()
+  accordionsIn(root, accordions)
+  for (const a of accordions) syncAccordion(a)
+  const searches = new Set<HTMLElement>()
+  searchesIn(root, searches)
+  for (const s of searches) syncSearch(s)
+  const toasters = new Set<HTMLElement>()
+  toastersIn(root, toasters)
+  for (const t of toasters) syncToaster(t)
+  const reels = new Set<HTMLElement>()
+  dateReelsIn(root, reels)
+  for (const d of reels) syncDateReel(d)
+  const carousels = new Set<HTMLElement>()
+  carouselsIn(root, carousels)
+  for (const c of carousels) syncCarousel(c)
+  const pulls = new Set<HTMLElement>()
+  pullsIn(root, pulls)
+  for (const p of pulls) syncPull(p)
   new MutationObserver((records) => {
     swapMutations(records)
     const reveals = new Set<HTMLElement>()
@@ -100,6 +125,12 @@ export function startGlass() {
     const hosts = new Set<HTMLElement>()
     const errors = new Set<HTMLElement>()
     const slides = new Set<HTMLElement>()
+    const accordions = new Set<HTMLElement>()
+    const searches = new Set<HTMLElement>()
+    const toasters = new Set<HTMLElement>()
+    const reels = new Set<HTMLElement>()
+    const carousels = new Set<HTMLElement>()
+    const pulls = new Set<HTMLElement>()
     for (const r of records) {
       if (r.type === 'attributes') {
         if (r.target instanceof HTMLCanvasElement) canvases.add(r.target)
@@ -109,6 +140,12 @@ export function startGlass() {
           wakeInput(r.target, r.attributeName)
           wakeSlide(r.target)
           wakePopup(r.target)
+          wakeAccordion(r.target)
+          searchAround(r.target, searches)
+          toasterAround(r.target, toasters)
+          dateReelAround(r.target, reels)
+          carouselAround(r.target, carousels)
+          pullAround(r.target, pulls)
         }
         continue
       }
@@ -118,7 +155,16 @@ export function startGlass() {
         viewsIn(n, canvases)
         controlsIn(n, canvases)
         popupsIn(n, canvases)
+        accordionsIn(n, accordions)
+        searchesIn(n, searches)
+        toastersIn(n, toasters)
+        dateReelsIn(n, reels)
+        carouselsIn(n, carousels)
+        pullsIn(n, pulls)
       }
+      searchAround(r.target, searches)
+      toasterAround(r.target, toasters)
+      dateReelAround(r.target, reels)
       for (const n of r.addedNodes) inputsIn(n, hosts, errors)
       slidesIn(r.target, slides)
       if (r.addedNodes.length) fitsIn(r.target, fits)
@@ -131,10 +177,17 @@ export function startGlass() {
     for (const e of errors) syncError(e)
     for (const c of canvases) syncCanvas(c)
     for (const s of slides) syncSlide(s)
+    // (After the glass: an accordion's motion measures hosts whose canvases are now attached.)
+    for (const a of accordions) syncAccordion(a)
+    for (const s of searches) syncSearch(s)
+    for (const t of toasters) syncToaster(t)
+    for (const d of reels) syncDateReel(d)
+    for (const c of carousels) syncCarousel(c)
+    for (const p of pulls) syncPull(p)
   }).observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES],
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES],
   })
 }

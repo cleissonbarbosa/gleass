@@ -13,9 +13,18 @@ import "@ui-sdk/web/select"
 import "@ui-sdk/web/menu"
 import "@ui-sdk/web/popover"
 import "@ui-sdk/web/toolbar"
-import { followGlass, lightGlass, setGlassTempo, startGlass } from "./glass_core.mjs"
+import "@ui-sdk/web/accordion"
+import "@ui-sdk/web/command"
+import "@ui-sdk/web/toast"
+import "@ui-sdk/web/date-input"
+import "@ui-sdk/web/time-input"
+import "@ui-sdk/web/carousel"
+import { toast } from "@ui-sdk/web"
+import { beginSweep, followGlass, landSweep, letGoSweep, lightGlass, setGlassTempo, startGlass, useToaster, warmSweepAt } from "./glass_core.mjs"
 
 export function register() {
+  // The toasters on the page show the queue `toast()` adds to: hand it to the glass.
+  useToaster(toast)
   startGlass()
 }
 
@@ -34,4 +43,59 @@ export function follow(selector) {
 export function light(selector) {
   if (typeof document === "undefined") return
   for (const el of document.querySelectorAll(selector)) lightGlass(el)
+}
+
+/** Letters without case or accents (ç = c, İ = i), as GlassSearch compares them. */
+export function fold(text) {
+  return text
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/ı/g, "i")
+    .toLowerCase()
+}
+
+/**
+ * Shows a toast on the page's toaster. Empty strings and a negative duration are left out; a
+ * duration of -2 keeps it until it is dismissed. `on_action` and `on_cancel` run when its
+ * buttons are pressed.
+ */
+export function show_toast(kind, title, description, id, duration, action, on_action, cancel, on_cancel, dismissible) {
+  const options = { dismissible }
+  if (description !== "") options.description = description
+  if (id !== "") options.id = id
+  if (duration === -2) options.duration = Infinity
+  else if (duration >= 0) options.duration = duration
+  if (action !== "") options.action = { label: action, onAction: () => void on_action() }
+  if (cancel !== "") options.cancel = { label: cancel, onCancel: () => void on_cancel() }
+  const show = kind === "plain" ? toast : toast[kind]
+  return show(title, options)
+}
+
+/** Dismisses the toast with this id, or every toast for "". */
+export function dismiss_toast(id) {
+  if (id === "") toast.dismiss()
+  else toast.dismiss(id)
+}
+
+/**
+ * Begins the page sweep named `name` towards the element `selector` finds. `colors` is "" for
+ * SWEEP's, "palette" for the kit's palette, or four hex colours joined by commas; `tune` is JSON.
+ */
+export function begin_sweep(name, selector, from, colors, tune) {
+  const own = colors === "" ? undefined : colors === "palette" ? null : colors.split(",")
+  beginSweep(name, selector, from, own, tune)
+}
+
+/** The sweep's work is done: `turn` runs behind the band (at once, where none plays). */
+export function land_sweep(name, turn) {
+  landSweep(name, () => void turn())
+}
+
+/** The sweep's work failed: the page lets go. */
+export function let_go_sweep(name) {
+  letGoSweep(name)
+}
+
+export function warm_sweep(selector, from) {
+  warmSweepAt(selector, from)
 }

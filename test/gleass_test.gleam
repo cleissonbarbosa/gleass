@@ -1,12 +1,15 @@
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import gleass/accordion
 import gleass/action_button
 import gleass/badge
 import gleass/button
 import gleass/button_group
 import gleass/card
+import gleass/carousel
 import gleass/checkbox
+import gleass/date_reel
 import gleass/dialog
 import gleass/dropdown_menu
 import gleass/field
@@ -17,10 +20,13 @@ import gleass/optics
 import gleass/popover
 import gleass/popup
 import gleass/range_slider
+import gleass/search
 import gleass/select
 import gleass/slide_to_confirm
+import gleass/sweep
 import gleass/switch
 import gleass/tabs
+import gleass/toast
 import gleeunit
 import lustre/attribute
 import lustre/element
@@ -949,4 +955,249 @@ pub fn told_reveal_still_says_whether_it_is_shown_test() {
     |> element.to_string
 
   assert string.contains(html, " data-glass-shown=\"true\"")
+}
+
+// PHASE 5 ---------------------------------------------------------------------
+
+// The accordion's effect finds its items by name and their canvas as their
+// first child; a pill's glass reaches past its neighbours, which it skips.
+pub fn pills_carry_their_glass_and_their_steps_test() {
+  let a = accordion.new()
+  let html =
+    accordion.view(a, [
+      accordion.pills("", [
+        accordion.item(a, "x", [html.text("X")], [html.text("x!")]),
+      ]),
+      accordion.close("Close", ""),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, " data-glass-accordion-root=\"pills\"")
+  assert string.contains(
+    html,
+    " data-glass-accordion-item=\"x\" data-glass-host role=\"listitem\" value=\"x\"><canvas",
+  )
+  assert string.contains(
+    html,
+    " data-layer-except=\"[data-glass-accordion-item],[data-glass-accordion-control]\"",
+  )
+  assert string.contains(html, " data-glass-accordion-step=\"close\"")
+  assert string.contains(html, " aria-label=\"Close\"")
+}
+
+pub fn tiles_are_the_accordions_own_children_test() {
+  let a = accordion.new() |> accordion.variant(accordion.Tiles)
+  let html =
+    accordion.view(a, [
+      accordion.item(a, "q", [html.text("Q")], [html.text("A")]),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, " data-glass-accordion-root=\"tiles\"")
+  assert !string.contains(html, "role=\"list\"")
+  assert string.contains(html, "<ui-accordion-item ")
+}
+
+// UI SDK's command filters nothing: the field ranks the items itself.
+pub fn search_field_is_a_command_that_filters_nothing_test() {
+  let html =
+    search.new("Find", query: "", on_query: fn(q) { q })
+    |> search.layers([
+      search.layer("apps", "Apps", html.text("i"), [search.item("n", "Notes")]),
+    ])
+    |> search.view
+    |> element.to_string
+
+  assert string.contains(html, "<ui-command ")
+  assert string.contains(html, " filter=\"false\"")
+  assert string.contains(html, " data-glass-search-after=\"2000\"")
+  assert string.contains(
+    html,
+    " data-glass-search-host data-state=\"closed\"><canvas",
+  )
+  assert string.contains(html, " aria-label=\"Find\"")
+}
+
+// UI SDK clones the region's first template for every toast; the header's
+// template says what it was made from, so a change makes a new one.
+pub fn toaster_hands_ui_sdk_its_templates_test() {
+  let html =
+    toast.toaster()
+    |> toast.title("Notes")
+    |> toast.view
+    |> element.to_string
+
+  assert string.contains(html, "<ui-toast-region ")
+  assert string.contains(html, " data-glass-toaster side=\"top\"")
+  assert string.contains(html, " text-start ")
+  assert string.contains(html, "<template><ui-toast ")
+  assert string.contains(
+    html,
+    "<template data-glass-toast-head=\"top|Notes|Show less|Clear\">",
+  )
+  assert string.contains(html, "<ui-toast-title ")
+  assert string.contains(html, "<ui-toast-action><button ")
+}
+
+pub fn toaster_below_says_so_test() {
+  let html =
+    toast.toaster()
+    |> toast.side(toast.Bottom)
+    |> toast.view
+    |> element.to_string
+
+  assert string.contains(html, " side=\"bottom\"")
+  assert string.contains(html, "data-glass-toast-head=\"bottom|")
+}
+
+// UI SDK copies the segment template; the reel's bridge fills every copy.
+pub fn date_reel_segments_are_drums_test() {
+  let html =
+    date_reel.new()
+    |> date_reel.view
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    " data-glass-date-reel data-minute-step=\"1\" data-mode=\"datetime\"",
+  )
+  assert string.contains(html, " granularity=\"minute\"")
+  assert string.contains(html, "<template><ui-date-input-segment ")
+  assert list.length(string.split(html, " data-reel-item>")) == 23
+  assert string.contains(html, " inputmode=\"none\"")
+  assert string.contains(html, " data-reel-band>")
+}
+
+pub fn time_reel_is_a_time_input_test() {
+  let html =
+    date_reel.new()
+    |> date_reel.mode(date_reel.Time)
+    |> date_reel.minute_step(5)
+    |> date_reel.view
+    |> element.to_string
+
+  assert string.contains(html, "<ui-time-input ")
+  assert string.contains(html, "<ui-time-input-segment ")
+  assert !string.contains(html, "granularity=")
+  assert string.contains(html, " data-minute-step=\"5\" data-mode=\"time\"")
+}
+
+// The bridge writes the root's, the frame's and the faces' style, and the
+// blur layers': Lustre writes none of them.
+pub fn carousel_leaves_its_motion_to_the_bridge_test() {
+  let html =
+    carousel.new()
+    |> carousel.view([html.text("a"), html.text("b"), html.text("c")])
+    |> element.to_string
+
+  assert string.contains(html, "<ui-carousel align=\"center\" ")
+  assert string.contains(html, " orientation=\"horizontal\"")
+  assert !string.contains(
+    html,
+    "<ui-carousel align=\"center\" class=\"@container grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4 \" data-glass-carousel orientation=\"horizontal\" style",
+  )
+  assert !string.contains(html, " data-glass-carousel-frame style")
+  assert string.contains(html, " data-glass-carousel-face>a</div>")
+  assert list.length(string.split(html, " data-glass-carousel-blur-end=")) == 3
+  assert list.length(string.split(
+      html,
+      " data-glass-carousel-dot data-glass-item>",
+    ))
+    == 4
+  assert string.contains(html, " aria-label=\"Slide 3\"")
+  assert !string.contains(html, "data-glass-carousel-window")
+  assert !string.contains(html, "data-glass-carousel-glass")
+  // A carousel that stands still has no play button, and nothing buds off the pill.
+  assert !string.contains(html, "data-glass-carousel-play")
+  assert !string.contains(
+    html,
+    "data-glass-carousel-drop=\"beside\" data-glass-skip",
+  )
+  // The pill's glass is its first child; the twin's waits for the bridge.
+  assert string.contains(
+    html,
+    " data-glass-host><canvas aria-hidden=\"true\" data-glass-layer data-layer-swell=\"false\"></canvas><ui-carousel-indicator page=\"1\">",
+  )
+  assert string.contains(
+    html,
+    "<canvas aria-hidden=\"true\" data-layer-swell=\"false\"></canvas>",
+  )
+  assert string.contains(html, " data-glass-carousel-arrives=\"dots\"")
+  assert string.contains(html, " data-glass-carousel-arrives=\"steps\"")
+  assert !string.contains(html, "data-glass-carousel-arriving")
+}
+
+pub fn turning_carousel_has_play_and_its_bud_test() {
+  let html =
+    carousel.new()
+    |> carousel.interval(3000)
+    |> carousel.play_labels(play: "Girar", pause: "Pausar")
+    |> carousel.bend(carousel.glass_ends() |> carousel.push(1.5))
+    |> carousel.view([html.text("a")])
+    |> element.to_string
+
+  assert string.contains(html, " interval=\"3000\"")
+  assert string.contains(
+    html,
+    " data-glass-carousel-pause-label=\"Pausar\" data-glass-carousel-play data-glass-carousel-play-label=\"Girar\"",
+  )
+  assert !string.contains(html, "data-glass-carousel-play aria-label")
+  assert string.contains(html, " data-glass-carousel-icon=\"play\"")
+  assert string.contains(html, " data-glass-carousel-icon=\"pause\"")
+  assert string.contains(
+    html,
+    " data-glass-carousel-drop=\"beside\" data-glass-skip",
+  )
+  assert string.contains(
+    html,
+    " data-glass-carousel-bend=\"{&quot;push&quot;:1.5}\"",
+  )
+  assert string.contains(html, " data-glass-carousel-window")
+  assert list.length(string.split(html, " data-glass-carousel-glass>")) == 3
+}
+
+pub fn vertical_carousel_stands_its_controls_up_test() {
+  let html =
+    carousel.new()
+    |> carousel.orientation(carousel.Vertical)
+    |> carousel.height("26rem")
+    |> carousel.fade(False)
+    |> carousel.view([html.text("a")])
+    |> element.to_string
+
+  assert string.contains(html, " orientation=\"vertical\"")
+  assert string.contains(html, " data-glass-carousel-height=\"26rem\"")
+  assert string.contains(html, " aria-orientation=\"vertical\"")
+  assert string.contains(html, " -order-1\"")
+  assert string.contains(html, " data-glass-carousel-drop=\"above\"")
+  assert string.contains(html, " data-glass-carousel-fade=\"false\"")
+  assert !string.contains(html, "data-glass-carousel-blur-end")
+  assert string.contains(html, "m6 9 6 6 6-6")
+  assert string.contains(html, "m18 15-6-6-6 6")
+}
+
+pub fn carousel_without_controls_or_blur_test() {
+  let html =
+    carousel.new()
+    |> carousel.controls(False)
+    |> carousel.fade_blur(0.0)
+    |> carousel.view([html.text("a")])
+    |> element.to_string
+
+  assert !string.contains(html, "data-glass-carousel-controls")
+  assert !string.contains(html, "data-glass-carousel-blur-end")
+  assert string.contains(html, " data-glass-carousel-blur=\"0.0\"")
+}
+
+pub fn slide_pulls_the_page_from_its_side_test() {
+  let from_left =
+    html.div([sweep.new() |> sweep.from(sweep.Left) |> sweep.pull], [])
+    |> element.to_string
+  let kit =
+    html.div([sweep.new() |> sweep.pull], [])
+    |> element.to_string
+
+  assert from_left == "<div data-glass-sweep-pull=\"left\"></div>"
+  // (Empty: the side is the kit's, SWEEP.from.)
+  assert kit == "<div data-glass-sweep-pull></div>"
 }

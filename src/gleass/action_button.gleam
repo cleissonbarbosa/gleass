@@ -24,6 +24,20 @@
 //// |> action_button.view([])
 //// ```
 ////
+//// To turn the page on a success (the original's `sweep`), begin a
+//// `gleass/sweep` turn at the button as you set `Pending`, and `land` it with
+//// the message that sets `Success`: the success lands behind the wave, with
+//// whatever that message changes on the page.
+////
+//// ```gleam
+//// UserPressedDeploy -> #(
+////   Model(..model, deploy: action_button.Pending),
+////   effect.batch([deploy(), sweep.new() |> sweep.begin("deploy", at: "#deploy")]),
+//// )
+//// DeployDone(Ok(_)) -> #(model, sweep.land("deploy", DeployLanded))
+//// DeployLanded -> #(Model(..model, deploy: action_button.Success), effect.none())
+//// ```
+////
 //// A label changes letter by letter, each letter out of a blur and the dark.
 //// Without WebGL2 it is a plain button with a divider.
 
