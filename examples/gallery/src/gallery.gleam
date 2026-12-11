@@ -9,13 +9,21 @@
 // Phase 1, the building blocks: a label and an icon that change come in out of
 // a blur (swap), an icon opens into its word (reveal) and the glass beside it
 // follows (follow), and the page's tempo.
+//
+// Phase 2, the light components: Card and Badge on a busy backdrop, Tabs with
+// their sliding lens (side by side and stacked), and a Dialog and an alert.
 
 import gleam/float
 import gleam/int
 import gleam/list
+import gleam/option.{None, Some}
 import gleass
+import gleass/badge
 import gleass/button
+import gleass/card
+import gleass/dialog
 import gleass/glass
+import gleass/tabs
 import lustre
 import lustre/attribute.{attribute}
 import lustre/effect.{type Effect}
@@ -39,6 +47,10 @@ type Model {
     playing: Bool,
     words: Bool,
     quick: Bool,
+    range: String,
+    align: String,
+    renaming: Bool,
+    said: String,
   )
 }
 
@@ -51,6 +63,10 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       playing: False,
       words: False,
       quick: False,
+      range: "week",
+      align: "middle",
+      renaming: False,
+      said: "nada",
     ),
     effect.none(),
   )
@@ -63,6 +79,11 @@ type Msg {
   UserToggledPlay
   UserToggledWords
   UserToggledTempo
+  UserPickedRange(String)
+  UserPickedAlign(String)
+  RenameOpenChanged(Bool)
+  UserSaved
+  UserDeleted
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -82,6 +103,11 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, words: !model.words),
       glass.follow("#reveal-row"),
     )
+    UserPickedRange(range) -> #(Model(..model, range:), effect.none())
+    UserPickedAlign(align) -> #(Model(..model, align:), effect.none())
+    RenameOpenChanged(renaming) -> #(Model(..model, renaming:), effect.none())
+    UserSaved -> #(Model(..model, said: "salvou"), effect.none())
+    UserDeleted -> #(Model(..model, said: "apagou"), effect.none())
     UserToggledTempo -> {
       let quick = !model.quick
       #(
@@ -115,6 +141,8 @@ fn view(model: Model) -> Element(Msg) {
         tinted_row(),
         heading("Fase 1 · Swap, reveal, follow e tempo"),
         blocks_stage(model),
+        heading("Fase 2 · Card, Badge, Tabs e Dialog"),
+        surfaces_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -165,6 +193,159 @@ fn clear_stage(model: Model) -> Element(Msg) {
           True -> "Tamanho: XL (trocar)"
           False -> "Tamanho: LG (trocar)"
         }),
+      ],
+    ),
+  ])
+}
+
+/// Phase 2: a frosted card with a badge on its corner and a tinted one over
+/// the stripes, tabs side by side and stacked, and a dialog and an alert.
+fn surfaces_stage(model: Model) -> Element(Msg) {
+  let rename =
+    dialog.new()
+    |> dialog.open(model.renaming)
+    |> dialog.on_open_change(RenameOpenChanged)
+  let ask = dialog.new() |> dialog.alert
+  html.section([attribute.class("flex flex-col items-center gap-6")], [
+    html.div(
+      [
+        attribute.class(
+          "relative isolate flex h-80 w-full items-center justify-center gap-8 overflow-hidden rounded-3xl bg-white",
+        ),
+      ],
+      [
+        backdrop(),
+        html.div([attribute.class("relative")], [
+          card.new()
+            |> card.class("w-64 p-5")
+            |> card.view([attribute.id("glass-card")], [
+              html.p([attribute.class("text-sm font-semibold")], [
+                html.text("Cartão de vidro"),
+              ]),
+              html.p([attribute.class("mt-1 text-sm opacity-70")], [
+                html.text(
+                  "O vidro fosco deixa o texto legível sobre qualquer fundo.",
+                ),
+              ]),
+            ]),
+          badge.new("Novo")
+            |> badge.class("absolute -top-2 -right-2")
+            |> badge.view,
+        ]),
+        card.new()
+          |> card.material(glass.Tinted)
+          |> card.class("w-48 bg-sky-500 p-5 text-white")
+          |> card.view([attribute.id("glass-card-tinted")], [
+            html.p([attribute.class("text-sm font-semibold")], [
+              html.text("Tingido"),
+            ]),
+            html.p([attribute.class("mt-1 text-sm opacity-80")], [
+              html.text("Na cor do próprio cartão."),
+            ]),
+          ]),
+      ],
+    ),
+    html.div(
+      [attribute.class("flex flex-wrap items-start justify-center gap-8")],
+      [
+        tabs.new("Intervalo", [
+          tabs.tab("day", "Dia"),
+          tabs.tab("week", "Semana"),
+          tabs.tab("month", "Mês"),
+          tabs.tab("year", "Ano"),
+        ])
+          |> tabs.value(Some(model.range))
+          |> tabs.on_change(UserPickedRange)
+          |> tabs.view,
+        tabs.new("Alinhamento", [
+          tabs.tab("top", "Topo"),
+          tabs.tab("middle", "Meio"),
+          tabs.tab("bottom", "Base"),
+        ])
+          |> tabs.value(Some(model.align))
+          |> tabs.on_change(UserPickedAlign)
+          |> tabs.orientation(tabs.Vertical)
+          |> tabs.size(tabs.Sm)
+          |> tabs.view,
+      ],
+    ),
+    html.div(
+      [attribute.class("flex flex-wrap items-center justify-center gap-3")],
+      [
+        dialog.view(rename, [
+          dialog.trigger(
+            rename,
+            button.new()
+              |> button.material(glass.Tinted)
+              |> button.class("bg-neutral-900 text-white"),
+            [attribute.id("open-dialog")],
+            [html.text("Renomear")],
+          ),
+          dialog.content(rename, [attribute.id("glass-dialog")], [
+            dialog.title(rename, [], [html.text("Renomear quadro")]),
+            dialog.description(rename, [], [
+              html.text("Todos do time verão o novo nome."),
+            ]),
+            dialog.footer(False, [], [
+              dialog.close(rename, dialog.Quiet, None, [], [
+                html.text("Cancelar"),
+              ]),
+              dialog.close(
+                rename,
+                dialog.Solid,
+                None,
+                [event.on_click(UserSaved)],
+                [
+                  html.text("Salvar"),
+                ],
+              ),
+            ]),
+          ]),
+        ]),
+        dialog.view(ask, [
+          dialog.trigger(
+            ask,
+            button.new()
+              |> button.material(glass.Tinted)
+              |> button.class("bg-rose-600 text-white"),
+            [attribute.id("open-alert")],
+            [html.text("Apagar")],
+          ),
+          dialog.content(ask, [attribute.id("glass-alert")], [
+            dialog.title(ask, [], [html.text("Apagar este quadro?")]),
+            dialog.description(ask, [], [
+              html.text("Os cartões e o histórico somem para todo o time."),
+            ]),
+            dialog.footer(False, [], [
+              dialog.close(ask, dialog.Quiet, None, [], [html.text("Cancelar")]),
+              dialog.close(
+                ask,
+                dialog.Solid,
+                Some("confirm"),
+                [event.on_click(UserDeleted)],
+                [html.text("Apagar")],
+              ),
+            ]),
+          ]),
+        ]),
+      ],
+    ),
+    html.p(
+      [attribute.id("surfaces-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "intervalo: "
+          <> model.range
+          <> " · alinhamento: "
+          <> model.align
+          <> " · diálogo: "
+          <> case model.renaming {
+            True -> "aberto"
+            False -> "fechado"
+          }
+          <> " · resposta: "
+          <> model.said,
+        ),
       ],
     ),
   ])

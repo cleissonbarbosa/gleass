@@ -203,7 +203,7 @@ fn content(
 }
 
 fn classes(button: Button(msg)) -> String {
-  let corners = case has_corners(button.class) {
+  let corners = case glass.has_corners(button.class) {
     True -> ""
     False -> "rounded-full"
   }
@@ -217,15 +217,6 @@ fn classes(button: Button(msg)) -> String {
   ]
   |> list.filter(fn(part) { part != "" })
   |> string.join(" ")
-}
-
-fn has_corners(class: String) -> Bool {
-  class
-  |> string.split(" ")
-  |> list.any(fn(name) {
-    string.starts_with(name, "rounded-")
-    || string.starts_with(name, "!rounded-")
-  })
 }
 
 fn size_classes(size: Size) -> String {

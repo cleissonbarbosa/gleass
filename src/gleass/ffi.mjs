@@ -1,6 +1,9 @@
 // The UI SDK elements the kit is built on register themselves when imported (and do nothing
 // on the server). The glass itself waits for `register()`.
 import "@ui-sdk/web/button"
+import "@ui-sdk/web/segmented-control"
+import "@ui-sdk/web/dialog"
+import "@ui-sdk/web/alert-dialog"
 import { followGlass, lightGlass, setGlassTempo, startGlass } from "./glass_core.mjs"
 
 export function register() {

@@ -4129,15 +4129,829 @@ function swapMutations(records) {
   still(fresh);
 }
 
+// js/badge.ts
+var OPTION_UNITS = 80;
+var OPTICS = OPTION_UNITS * 1.35 / 120;
+var HOVER_SPEED = 3.5;
+var HOVER_ACCEL = 1.6;
+function attachBadge(canvas, { children, dotColor, speed, tint }) {
+  const host = canvas?.parentElement;
+  const ctx = canvas?.getContext("2d");
+  const engine2 = getGlassEngine();
+  if (!canvas || !host || !ctx || !engine2) return;
+  let w = 0;
+  let h = 0;
+  let surface = [1, 1, 1];
+  let paint = "blue";
+  let ink = "white";
+  let dot = "white";
+  let font = "600 12px sans-serif";
+  let offset = 0;
+  let still2 = false;
+  let rate = 1;
+  let hovered = false;
+  const snap = { canvas: document.createElement("canvas"), small: document.createElement("canvas"), stale: true, at: 0 };
+  const measure2 = () => {
+    w = host.offsetWidth;
+    h = host.offsetHeight;
+    const s = engine2.resolveColor(surfaceColorOf(host.parentElement));
+    surface = [s[0], s[1], s[2]];
+    const had = "glassReady" in host.dataset;
+    if (had) delete host.dataset.glassReady;
+    const st = getComputedStyle(host);
+    const p = engine2.resolveColor(st.backgroundColor);
+    if (had) host.dataset.glassReady = "";
+    paint = rgbCss([p[0], p[1], p[2]]);
+    ink = st.color;
+    dot = dotColor ?? st.color;
+    font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    snap.stale = true;
+  };
+  const view = {
+    canvas,
+    ctx,
+    dirty: true,
+    visible: false,
+    step: (dt, reduced) => {
+      still2 = reduced;
+      if (reduced || !view.visible) return false;
+      rate += ((hovered ? HOVER_SPEED : 1) - rate) * Math.min(1, dt * HOVER_ACCEL);
+      offset += dt * speed * rate;
+      return true;
+    },
+    lens: (refresh) => {
+      if (refresh || !w) measure2();
+      if (w < 2 || h < 2) return null;
+      const padX = 6;
+      const padTop = 8;
+      const padBottom = Math.round(h * 0.9 + 6);
+      const box = host.getBoundingClientRect();
+      return {
+        left: -padX,
+        top: -padTop,
+        width: w + 2 * padX,
+        height: h + padTop + padBottom,
+        unit: h / OPTION_UNITS,
+        cx: padX + w / 2,
+        cy: padTop + h / 2,
+        hx: w / 2,
+        hy: h / 2,
+        radius: 999,
+        bodyX: 0,
+        bevel: OPTION_UNITS * 0.42,
+        shadow: 0.1,
+        shadowSoftness: 30 * OPTICS,
+        shadowOffset: 12 * OPTICS,
+        strength: 1,
+        color: surface,
+        surface,
+        edgeClear: 0,
+        refraction: {
+          paint: (back) => {
+            const dpr = back.getTransform().a;
+            back.translate(padX, padTop);
+            const now = performance.now();
+            const W = back.canvas.width;
+            const H = back.canvas.height;
+            if (snap.stale || now - snap.at > 500) {
+              snap.stale = false;
+              snap.at = now;
+              const sw = Math.max(1, Math.round(W / 4));
+              const sh = Math.max(1, Math.round(H / 4));
+              snap.small.width = sw;
+              snap.small.height = sh;
+              const sc = snap.small.getContext("2d");
+              if (sc) {
+                sc.setTransform(dpr / 4, 0, 0, dpr / 4, padX * dpr / 4, padTop * dpr / 4);
+                sc.fillStyle = rgbCss(surface);
+                sc.fillRect(-padX, -padTop, W, H);
+                const root = host.offsetParent ?? document.body;
+                drawDom(sc, root, {
+                  origin: { left: box.left, top: box.top },
+                  region: { left: box.left - padX, top: box.top - padTop, right: box.right + padX, bottom: box.bottom + padBottom },
+                  skip: (el) => el === host,
+                  onStale: () => {
+                    snap.stale = true;
+                    view.dirty = true;
+                    engine2.wake();
+                  }
+                });
+              }
+            }
+            back.save();
+            back.setTransform(1, 0, 0, 1, 0, 0);
+            back.imageSmoothingQuality = "high";
+            back.drawImage(snap.small, 0, 0, W, H);
+            back.restore();
+            back.globalAlpha = tint;
+            back.fillStyle = paint;
+            back.fillRect(-padX, -padTop, w + 2 * padX, h + padTop + padBottom);
+            back.globalAlpha = 1;
+            back.font = font;
+            back.textBaseline = "middle";
+            back.fillStyle = ink;
+            const mid = h / 2 + 0.5;
+            if (still2) {
+              back.textAlign = "center";
+              back.fillText(children, w / 2, mid);
+              return;
+            }
+            const tw = back.measureText(children).width + 12;
+            back.textAlign = "left";
+            for (let x = -(offset % 1 * tw) - tw; x < w + tw; x += tw) {
+              back.fillStyle = ink;
+              back.fillText(children, x + 6, mid);
+              back.fillStyle = dot;
+              back.fillRect(x - 2, h / 2 - 1.5, 4, 4);
+            }
+          },
+          refract: 22 * OPTICS,
+          magnify: 0.1,
+          dispersion: 0.12,
+          blurCenter: 0,
+          blurEdge: 2.2,
+          frost: 0
+        },
+        cursorLight: true,
+        pointerLight: true,
+        // What the rim of a clear badge mirrors: the page around it. A badge in its own
+        // colour (`tint` above a clear button's 0.6) mirrors nothing.
+        reflection: tint > 0.6 ? void 0 : {
+          height: h,
+          paint: (around, reach) => {
+            drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: w + 2 * padX, height: h + padTop + padBottom }, reach, {
+              skip: (el) => el === host || el.hasAttribute("data-glass-skip"),
+              onStale: dirty
+            });
+          }
+        },
+        screenX: box.left + w / 2,
+        screenY: box.top + h / 2
+      };
+    },
+    drawn: () => {
+      host.dataset.glassReady = "";
+    },
+    lost: () => {
+      delete host.dataset.glassReady;
+    }
+  };
+  const dirty = () => {
+    view.dirty = true;
+    engine2.wake();
+  };
+  const io = new IntersectionObserver(([entry]) => {
+    view.visible = entry.isIntersecting;
+    dirty();
+  });
+  io.observe(host);
+  const ro = new ResizeObserver(dirty);
+  ro.observe(host);
+  const parent = host.offsetParent;
+  if (parent) ro.observe(parent);
+  const enter = (e) => {
+    if (e.pointerType === "mouse") hovered = true;
+  };
+  const leave = () => {
+    hovered = false;
+  };
+  parent?.addEventListener("pointerenter", enter);
+  parent?.addEventListener("pointerleave", leave);
+  engine2.add(view);
+  return () => {
+    engine2.remove(view);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    io.disconnect();
+    ro.disconnect();
+    parent?.removeEventListener("pointerenter", enter);
+    parent?.removeEventListener("pointerleave", leave);
+    delete host.dataset.glassReady;
+  };
+}
+
+// js/lens.ts
+var OPTION_UNITS2 = 80;
+var OPTICS2 = OPTION_UNITS2 * 1.35 / 120;
+var TRAVEL_W = 0.12;
+var TRAVEL_H = 0.35;
+var HOLD = 100;
+var GRACE = 80;
+function cornerOf(el, w, h) {
+  const v = getComputedStyle(el).borderTopLeftRadius;
+  return v.endsWith("%") ? Math.min(w, h) * parseFloat(v) / 100 : parseFloat(v) || 0;
+}
+var svgCache2 = /* @__PURE__ */ new WeakMap();
+function drawSvg2(ctx, el, color, x, y, w, h, redraw) {
+  let byColor = svgCache2.get(el);
+  if (!byColor) svgCache2.set(el, byColor = /* @__PURE__ */ new Map());
+  let img = byColor.get(color);
+  if (!img) {
+    const clone = el.cloneNode(true);
+    clone.removeAttribute("class");
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(w));
+    clone.setAttribute("height", String(h));
+    clone.style.color = color;
+    img = new Image();
+    img.onload = redraw;
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    byColor.set(color, img);
+  }
+  if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
+}
+var visible = (c) => !!c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c) && !/\/\s*0\)$/.test(c);
+function paintOptions(back, front, root, selectedColor, through, redraw) {
+  const o = root.getBoundingClientRect();
+  let lang;
+  try {
+    lang = Intl.getCanonicalLocales(document.documentElement.lang)[0];
+  } catch {
+  }
+  const walk = (el) => {
+    if (el instanceof HTMLCanvasElement || el.hasAttribute("data-glass-highlight")) return;
+    const st = getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden") return;
+    const r = el.getBoundingClientRect();
+    const x = r.left - o.left;
+    const y = r.top - o.top;
+    if (el instanceof SVGSVGElement) {
+      if (r.width < 1 || r.height < 1) return;
+      drawSvg2(back, el, through(st.color), x, y, r.width, r.height, redraw);
+      drawSvg2(front, el, selectedColor, x, y, r.width, r.height, redraw);
+      return;
+    }
+    if (st.display !== "contents" && r.width > 1 && r.height > 1) {
+      const radius = Math.min(parseFloat(st.borderTopLeftRadius) || 0, r.width / 2, r.height / 2);
+      if (visible(st.backgroundColor)) {
+        back.beginPath();
+        back.roundRect(x, y, r.width, r.height, radius);
+        back.fillStyle = st.backgroundColor;
+        back.fill();
+      }
+      const bw = parseFloat(st.borderTopWidth) || 0;
+      if (bw > 0 && st.borderTopStyle !== "none" && visible(st.borderTopColor)) {
+        back.beginPath();
+        back.roundRect(x + bw / 2, y + bw / 2, r.width - bw, r.height - bw, Math.max(0, radius - bw / 2));
+        back.lineWidth = bw;
+        back.strokeStyle = st.borderTopColor;
+        back.stroke();
+      }
+    }
+    for (const n of el.childNodes) {
+      if (n instanceof Element) walk(n);
+      else if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const m = range.getBoundingClientRect();
+        if (m.width < 1) continue;
+        const raw = n.textContent.trim();
+        const text2 = st.textTransform === "uppercase" ? raw.toLocaleUpperCase(lang) : st.textTransform === "lowercase" ? raw.toLocaleLowerCase(lang) : raw;
+        for (const [ctx, color] of [
+          [back, through(st.color)],
+          [front, selectedColor]
+        ]) {
+          ctx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+          ctx.letterSpacing = st.letterSpacing === "normal" ? "0px" : st.letterSpacing;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+          const mt = ctx.measureText(text2);
+          ctx.fillStyle = color;
+          ctx.fillText(text2, m.left - o.left, m.top - o.top + (m.height - mt.fontBoundingBoxAscent - mt.fontBoundingBoxDescent) / 2 + mt.fontBoundingBoxAscent);
+        }
+      }
+    }
+  };
+  walk(root);
+}
+function attachLens(canvas, { orientation, disabled }, handle) {
+  const root = canvas?.parentElement;
+  const ctx = canvas?.getContext("2d");
+  const engine2 = disabled ? null : getGlassEngine();
+  if (!canvas || !root || !ctx || !engine2) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let target = null;
+  let active = false;
+  let vertical = false;
+  let pressed = false;
+  let finger = -1;
+  let byKey = false;
+  let dragX = null;
+  let dragY = null;
+  let apart = false;
+  let leaving = false;
+  let holdTimer = 0;
+  let graceTimer = 0;
+  let fade = null;
+  let color = [0, 0, 0];
+  let surface = [1, 1, 1];
+  let selectedColor = "white";
+  let track = [1, 1, 1];
+  const luminance = (c) => {
+    const [r, g, b] = c.map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const reads = (css) => {
+    const c = engine2.resolveColor(css);
+    const a = luminance([0, 1, 2].map((i) => lerp(track[i], c[i], c[3])));
+    const b = luminance(track);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+  const through = (own) => reads(selectedColor) >= reads(own) ? selectedColor : own;
+  const mx = { x: 0, v: 0 };
+  const my = { x: 0, v: 0 };
+  const mw = { x: 0, v: 0 };
+  const mh = { x: 0, v: 0 };
+  const mr = { x: 0, v: 0 };
+  const press = { x: 0, v: 0 };
+  const bud = { x: 1, v: 0 };
+  const place = (b) => {
+    mx.x = b.x;
+    my.x = b.y;
+    mw.x = b.w;
+    mh.x = b.h;
+    mr.x = b.r ?? Math.min(b.w, b.h) / 2;
+    mx.v = my.v = mw.v = mh.v = mr.v = 0;
+  };
+  const options = () => [...root.querySelectorAll('[role="radio"], [role="tab"]')].map((el) => {
+    const a = root.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    return { el, x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width, h: b.height };
+  });
+  const isColumn = (list) => list.length >= 2 && Math.min(...list.map((o) => o.x + o.w / 2)) > Math.max(...list.map((o) => o.x - o.w / 2)) && Math.max(...list.map((o) => o.y)) - Math.min(...list.map((o) => o.y)) > 0.5;
+  const syncOrientation = () => {
+    if (orientation === "vertical" || orientation === "horizontal") vertical = orientation === "vertical";
+    else {
+      const attr = root.getAttribute("aria-orientation") ?? root.getAttribute("data-orientation");
+      vertical = attr === "vertical" || attr === "horizontal" ? attr === "vertical" : isColumn(options());
+    }
+    root.style.touchAction = vertical ? "pan-x" : "pan-y";
+  };
+  const clampGoal = (x, y, all, near, r) => {
+    if (vertical) {
+      const ys = all.map((o) => o.y);
+      return { x: near.x, y: clamp(y, Math.min(...ys), Math.max(...ys)), w: near.w, h: near.h, r };
+    }
+    const xs = all.map((o) => o.x);
+    return { x: clamp(x, Math.min(...xs), Math.max(...xs)), y: near.y, w: near.w, h: near.h, r };
+  };
+  const nearest = (x, y, list = options()) => {
+    const col = vertical && isColumn(list);
+    let best = null;
+    let d = Infinity;
+    for (const o of list) {
+      const dd = vertical ? Math.abs(o.y - y) + (col ? 0 : Math.max(0, Math.abs(o.x - x) - o.w / 2) * 4) : Math.abs(o.x - x) + Math.abs(o.y - y) * 4;
+      if (dd < d) {
+        d = dd;
+        best = o;
+      }
+    }
+    return best;
+  };
+  const stop = () => {
+    active = false;
+    press.x = press.v = 0;
+    apart = leaving = false;
+    bud.x = 1;
+    bud.v = 0;
+    fade?.cancel();
+    fade = null;
+    if (target) place(target);
+    delete root.dataset.glassMoving;
+    delete root.dataset.glassTraveling;
+    view.dirty = true;
+    setTimeout(() => {
+      const el = root.querySelector("[data-glass-highlight]")?.parentElement;
+      if (!active && el) selectedColor = getComputedStyle(el).color;
+    }, 400);
+  };
+  let wasTraveling = false;
+  const start = () => {
+    if (active || !target) return;
+    place(target);
+    active = true;
+  };
+  const view = {
+    canvas,
+    ctx,
+    dirty: false,
+    visible: false,
+    step: (dt, still2) => {
+      if (!active || !target) return false;
+      if (still2) {
+        stop();
+        return false;
+      }
+      let goal = target;
+      const dragging = dragX !== null || dragY !== null;
+      if (dragging) {
+        const all = options();
+        const px = dragX ?? mx.x;
+        const py = dragY ?? my.x;
+        const near = nearest(px, py, all);
+        if (near && all.length) goal = clampGoal(px, py, all, near, target.r);
+      } else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r };
+      const spring = dragging ? SPRINGS.drag : SPRINGS.slide;
+      const a = stepSpring(mx, goal.x, spring, dt);
+      const b = stepSpring(my, goal.y, spring, dt);
+      const c = stepSpring(mw, goal.w, spring, dt);
+      const d = stepSpring(mh, goal.h, spring, dt);
+      const f = goal.r !== null && stepSpring(mr, goal.r, spring, dt);
+      const traveling = !dragging && Math.hypot(mx.x - goal.x, my.x - goal.y) > (vertical ? target.h : target.w) * 0.06;
+      if (wasTraveling && !traveling && !pressed && !apart && !leaving) engine2.light(view, { brief: true });
+      wasTraveling = traveling;
+      const open = pressed || traveling || apart;
+      if (!open || leaving) delete root.dataset.glassTraveling;
+      else if ("glassMoving" in root.dataset) root.dataset.glassTraveling = "";
+      const e = stepSpring(press, open ? 1 : 0, SPRINGS.press, dt);
+      const g = stepSpring(bud, leaving ? 0 : 1, SPRINGS.press, dt);
+      if (leaving && bud.x < 0.02) {
+        stop();
+        return false;
+      }
+      const moving = a || b || c || d || e || f || g;
+      if (!moving && !pressed && !apart && !engine2.lit(view)) stop();
+      return moving;
+    },
+    lens: () => {
+      if (!active || !target) return null;
+      const s = clamp(bud.x, 0, 1.15);
+      if (s < 0.02) return null;
+      const p = clamp(press.x, -0.12, 1.15);
+      const pc = clamp(press.x);
+      const frost = 1 - pc;
+      const padX = 16;
+      const tall = Math.max(target.h, mh.x);
+      const padTop = Math.round(tall * 0.3 + 6);
+      const padBottom = Math.round(tall * 1.1 + 8);
+      const box = root.getBoundingClientRect();
+      const unit = mh.x / OPTION_UNITS2 * s;
+      const swell = 1 + TRAVEL_H * p;
+      const hx = mw.x / 2 * (1 + TRAVEL_W * p) * s;
+      const hy = mh.x / 2 * swell * s;
+      const bevel = lerp(OPTION_UNITS2 * 0.42, 62 * OPTICS2, pc);
+      const pill = target.r === null;
+      const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy);
+      return {
+        left: -padX,
+        top: -padTop,
+        width: root.offsetWidth + 2 * padX,
+        height: root.offsetHeight + padTop + padBottom,
+        unit,
+        cx: padX + mx.x,
+        cy: padTop + my.x,
+        hx,
+        hy,
+        radius,
+        bodyX: 0,
+        // Shading deeper than a square corner would meet in diagonal seams: the bevel stays
+        // within the corner, and the bend keeps the depth it has on a pill.
+        bevel: pill ? bevel : Math.min(bevel, radius / unit * 1.2),
+        band: pill ? void 0 : bevel * 0.35,
+        shadow: 0.12 * lerp(0.55, 1, pc),
+        shadowSoftness: 34 * OPTICS2 * lerp(0.6, 1, pc),
+        shadowOffset: 22 * OPTICS2 * lerp(0.5, 1, pc),
+        strength: pc,
+        color,
+        surface,
+        edgeClear: 0,
+        refraction: {
+          paint: (back, front) => {
+            back.translate(padX, padTop);
+            front.translate(padX, padTop);
+            paintOptions(back, front, root, selectedColor, through, () => {
+              view.dirty = true;
+              engine2.wake();
+            });
+          },
+          refract: lerp(6, 37, pc) * OPTICS2 * lerp(0.06, 1, pc),
+          magnify: 0.12 * pc,
+          dispersion: 0.12 * pc,
+          blurCenter: lerp(0.35, 4, frost),
+          blurEdge: lerp(2.2, 4, frost),
+          frost
+        },
+        cursorLight: true,
+        pointerLight: true,
+        // What the lens's rim mirrors while it travels (clear): the page around the options.
+        reflection: {
+          height: tall,
+          paint: (around, reach) => {
+            drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: root.offsetWidth + 2 * padX, height: root.offsetHeight + padTop + padBottom }, reach, {
+              skip: (el) => el === canvas || el.hasAttribute("data-glass-skip"),
+              onStale: () => {
+                view.dirty = true;
+                engine2.wake();
+              }
+            });
+          }
+        },
+        screenX: box.left + mx.x,
+        screenY: box.top + my.x
+      };
+    },
+    // The flat highlight hides only once the lens has drawn its first frame.
+    drawn: () => {
+      if (!active || "glassMoving" in root.dataset) return;
+      root.dataset.glassMoving = "";
+      root.dataset.glassTraveling = "";
+    },
+    lost: () => {
+      clearTimeout(holdTimer);
+      clearTimeout(graceTimer);
+      pressed = false;
+      finger = -1;
+      dragX = dragY = null;
+      stop();
+    }
+  };
+  const measure2 = () => {
+    const hl = root.querySelector("[data-glass-highlight]");
+    const el = hl?.parentElement;
+    if (!hl || !el) return null;
+    const a = root.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (b.width < 2 || b.height < 2) return null;
+    const c = engine2.resolveColor(getComputedStyle(hl).backgroundColor);
+    color = [c[0], c[1], c[2]];
+    const s = engine2.resolveColor(surfaceColorOf(root.parentElement));
+    surface = [s[0], s[1], s[2]];
+    const t = engine2.resolveColor(getComputedStyle(root).backgroundColor);
+    track = [lerp(s[0], t[0], t[3]), lerp(s[1], t[1], t[3]), lerp(s[2], t[2], t[3])];
+    const st = getComputedStyle(el);
+    if (!active) selectedColor = st.color;
+    let r = cornerOf(hl, b.width, b.height);
+    if (st.overflowX !== "visible" || st.overflowY !== "visible") r = Math.max(r, cornerOf(el, b.width, b.height));
+    const w = b.width;
+    const h = b.height;
+    return { x: b.left - a.left + w / 2, y: b.top - a.top + h / 2, w, h, r: r >= Math.min(w, h) / 2 - 0.5 ? null : r };
+  };
+  const sync2 = (slide) => {
+    const keepColor = selectedColor;
+    const old = target;
+    const next = measure2();
+    const same = !!next && !!old && Math.abs(next.x - old.x) < 0.5 && Math.abs(next.y - old.y) < 0.5 && Math.abs(next.w - old.w) < 0.5 && Math.abs(next.h - old.h) < 0.5 && next.r === old.r;
+    if (same) return;
+    if (apart) {
+      apart = leaving = false;
+      clearTimeout(graceTimer);
+      fade?.cancel();
+      fade = null;
+    }
+    if (!slide || byKey || !next || !old || !view.visible || reduced.matches) {
+      target = next;
+      if (active && !pressed) stop();
+      return;
+    }
+    selectedColor = keepColor;
+    start();
+    target = next;
+    engine2.wake();
+  };
+  handle.sync = sync2;
+  sync2(false);
+  let downX = 0;
+  let downY = 0;
+  let moved = false;
+  const localX = (e) => e.clientX - root.getBoundingClientRect().left;
+  const localY = (e) => e.clientY - root.getBoundingClientRect().top;
+  const appear = () => {
+    holdTimer = 0;
+    if (!pressed || active || !target || !view.visible) return;
+    const all = options();
+    if (!all.length) return;
+    const x = dragX ?? downX;
+    const y = dragY ?? downY;
+    const near = nearest(x, y, all);
+    if (!near) return;
+    place(clampGoal(x, y, all, near, target.r));
+    bud.x = bud.v = 0;
+    press.x = 1;
+    press.v = 0;
+    apart = active = true;
+    dragX = x;
+    dragY = y;
+    const hl = root.querySelector("[data-glass-highlight]");
+    fade = hl?.animate([{ opacity: getComputedStyle(hl).opacity }, { opacity: 0 }], { duration: 140, easing: "ease-out", fill: "both" }) ?? null;
+    engine2.wake();
+  };
+  const leave = () => {
+    graceTimer = 0;
+    if (!apart || pressed) return;
+    leaving = true;
+    fade?.reverse();
+    engine2.wake();
+  };
+  const onMove = (e) => {
+    if (e.pointerId !== finger) return;
+    const x = localX(e);
+    const y = localY(e);
+    if (!moved && Math.abs(vertical ? y - downY : x - downX) < 4) return;
+    moved = true;
+    if (vertical) dragY = y;
+    else dragX = x;
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      appear();
+    }
+    engine2.wake();
+  };
+  const onUp = (e) => {
+    if (e.pointerId !== finger) return;
+    finger = -1;
+    removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", onUp);
+    removeEventListener("pointercancel", onUp);
+    clearTimeout(holdTimer);
+    holdTimer = 0;
+    pressed = false;
+    if (moved && (dragX !== null || dragY !== null) && e.type === "pointerup") {
+      const near = nearest(dragX ?? mx.x, dragY ?? my.x);
+      if (near && !near.el.querySelector("[data-glass-highlight]")) {
+        near.el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+        near.el.click();
+      } else apart = false;
+    }
+    if (apart) {
+      if (e.type === "pointercancel") leave();
+      else graceTimer = window.setTimeout(leave, GRACE);
+    }
+    dragX = dragY = null;
+    engine2.wake();
+  };
+  const onDown = (e) => {
+    byKey = false;
+    if (e.button !== 0 || finger !== -1 || reduced.matches || !target || !view.visible) return;
+    const option = e.target instanceof Element ? e.target.closest('[role="radio"], [role="tab"]') : null;
+    if (!option) return;
+    clearTimeout(holdTimer);
+    clearTimeout(graceTimer);
+    if (leaving) stop();
+    syncOrientation();
+    pressed = true;
+    finger = e.pointerId;
+    moved = false;
+    downX = localX(e);
+    downY = localY(e);
+    const other = !active && !option.querySelector("[data-glass-highlight]") && !option.matches(':disabled, [aria-disabled="true"], [data-disabled]');
+    if (other) holdTimer = window.setTimeout(appear, HOLD);
+    else start();
+    addEventListener("pointermove", onMove);
+    addEventListener("pointerup", onUp);
+    addEventListener("pointercancel", onUp);
+    engine2.wake();
+  };
+  const onKey = () => {
+    byKey = true;
+  };
+  const onDragStart = (e) => {
+    if (finger !== -1) e.preventDefault();
+  };
+  root.addEventListener("pointerdown", onDown);
+  root.addEventListener("keydown", onKey, { capture: true });
+  root.addEventListener("dragstart", onDragStart);
+  const touchAction = root.style.touchAction;
+  syncOrientation();
+  const mo = new MutationObserver(() => syncOrientation());
+  mo.observe(root, { attributes: true, attributeFilter: ["aria-orientation", "data-orientation"] });
+  const io = new IntersectionObserver(([entry]) => {
+    view.visible = entry.isIntersecting;
+  });
+  io.observe(root);
+  const ro = new ResizeObserver(() => {
+    syncOrientation();
+    if (!active) sync2(false);
+  });
+  ro.observe(root);
+  engine2.add(view);
+  return () => {
+    engine2.remove(view);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    io.disconnect();
+    ro.disconnect();
+    mo.disconnect();
+    root.removeEventListener("pointerdown", onDown);
+    root.removeEventListener("keydown", onKey, { capture: true });
+    root.removeEventListener("dragstart", onDragStart);
+    removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", onUp);
+    removeEventListener("pointercancel", onUp);
+    clearTimeout(holdTimer);
+    clearTimeout(graceTimer);
+    fade?.cancel();
+    root.style.touchAction = touchAction;
+    handle.sync = null;
+    delete root.dataset.glassMoving;
+    delete root.dataset.glassTraveling;
+  };
+}
+
+// js/views.ts
+var BADGE = "canvas[data-glass-badge]";
+var LENS = "canvas[data-glass-lens]";
+var BADGE_PROPS = ["data-badge-text", "data-badge-dot", "data-badge-speed", "data-badge-tint"];
+var LENS_PROPS = ["data-lens-orientation", "data-lens-disabled"];
+var LENS_VALUE = "data-lens-value";
+var VIEW_ATTRIBUTES = ["data-glass-badge", ...BADGE_PROPS, "data-glass-lens", ...LENS_PROPS, LENS_VALUE];
+var VIEW_CSS = `${BADGE}{position:absolute;max-width:none;pointer-events:none;width:0;height:0}
+${LENS}{position:absolute;z-index:30;max-width:none;pointer-events:none;width:0;height:0}`;
+var attached2 = /* @__PURE__ */ new Map();
+var kindOf = (c) => c.matches(BADGE) ? "badge" : c.matches(LENS) ? "lens" : null;
+function keyOf(c, kind) {
+  return [kind, ...(kind === "badge" ? BADGE_PROPS : LENS_PROPS).map((n) => c.getAttribute(n) ?? "")].join("\0");
+}
+var number2 = (c, name, fallback) => {
+  const v = c.getAttribute(name);
+  const n = v === null || v.trim() === "" ? NaN : Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+function attach3(c, host, kind) {
+  const st = c.style;
+  st.position = "absolute";
+  if (kind === "lens") st.zIndex = "30";
+  st.maxWidth = "none";
+  st.pointerEvents = "none";
+  if (!st.width) st.width = "0";
+  if (!st.height) st.height = "0";
+  if (!c.hasAttribute("aria-hidden")) c.setAttribute("aria-hidden", "true");
+  const a = { host, key: keyOf(c, kind), value: c.getAttribute(LENS_VALUE) };
+  if (kind === "badge") {
+    a.detach = attachBadge(c, {
+      children: c.getAttribute("data-badge-text") ?? "",
+      dotColor: c.getAttribute("data-badge-dot") ?? void 0,
+      speed: number2(c, "data-badge-speed", 0.4),
+      tint: number2(c, "data-badge-tint", 0.82)
+    });
+  } else {
+    const o = c.getAttribute("data-lens-orientation");
+    a.lens = { sync: null };
+    a.detach = attachLens(
+      c,
+      {
+        orientation: o === "horizontal" || o === "vertical" ? o : void 0,
+        disabled: c.hasAttribute("data-lens-disabled") && c.getAttribute("data-lens-disabled") !== "false"
+      },
+      a.lens
+    );
+  }
+  attached2.set(c, a);
+}
+function detach3(c) {
+  const a = attached2.get(c);
+  if (!a) return;
+  attached2.delete(c);
+  a.detach?.();
+}
+function syncView(c) {
+  const a = attached2.get(c);
+  const kind = c.isConnected ? kindOf(c) : null;
+  const host = c.parentElement;
+  if (!kind || !host) return detach3(c);
+  if (!a) return attach3(c, host, kind);
+  if (a.host !== host || a.key !== keyOf(c, kind)) {
+    detach3(c);
+    return attach3(c, host, kind);
+  }
+  const value = c.getAttribute(LENS_VALUE);
+  if (value !== a.value) {
+    a.value = value;
+    a.lens?.sync?.(true);
+  }
+}
+function viewsIn(node, into) {
+  if (!(node instanceof Element)) return;
+  if (node instanceof HTMLCanvasElement && kindOf(node)) into.add(node);
+  for (const c of node.querySelectorAll(`${BADGE}, ${LENS}`)) into.add(c);
+}
+
 // js/watch.ts
 var started = false;
+function syncCanvas(c) {
+  sync(c);
+  syncView(c);
+}
+var CARD_CSS = "[data-glass-card]{--glass-card-tint:85%;--glass-card-tint-dark:62%;--glass-card-blur:3px}[data-glass-card][data-glass-dialog]{--glass-card-tint:60%;--glass-card-tint-dark:60%;--glass-card-blur:10.25px}[data-glass-dim]{--glass-dialog-dim:30%}";
+function cancelOnCommandPeriod() {
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (!event.metaKey || event.key !== ".") return;
+      const pane = event.target instanceof Element ? event.target.closest("[data-glass-dialog]") : null;
+      if (!pane) return;
+      event.preventDefault();
+      pane.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    },
+    { capture: true }
+  );
+}
 function injectGlassStyles() {
   if (typeof document === "undefined" || document.querySelector("style[data-gleass]")) return;
   const style = document.createElement("style");
   style.setAttribute("data-gleass", "");
   style.textContent = `${GLASS_CSS}
 ${LAYER_CSS}
+${VIEW_CSS}
 ${SWAP_CSS}
+${CARD_CSS}
 `;
   document.head.prepend(style);
 }
@@ -4145,38 +4959,37 @@ function startGlass() {
   if (started || typeof document === "undefined") return;
   started = true;
   injectGlassStyles();
+  cancelOnCommandPeriod();
   const root = document.documentElement;
   scanSwaps(root);
   for (const r of root.querySelectorAll(REVEAL)) syncReveal(r);
-  const layers = /* @__PURE__ */ new Set();
-  layersIn(root, layers);
-  for (const c of layers) sync(c);
+  const canvases = /* @__PURE__ */ new Set();
+  layersIn(root, canvases);
+  viewsIn(root, canvases);
+  for (const c of canvases) syncCanvas(c);
   new MutationObserver((records) => {
     swapMutations(records);
     const reveals = /* @__PURE__ */ new Set();
-    const canvases = /* @__PURE__ */ new Set();
+    const canvases2 = /* @__PURE__ */ new Set();
     for (const r of records) {
       if (r.type === "attributes") {
-        if (r.target instanceof HTMLCanvasElement) canvases.add(r.target);
+        if (r.target instanceof HTMLCanvasElement) canvases2.add(r.target);
         else if (r.target instanceof HTMLElement) reveals.add(r.target);
         continue;
       }
-      for (const n of r.addedNodes) {
+      for (const n of [...r.addedNodes, ...r.removedNodes]) {
         revealsIn(n, reveals);
-        layersIn(n, canvases);
-      }
-      for (const n of r.removedNodes) {
-        revealsIn(n, reveals);
-        layersIn(n, canvases);
+        layersIn(n, canvases2);
+        viewsIn(n, canvases2);
       }
     }
     for (const r of reveals) syncReveal(r);
-    for (const c of canvases) sync(c);
+    for (const c of canvases2) syncCanvas(c);
   }).observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...REVEAL_ATTRIBUTES]
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...REVEAL_ATTRIBUTES]
   });
 }
 export {

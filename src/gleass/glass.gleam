@@ -23,6 +23,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import gleass/optics.{type Optic}
 import lustre/attribute.{type Attribute, attribute}
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
@@ -68,6 +69,7 @@ pub opaque type Layer {
     pulse: Option(Int),
     pulse_hold: Option(Float),
     rest_height: Option(Float),
+    optics: List(Optic),
   )
 }
 
@@ -88,6 +90,7 @@ pub fn layer() -> Layer {
     pulse: None,
     pulse_hold: None,
     rest_height: None,
+    optics: [],
   )
 }
 
@@ -168,6 +171,12 @@ pub fn rest_height(layer: Layer, px: Float) -> Layer {
   Layer(..layer, rest_height: Some(px))
 }
 
+/// Fine-tuning of the glass: tint colour, lines at the rim, frost, bend,
+/// light and shadow (see `gleass/optics`). Added over the optics it has.
+pub fn optics(layer: Layer, optics: List(Optic)) -> Layer {
+  Layer(..layer, optics: list.append(layer.optics, optics))
+}
+
 /// The layer's canvas. It must be the host's first child.
 pub fn view(layer: Layer) -> Element(msg) {
   html.canvas([
@@ -175,6 +184,18 @@ pub fn view(layer: Layer) -> Element(msg) {
     attribute.aria_hidden(True),
     ..options(layer)
   ])
+}
+
+/// Whether classes bring their own corners (`rounded-*`, `!rounded-*`): a
+/// glass component's default corners give way to them.
+@internal
+pub fn has_corners(class: String) -> Bool {
+  class
+  |> string.split(" ")
+  |> list.any(fn(name) {
+    string.starts_with(name, "rounded-")
+    || string.starts_with(name, "!rounded-")
+  })
 }
 
 /// Marks the element the glass is drawn for.
@@ -415,6 +436,10 @@ fn options(layer: Layer) -> List(Attribute(msg)) {
     option.map(layer.pulse, fn(v) { #("pulse", int.to_string(v)) }),
     option.map(layer.pulse_hold, fn(v) { #("pulse-hold", float.to_string(v)) }),
     option.map(layer.rest_height, fn(v) { #("rest-height", float.to_string(v)) }),
+    case optics.to_json(layer.optics) {
+      "" -> None
+      json -> Some(#("optics", json))
+    },
   ]
   |> option.values
   |> list.map(fn(pair) { attribute("data-layer-" <> pair.0, pair.1) })

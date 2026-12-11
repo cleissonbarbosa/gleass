@@ -2,3 +2,6 @@
 
 /* The kit's classes live in the library's Gleam files: Tailwind has to read them too. */
 @source "../../../src";
+
+/* The gallery is a light page: the kit's dark looks follow a `.dark` class here, not the system's theme. */
+@custom-variant dark (&:where(.dark, .dark *));
