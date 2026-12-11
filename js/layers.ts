@@ -10,7 +10,8 @@
 //     once; a change detaches and attaches again, as the effect's dependencies did.
 //   - tune (droplet, tint, blur, optics, rest-height, pulse-hold): read on every frame; a
 //     change redraws. A droplet that goes from `apart` to `merged` or back also nods.
-//   - pulse: any change of its value plays a pulse, never the value it was attached with.
+//   - pulse: a change to a value plays a pulse, never the value it was attached with, nor the
+//     attribute going away (so a pulse can be written only while something has just succeeded).
 //
 // Leave `style`, `width` and `height` of the canvas alone: the engine writes them.
 
@@ -141,7 +142,7 @@ function sync(c: HTMLCanvasElement) {
   const pulse = c.getAttribute(PULSE)
   if (pulse !== a.pulse) {
     a.pulse = pulse
-    a.handle.pulse()
+    if (pulse !== null) a.handle.pulse()
   }
 }
 

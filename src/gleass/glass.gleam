@@ -53,6 +53,14 @@ pub type Tempo {
   Quick
 }
 
+/// A control's own look, over the page's: its glass, track and text light or
+/// dark whatever the page is. Left out, a control follows the page (a
+/// `data-theme` around it, or `class="dark"` on `<html>`).
+pub type Theme {
+  Light
+  Dark
+}
+
 pub opaque type Layer {
   Layer(
     material: Material,
@@ -203,6 +211,16 @@ pub fn host() -> Attribute(msg) {
   attribute("data-glass-host", "")
 }
 
+/// The theme of a control and everything in it (`data-theme`).
+@internal
+pub fn theme(theme: Option(Theme)) -> List(Attribute(msg)) {
+  case theme {
+    Some(Light) -> [attribute("data-theme", "light")]
+    Some(Dark) -> [attribute("data-theme", "dark")]
+    None -> []
+  }
+}
+
 /// The tempo of this glass and everything in it, over the page's.
 pub fn tempo(tempo: Tempo) -> Attribute(msg) {
   attribute("data-glass-tempo", tempo_name(tempo))
@@ -226,25 +244,37 @@ fn tempo_name(tempo: Tempo) -> String {
 /// button.view(button, [], [glass.swap_text("Saved")])
 /// ```
 pub fn swap_text(text: String) -> Element(msg) {
-  let letters =
-    text
-    |> string.to_graphemes
-    |> list.index_map(fn(char, i) {
-      html.span(
-        [
-          attribute("data-glass-letter", ""),
-          attribute.style("--glass-c", int.to_string(i)),
-        ],
-        [html.text(char)],
-      )
-    })
   keyed.element("span", [attribute("data-glass-swap", "")], [
-    #("face:" <> text, html.span([attribute.aria_hidden(True)], letters)),
+    #("face:" <> text, html.span([attribute.aria_hidden(True)], letters(text))),
     #(
       "name:" <> text,
       html.span([attribute.class("sr-only")], [html.text(text)]),
     ),
   ])
+}
+
+/// Text that comes in letter by letter whenever `key` changes, even to the
+/// same text (a button's label for each of its states). Screen readers don't
+/// hear it: name what it is part of yourself.
+@internal
+pub fn swap_letters(key: String, text: String) -> Element(msg) {
+  keyed.element("span", [attribute("data-glass-swap", "")], [
+    #(key, html.span([], letters(text))),
+  ])
+}
+
+fn letters(text: String) -> List(Element(msg)) {
+  text
+  |> string.to_graphemes
+  |> list.index_map(fn(char, i) {
+    html.span(
+      [
+        attribute("data-glass-letter", ""),
+        attribute.style("--glass-c", int.to_string(i)),
+      ],
+      [html.text(char)],
+    )
+  })
 }
 
 /// Anything else a glass button shows (an icon), changing as one piece that

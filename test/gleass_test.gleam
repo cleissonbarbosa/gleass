@@ -1,12 +1,19 @@
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import gleass/action_button
 import gleass/badge
 import gleass/button
 import gleass/card
+import gleass/checkbox
 import gleass/dialog
+import gleass/field
 import gleass/glass
+import gleass/input
 import gleass/optics
+import gleass/range_slider
+import gleass/slide_to_confirm
+import gleass/switch
 import gleass/tabs
 import gleeunit
 import lustre/attribute
@@ -387,4 +394,271 @@ pub fn footer_stacks_three_answers_test() {
 
   assert string.contains(element.to_string(row), "flex-wrap-reverse")
   assert string.contains(element.to_string(column), "flex-col-reverse")
+}
+
+// ── Phase 3: controls ─────────────────────────────────────────────────────────
+
+// The controls renderer takes the control to be the canvas's parent.
+pub fn switch_draws_inside_its_ui_switch_test() {
+  let html =
+    switch.new("Notificações")
+    |> switch.size(switch.Lg)
+    |> switch.color("#34c759")
+    |> switch.checked(True)
+    |> switch.view([])
+    |> element.to_string
+
+  assert string.starts_with(html, "<label ")
+  assert string.contains(html, "<ui-switch ")
+  assert string.contains(html, "<canvas aria-hidden=\"true\" data-glass-switch")
+  assert string.contains(html, " data-switch-size=\"lg\"")
+  assert string.contains(html, " data-switch-color=\"#34c759\"")
+  assert string.contains(html, "Notificações")
+}
+
+pub fn round_checkbox_has_round_corners_test() {
+  let html =
+    checkbox.new("Lembrar")
+    |> checkbox.shape(checkbox.Circle)
+    |> checkbox.view([])
+    |> element.to_string
+
+  assert string.contains(html, "<ui-checkbox ")
+  assert string.contains(html, " data-glass-checkbox")
+  assert string.contains(html, " data-checkbox-shape=\"circle\"")
+  assert string.contains(html, "rounded-full")
+}
+
+// A whole number is written as one: UI SDK parses "50", and "50.0" would be
+// written back into the value.
+pub fn range_writes_whole_numbers_as_whole_test() {
+  let html =
+    range_slider.new("Volume")
+    |> range_slider.min(0.0)
+    |> range_slider.max(10.0)
+    |> range_slider.step(0.5)
+    |> range_slider.default_value(4.0)
+    |> range_slider.size(range_slider.Xl)
+    |> range_slider.rest_frost(0.0)
+    |> range_slider.view([])
+    |> element.to_string
+
+  assert string.contains(html, " min=\"0\"")
+  assert string.contains(html, " max=\"10\"")
+  assert string.contains(html, " step=\"0.5\"")
+  assert string.contains(html, " large-step=\"1\"")
+  assert string.contains(html, " default-value=\"4\"")
+  assert string.contains(html, "<ui-slider-track ")
+  assert string.contains(html, " data-range-size=\"xl\"")
+  assert string.contains(html, " data-range-rest-frost=\"0.0\"")
+  assert string.contains(html, "<ui-field-label ")
+  assert string.contains(html, "<ui-slider-value ")
+}
+
+pub fn range_without_label_or_value_writes_no_header_test() {
+  let html =
+    range_slider.new("")
+    |> range_slider.show_value(False)
+    |> range_slider.view([attribute.aria_label("Volume")])
+    |> element.to_string
+
+  assert !string.contains(html, "<ui-field-label")
+  assert !string.contains(html, "<ui-slider-value")
+  assert string.contains(html, " aria-label=\"Volume\"")
+}
+
+// The droplet follows UI SDK's state of the field, in js/input.ts: Lustre
+// never writes it, or a render would undo it.
+pub fn input_leaves_the_droplet_to_the_page_test() {
+  let html =
+    input.new()
+    |> input.clear_label("Limpar email")
+    |> input.view([attribute.type_("email"), attribute.placeholder("Email")])
+    |> element.to_string
+
+  assert string.starts_with(html, "<ui-input-group ")
+  assert string.contains(html, " data-glass-input")
+  assert string.contains(html, " data-glass-clearable")
+  assert string.contains(html, " data-glass-shake")
+  assert string.contains(html, "><canvas aria-hidden=\"true\" data-glass-layer")
+  assert !string.contains(html, "data-layer-droplet")
+  assert string.contains(html, " data-layer-swell=\"false\"")
+  // Your attributes go on the native input.
+  assert string.contains(html, "<input ")
+  assert string.contains(html, " type=\"email\"")
+  assert string.contains(html, " placeholder=\"Email\"")
+  assert string.contains(html, " aria-label=\"Limpar email\"")
+  assert string.contains(html, " data-glass-drop")
+  assert string.contains(html, " w-72 max-w-full")
+}
+
+pub fn input_without_clear_has_no_droplet_test() {
+  let html =
+    input.new()
+    |> input.clearable(False)
+    |> input.shake(False)
+    |> input.class("w-full")
+    |> input.view([])
+    |> element.to_string
+
+  assert !string.contains(html, "data-glass-clearable")
+  assert !string.contains(html, "data-glass-shake")
+  assert !string.contains(html, "data-glass-drop")
+  assert !string.contains(html, "w-72")
+}
+
+pub fn input_errors_say_when_they_show_test() {
+  let missing = input.error(input.ValueMissing, "Digite.") |> element.to_string
+  assert string.contains(missing, " data-match=\"valueMissing\"")
+  assert string.contains(
+    missing,
+    "<ui-field-error class=\"sr-only\" match=\"valueMissing\">Digite.</ui-field-error>",
+  )
+  assert string.contains(missing, " data-hide-after=\"2000\"")
+  assert string.contains(missing, " data-glass-pills")
+
+  let any = input.error(input.AnyProblem, "Errado.") |> element.to_string
+  assert !string.contains(any, "match=")
+
+  let own =
+    input.error_with(input.Own, "Em uso.", hide_after: 0, class: "bg-red-500")
+    |> element.to_string
+  assert string.contains(own, " data-match=\"true\"")
+  assert string.contains(own, " match=\"true\"")
+  assert string.contains(own, " data-hide-after=\"0\"")
+  assert string.contains(own, " data-pill-class=\"bg-red-500\"")
+}
+
+pub fn field_parts_are_ui_sdk_s_test() {
+  let html =
+    field.view([field.name("email"), field.invalid(True)], [
+      field.label([], [html.text("Email")]),
+      field.description([], [html.text("Nunca compartilhado.")]),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, "<ui-field invalid=\"true\" name=\"email\">")
+  assert string.contains(html, "<ui-field-label>Email</ui-field-label>")
+  assert string.contains(html, "<ui-field-description>")
+}
+
+// Pressed, the droplet melts in and stays merged; a success swells the glass
+// once (the pulse is written only then, so a render never replays it).
+pub fn action_button_droplet_follows_the_state_test() {
+  let idle =
+    action_button.new("Publicar")
+    |> action_button.pending_label("Publicando")
+    |> action_button.view([])
+    |> element.to_string
+  assert string.contains(idle, " data-layer-droplet=\"apart\"")
+  assert !string.contains(idle, "data-layer-pulse=")
+  assert !string.contains(idle, "aria-disabled=")
+  assert string.contains(idle, " data-glass-tempo=\"quick\"")
+  assert string.contains(idle, " data-glass-fit")
+  assert string.contains(idle, " data-glass-fallback")
+  assert string.contains(idle, " w-[29px]")
+
+  let pending =
+    action_button.new("Publicar")
+    |> action_button.state(action_button.Pending)
+    |> action_button.pending_label("Publicando")
+    |> action_button.view([])
+    |> element.to_string
+  assert string.contains(pending, " data-layer-droplet=\"merged\"")
+  assert !string.contains(pending, "data-layer-pulse=")
+  assert string.contains(pending, " aria-busy=\"true\"")
+  assert string.contains(pending, " aria-disabled=\"true\"")
+  assert string.contains(pending, " data-glass-spin")
+  assert !string.contains(pending, "data-glass-fallback")
+
+  let success =
+    action_button.new("Publicar")
+    |> action_button.state(action_button.Success)
+    |> action_button.success_label("Publicado")
+    |> action_button.view([])
+    |> element.to_string
+  assert string.contains(success, " data-layer-pulse=\"1\"")
+  assert string.contains(success, " data-glass-draw")
+  assert string.contains(success, ">Publicado</span>")
+}
+
+pub fn failed_action_says_so_until_the_next_press_test() {
+  let html =
+    action_button.new("Sincronizar")
+    |> action_button.failed(True)
+    |> action_button.error_label("Falhou")
+    |> action_button.view([])
+    |> element.to_string
+
+  assert string.contains(html, " data-layer-droplet=\"apart\"")
+  assert string.contains(html, "<span class=\"sr-only\">Sincronizar</span>")
+  assert string.contains(html, " role=\"status\">Falhou</span>")
+  assert string.contains(html, " data-layer-pulse-hold=\"1.14\"")
+}
+
+// The slide's effect finds its parts by name and its canvas as the root's
+// child; it writes their style itself.
+pub fn slide_renders_the_parts_its_effect_drives_test() {
+  let html =
+    slide_to_confirm.new("Deslize para enviar")
+    |> slide_to_confirm.pending_label("Enviando")
+    |> slide_to_confirm.success_label("Enviado")
+    |> slide_to_confirm.view([])
+    |> element.to_string
+
+  assert string.starts_with(html, "<div ")
+  assert string.contains(html, " role=\"slider\"")
+  assert string.contains(html, " data-glass-slide-root")
+  assert string.contains(html, " data-state=\"idle\"")
+  assert string.contains(html, " data-shimmers")
+  assert string.contains(html, " data-pending-label=\"Enviando\"")
+  assert string.contains(html, " data-success-label=\"Enviado\"")
+  assert string.contains(html, "><canvas aria-hidden=\"true\"></canvas>")
+  list.each(
+    [
+      "track", "bed", "done", "status", "label", "band", "fill", "copy", "thumb",
+      "disc", "mark", "glyph", "ink", "spinner", "check",
+    ],
+    fn(part) {
+      assert string.contains(html, "data-glass-slide=\"" <> part <> "\"")
+    },
+  )
+  // The effect owns these: a render must never write them.
+  assert !string.contains(html, "aria-valuenow")
+  assert !string.contains(html, "clip-path")
+}
+
+pub fn failed_slide_writes_its_error_plainly_test() {
+  let html =
+    slide_to_confirm.new("Deslize para apagar")
+    |> slide_to_confirm.failed(True)
+    |> slide_to_confirm.error_label("Falhou")
+    |> slide_to_confirm.fill(False)
+    |> slide_to_confirm.hint(False)
+    |> slide_to_confirm.view([])
+    |> element.to_string
+
+  assert !string.contains(html, "data-shimmers")
+  assert !string.contains(html, "data-glass-slide=\"band\"")
+  assert string.contains(html, " text-red-600")
+  assert string.contains(html, " data-fill=\"false\"")
+  assert string.contains(html, " data-hint=\"false\"")
+  assert string.contains(
+    html,
+    "<span class=\"sr-only\" role=\"status\">Falhou</span>",
+  )
+}
+
+pub fn pending_slide_is_busy_and_says_why_test() {
+  let html =
+    slide_to_confirm.new("Deslize")
+    |> slide_to_confirm.state(slide_to_confirm.Pending)
+    |> slide_to_confirm.pending_label("Enviando")
+    |> slide_to_confirm.view([])
+    |> element.to_string
+
+  assert string.contains(html, " aria-busy=\"true\"")
+  assert string.contains(html, " aria-disabled=\"true\"")
+  assert string.contains(html, " aria-valuetext=\"Enviando\"")
+  assert string.contains(html, " data-state=\"pending\"")
 }

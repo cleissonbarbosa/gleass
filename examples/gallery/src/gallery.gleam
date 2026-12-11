@@ -18,11 +18,18 @@ import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleass
+import gleass/action_button
 import gleass/badge
 import gleass/button
 import gleass/card
+import gleass/checkbox
 import gleass/dialog
+import gleass/field
 import gleass/glass
+import gleass/input
+import gleass/range_slider
+import gleass/slide_to_confirm
+import gleass/switch
 import gleass/tabs
 import lustre
 import lustre/attribute.{attribute}
@@ -51,6 +58,18 @@ type Model {
     align: String,
     renaming: Bool,
     said: String,
+    notify: Bool,
+    remember: Bool,
+    volume: Float,
+    deploy: action_button.State,
+    sync: action_button.State,
+    sync_failed: Bool,
+    email: String,
+    taken: Bool,
+    sent: String,
+    send: slide_to_confirm.State,
+    wipe: slide_to_confirm.State,
+    wipe_failed: Bool,
   )
 }
 
@@ -67,6 +86,18 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       align: "middle",
       renaming: False,
       said: "nada",
+      notify: True,
+      remember: False,
+      volume: 40.0,
+      deploy: action_button.Idle,
+      sync: action_button.Idle,
+      sync_failed: False,
+      email: "",
+      taken: False,
+      sent: "nada",
+      send: slide_to_confirm.Idle,
+      wipe: slide_to_confirm.Idle,
+      wipe_failed: False,
     ),
     effect.none(),
   )
@@ -84,6 +115,22 @@ type Msg {
   RenameOpenChanged(Bool)
   UserSaved
   UserDeleted
+  UserToggledNotify(Bool)
+  UserToggledRemember(Bool)
+  UserSetVolume(Float)
+  UserPressedDeploy
+  DeployFinished
+  UserResetDeploy
+  UserPressedSync
+  SyncFailed
+  UserTypedEmail(String)
+  UserToggledTaken
+  UserSubmittedEmail
+  UserConfirmedSend
+  SendFinished
+  SendReset
+  UserConfirmedWipe
+  WipeFailed
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -108,6 +155,49 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     RenameOpenChanged(renaming) -> #(Model(..model, renaming:), effect.none())
     UserSaved -> #(Model(..model, said: "salvou"), effect.none())
     UserDeleted -> #(Model(..model, said: "apagou"), effect.none())
+    UserToggledNotify(notify) -> #(Model(..model, notify:), effect.none())
+    UserToggledRemember(remember) -> #(Model(..model, remember:), effect.none())
+    UserSetVolume(volume) -> #(Model(..model, volume:), effect.none())
+    UserPressedDeploy -> #(
+      Model(..model, deploy: action_button.Pending),
+      later(1500, DeployFinished),
+    )
+    DeployFinished -> #(
+      Model(..model, deploy: action_button.Success),
+      effect.none(),
+    )
+    UserResetDeploy -> #(
+      Model(..model, deploy: action_button.Idle),
+      effect.none(),
+    )
+    UserPressedSync -> #(
+      Model(..model, sync: action_button.Pending, sync_failed: False),
+      later(1200, SyncFailed),
+    )
+    SyncFailed -> #(
+      Model(..model, sync: action_button.Idle, sync_failed: True),
+      effect.none(),
+    )
+    UserTypedEmail(email) -> #(Model(..model, email:), effect.none())
+    UserToggledTaken -> #(Model(..model, taken: !model.taken), effect.none())
+    UserSubmittedEmail -> #(Model(..model, sent: model.email), effect.none())
+    UserConfirmedSend -> #(
+      Model(..model, send: slide_to_confirm.Pending),
+      later(1500, SendFinished),
+    )
+    SendFinished -> #(
+      Model(..model, send: slide_to_confirm.Success),
+      later(2000, SendReset),
+    )
+    SendReset -> #(Model(..model, send: slide_to_confirm.Idle), effect.none())
+    UserConfirmedWipe -> #(
+      Model(..model, wipe: slide_to_confirm.Pending, wipe_failed: False),
+      later(1200, WipeFailed),
+    )
+    WipeFailed -> #(
+      Model(..model, wipe: slide_to_confirm.Idle, wipe_failed: True),
+      effect.none(),
+    )
     UserToggledTempo -> {
       let quick = !model.quick
       #(
@@ -143,6 +233,8 @@ fn view(model: Model) -> Element(Msg) {
         blocks_stage(model),
         heading("Fase 2 · Card, Badge, Tabs e Dialog"),
         surfaces_stage(model),
+        heading("Fase 3 · Controles"),
+        controls_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -200,6 +292,249 @@ fn clear_stage(model: Model) -> Element(Msg) {
 
 /// Phase 2: a frosted card with a badge on its corner and a tinted one over
 /// the stripes, tabs side by side and stacked, and a dialog and an alert.
+/// Phase 3: the controls the kit's own renderer draws, and its form parts.
+fn controls_stage(model: Model) -> Element(Msg) {
+  html.section([attribute.class("flex flex-col items-center gap-6")], [
+    html.div(
+      [attribute.class("flex flex-wrap items-start justify-center gap-10")],
+      [
+        html.div([attribute.class("flex flex-col gap-4")], [
+          switch.new("Notificações")
+            |> switch.description("Avisos de novos cartões")
+            |> switch.checked(model.notify)
+            |> switch.on_change(UserToggledNotify)
+            |> switch.view([attribute.id("glass-switch")]),
+          switch.new("Pequeno") |> switch.size(switch.Sm) |> switch.view([]),
+          switch.new("Grande, verde")
+            |> switch.size(switch.Lg)
+            |> switch.color("#34c759")
+            |> switch.default_checked(True)
+            |> switch.view([]),
+          switch.new("Desligado") |> switch.disabled(True) |> switch.view([]),
+        ]),
+        html.div([attribute.class("flex flex-col gap-4")], [
+          checkbox.new("Lembrar este aparelho")
+            |> checkbox.checked(model.remember)
+            |> checkbox.on_change(UserToggledRemember)
+            |> checkbox.view([attribute.id("glass-checkbox")]),
+          checkbox.new("Redondo")
+            |> checkbox.shape(checkbox.Circle)
+            |> checkbox.default_checked(True)
+            |> checkbox.view([]),
+          checkbox.new("Grande, rosa")
+            |> checkbox.size(checkbox.Lg)
+            |> checkbox.color("#ff2d55")
+            |> checkbox.default_checked(True)
+            |> checkbox.view([]),
+        ]),
+      ],
+    ),
+    html.div(
+      [attribute.class("flex flex-wrap items-center justify-center gap-4")],
+      [
+        action_button.new("Publicar")
+          |> action_button.state(model.deploy)
+          |> action_button.pending_label("Publicando")
+          |> action_button.success_label("Publicado")
+          |> action_button.on_press(UserPressedDeploy)
+          |> action_button.view([attribute.id("glass-action")]),
+        action_button.new("Sincronizar")
+          |> action_button.material(glass.Tinted)
+          |> action_button.class("bg-neutral-900 text-white")
+          |> action_button.state(model.sync)
+          |> action_button.failed(model.sync_failed)
+          |> action_button.pending_label("Sincronizando")
+          |> action_button.error_label("Falhou, tentar de novo")
+          |> action_button.on_press(UserPressedSync)
+          |> action_button.view([attribute.id("glass-action-fail")]),
+        html.button(
+          [
+            attribute.id("reset-deploy"),
+            attribute.class("rounded-full border px-3 py-1 text-sm"),
+            event.on_click(UserResetDeploy),
+          ],
+          [html.text("Recomeçar")],
+        ),
+      ],
+    ),
+    html.form(
+      [
+        attribute.id("email-form"),
+        attribute.class("flex w-full max-w-md flex-col items-start gap-6"),
+        event.on_submit(fn(_) { UserSubmittedEmail }),
+      ],
+      [
+        field.view(
+          [
+            field.name("email"),
+            attribute.class("flex flex-col gap-1.5"),
+            ..case model.taken {
+              True -> [field.invalid(True)]
+              False -> []
+            }
+          ],
+          [
+            field.label([attribute.class("px-1 text-[13px] font-medium")], [
+              html.text("Email"),
+            ]),
+            input.new()
+              |> input.value(model.email)
+              |> input.on_change(UserTypedEmail)
+              |> input.clear_label("Limpar email")
+              |> input.view([
+                attribute.id("glass-input"),
+                attribute.type_("email"),
+                attribute.required(True),
+                attribute.placeholder("voce@exemplo.com"),
+              ]),
+            input.error(input.ValueMissing, "Digite seu email."),
+            input.error(input.TypeMismatch, "Isso não é um email."),
+            ..case model.taken {
+              True -> [input.error(input.Own, "Esse email já está em uso.")]
+              False -> []
+            }
+          ],
+        ),
+        html.div([attribute.class("flex flex-wrap items-center gap-3")], [
+          html.button(
+            [
+              attribute.id("email-submit"),
+              attribute.type_("submit"),
+              attribute.class(
+                "rounded-full bg-neutral-900 px-4 py-2 text-sm font-semibold text-white",
+              ),
+            ],
+            [html.text("Enviar")],
+          ),
+          html.button(
+            [
+              attribute.id("email-taken"),
+              attribute.type_("button"),
+              attribute.class("rounded-full border px-3 py-1 text-sm"),
+              event.on_click(UserToggledTaken),
+            ],
+            [
+              html.text(case model.taken {
+                True -> "Liberar email"
+                False -> "Marcar como em uso"
+              }),
+            ],
+          ),
+        ]),
+        input.new()
+          |> input.size(input.Lg)
+          |> input.start(html.text("https://"))
+          |> input.end(html.text(".com"))
+          |> input.default_value("exemplo")
+          |> input.clear_label("Limpar site")
+          |> input.view([
+            attribute.id("glass-input-site"),
+            attribute.aria_label("Site"),
+          ]),
+        input.new()
+          |> input.size(input.Sm)
+          |> input.material(glass.Tinted)
+          |> input.class("bg-neutral-900 text-white")
+          |> input.default_value("somente leitura")
+          |> input.view([attribute.readonly(True), attribute.aria_label("Fixo")]),
+      ],
+    ),
+    html.div([attribute.class("flex w-full max-w-md flex-col gap-8")], [
+      slide_to_confirm.new("Deslize para enviar R$ 240")
+        |> slide_to_confirm.state(model.send)
+        |> slide_to_confirm.pending_label("Enviando")
+        |> slide_to_confirm.success_label("Enviado")
+        |> slide_to_confirm.on_confirm(UserConfirmedSend)
+        |> slide_to_confirm.view([attribute.id("glass-slide")]),
+      slide_to_confirm.new("Deslize para apagar tudo")
+        |> slide_to_confirm.size(slide_to_confirm.Sm)
+        |> slide_to_confirm.fill_class("bg-[#e5484d] text-white")
+        |> slide_to_confirm.state(model.wipe)
+        |> slide_to_confirm.failed(model.wipe_failed)
+        |> slide_to_confirm.pending_label("Apagando")
+        |> slide_to_confirm.error_label("Falhou, deslize de novo")
+        |> slide_to_confirm.on_confirm(UserConfirmedWipe)
+        |> slide_to_confirm.view([attribute.id("glass-slide-fail")]),
+    ]),
+    html.div([attribute.class("flex w-full max-w-md flex-col gap-6")], [
+      range_slider.new("Volume")
+        |> range_slider.value(model.volume)
+        |> range_slider.on_change(UserSetVolume)
+        |> range_slider.start_icon(speaker(False))
+        |> range_slider.end_icon(speaker(True))
+        |> range_slider.view([attribute.id("glass-range")]),
+      range_slider.new("Brilho, grande e verde")
+        |> range_slider.size(range_slider.Lg)
+        |> range_slider.color("#34c759")
+        |> range_slider.default_value(70.0)
+        |> range_slider.view([]),
+      range_slider.new("Fino, em vidro claro")
+        |> range_slider.size(range_slider.Sm)
+        |> range_slider.rest_frost(0.0)
+        |> range_slider.default_value(20.0)
+        |> range_slider.view([]),
+    ]),
+    html.p(
+      [attribute.id("controls-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "notificações: "
+          <> bool_text(model.notify)
+          <> " · lembrar: "
+          <> bool_text(model.remember)
+          <> " · volume: "
+          <> float.to_string(model.volume),
+        ),
+      ],
+    ),
+    html.p(
+      [attribute.id("email-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text("email: " <> model.email <> " · enviado: " <> model.sent),
+      ],
+    ),
+  ])
+}
+
+fn speaker(loud: Bool) -> Element(msg) {
+  svg.svg(
+    [
+      attribute("viewBox", "0 0 24 24"),
+      attribute("fill", "none"),
+      attribute("stroke", "currentColor"),
+      attribute("stroke-width", "2"),
+      attribute("stroke-linecap", "round"),
+      attribute("stroke-linejoin", "round"),
+      attribute.aria_hidden(True),
+    ],
+    [
+      svg.path([attribute("d", "M11 5 6 9H2v6h4l5 4V5Z")]),
+      ..case loud {
+        True -> [
+          svg.path([attribute("d", "M15.5 8.5a5 5 0 0 1 0 7")]),
+          svg.path([attribute("d", "M19 5a10 10 0 0 1 0 14")]),
+        ]
+        False -> []
+      }
+    ],
+  )
+}
+
+/// The gallery's stand-in for an async action: `msg`, `ms` later.
+fn later(ms: Int, msg: msg) -> Effect(msg) {
+  effect.from(fn(dispatch) { after(ms, fn() { dispatch(msg) }) })
+}
+
+@external(javascript, "./gallery_ffi.mjs", "after")
+fn after(ms: Int, callback: fn() -> Nil) -> Nil
+
+fn bool_text(value: Bool) -> String {
+  case value {
+    True -> "sim"
+    False -> "não"
+  }
+}
+
 fn surfaces_stage(model: Model) -> Element(Msg) {
   let rename =
     dialog.new()

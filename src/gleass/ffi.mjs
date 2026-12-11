@@ -4,6 +4,11 @@ import "@ui-sdk/web/button"
 import "@ui-sdk/web/segmented-control"
 import "@ui-sdk/web/dialog"
 import "@ui-sdk/web/alert-dialog"
+import "@ui-sdk/web/switch"
+import "@ui-sdk/web/checkbox"
+import "@ui-sdk/web/slider"
+import "@ui-sdk/web/field"
+import "@ui-sdk/web/input"
 import { followGlass, lightGlass, setGlassTempo, startGlass } from "./glass_core.mjs"
 
 export function register() {

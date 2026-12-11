@@ -5,6 +5,7 @@
   "scripts": {
     "port:layer": "python3 -I scripts/port-glass-layer.py",
     "port:views": "python3 -I scripts/port-glass-views.py",
+    "port:slide": "python3 -I scripts/port-glass-slide.py",
     "build:core": "esbuild js/index.ts --bundle --format=esm --target=es2022 --outfile=src/gleass/glass_core.mjs --log-level=warning",
     "check": "tsc -p tsconfig.json && gleam format --check src test && gleam test",
     "dev": "npm run build:core && cd examples/gallery && vite",
