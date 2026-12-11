@@ -393,7 +393,9 @@ async function createRuntime() {
   let alive = false
 
   /** The program, the quad and the state every draw shares. Again after a lost context comes back. */
-  function setUp() {
+  async function setUp() {
+    // gleass: asked for before anything compiles (see the link below).
+    const parallel = gl.getExtension('KHR_parallel_shader_compile')
     const compile = (type: number, src: string) => {
       const sh = gl.createShader(type)!
       gl.shaderSource(sh, src)
@@ -408,6 +410,9 @@ async function createRuntime() {
     gl.bindAttribLocation(program, 0, 'aPos')
     gl.bindAttribLocation(program, 1, 'aUv')
     gl.linkProgram(program)
+    // gleass: the program links beside the page (KHR_parallel_shader_compile), and whether it has
+    // linked is asked only once it has, as in engine.ts. (A lost context says it has.)
+    if (parallel) while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done))
     // A shader's own status is asked for only when linking fails (as in engine.ts).
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       if (gl.isContextLost()) return false
@@ -439,7 +444,7 @@ async function createRuntime() {
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
     return true
   }
-  alive = setUp()
+  alive = await setUp()
 
   /** Uploads a layer into its texture (made on first use), the backdrop with its mipmaps for the blur. */
   function upload(tex: WebGLTexture | null, unit: number, layer: HTMLCanvasElement, mipmapped: boolean) {
@@ -480,8 +485,11 @@ async function createRuntime() {
     }
     glW = glCanvas.width
     glH = glCanvas.height
-    alive = setUp()
-    wake()
+    // gleass: (setUp waits for the program to link.)
+    void setUp().then((ok) => {
+      alive = ok
+      wake()
+    })
   })
 
   const io = new IntersectionObserver((entries) => {

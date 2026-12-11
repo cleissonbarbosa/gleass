@@ -25,6 +25,7 @@
 import { BUD, SPRINGS, getGlassEngine, stepSpring, type Spring } from '../vendor/liquid-glass/engine'
 import { CAROUSEL, CAROUSEL_CSS as KIT_CSS, fadeOf, rides, slides, type CarouselController } from './carousel-effect'
 import { followGlass } from './glass-layer'
+import { KNOWN_CLEAN } from '../vendor/liquid-glass/dom-snapshot'
 
 const ROOT = 'ui-carousel[data-glass-carousel]'
 const COLUMN = '[data-glass-carousel-arrives]'
@@ -443,6 +444,9 @@ export function syncCarousel(root: HTMLElement) {
     bound.handle = null
     cancelAnimationFrame(bound.later)
     const b = bound
+    // The ends' canvases only ever hold WebGL's drawing, which is never tainted: a picture of the
+    // page draws them without reading them back first (KNOWN_CLEAN).
+    for (const c of canvases) KNOWN_CLEAN.add(c)
     if (viewport && content && frame)
       b.later = requestAnimationFrame(() => {
         b.later = 0

@@ -138,6 +138,9 @@ Then open http://localhost:5199.
 The engine has no React in it, so it is not ported. It is copied as it is into
 `vendor/liquid-glass`, pinned to an upstream commit (see `UPSTREAM.md` there).
 It is bundled with the bridges in `js/` into `src/gleass/glass_core.mjs`.
+`scripts/patch-vendor.py` then patches a few things in the copy, each marked
+`gleass:` where it is made. These patches take away places where the page
+waited for the GPU: the shaders link in parallel, and nothing is read back.
 
 - **Lustre renders, the bridges animate.** Lustre renders plain markup. A glass
   host has a `<canvas data-glass-layer data-layer-…>` as its first child, and
@@ -176,7 +179,7 @@ To follow upstream:
 
 1. Copy its `src/components/liquid-glass/` into `vendor/liquid-glass`.
 2. Note the commit in `UPSTREAM.md`.
-3. Run the `port:*` scripts, then `npm run build`.
+3. Run `npm run patch:vendor`, then the `port:*` scripts, then `npm run build`.
 
 ## Releasing
 

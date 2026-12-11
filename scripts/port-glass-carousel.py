@@ -72,6 +72,82 @@ bend = replace(bend, "\nfunction createBend(", "\nexport function createBend(", 
 bend = replace(bend, "The canvases are React's: one", "The canvases are the page's: one", 1)
 bend = replace(bend, "(this effect only runs again: React's StrictMode, a hot update)", "(the carousel is only bound again)", 1)
 
+# gleass: an end's program links beside the page (KHR_parallel_shader_compile) and is asked whether
+# it has linked only once it has, as the engine's is (scripts/patch-vendor.py): asked at once, the
+# page waited for it, behind the glass's own shader. Until both ends have linked, they show the
+# slides themselves, as they do whenever they cannot draw, and the next frame asks again.
+bend = replace(
+    bend,
+    "  gl.bindAttribLocation(program, 0, 'p')\n  gl.vertexAttribPointer(gl.getAttribLocation(program, 'p'), 2, gl.FLOAT, false, 0, 0)\n",
+    "  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)\n",
+    1,
+)
+bend = replace(
+    bend,
+    "/** One end's program, and the texture the slides' pictures go to, on that end's context. */\nfunction buildBend(gl: WebGL2RenderingContext) {\n  const program = gl.createProgram()\n",
+    "/** Starts linking one end's program, on that end's context (see `buildBend`). (gleass) */\n"
+    "function linkBend(gl: WebGL2RenderingContext) {\n"
+    "  // (Asked for before anything compiles.)\n"
+    "  gl.getExtension('KHR_parallel_shader_compile')\n"
+    "  const program = gl.createProgram()\n",
+    1,
+)
+bend = replace(
+    bend,
+    "  gl.linkProgram(program)\n  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {\n",
+    "  // (Its one input is bound before it links: asking where it is waits for the link.)\n"
+    "  gl.bindAttribLocation(program, 0, 'p')\n"
+    "  gl.linkProgram(program)\n"
+    "  return program\n"
+    "}\n"
+    "\n"
+    "/** One end's program once it has linked (`linkBend`), and the texture the slides' pictures go to, on that end's context: undefined while it links (asked without waiting for it), null if it did not link. (gleass) */\n"
+    "function buildBend(gl: WebGL2RenderingContext, program: WebGLProgram) {\n"
+    "  const parallel = gl.getExtension('KHR_parallel_shader_compile')\n"
+    "  if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return undefined\n"
+    "  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {\n",
+    1,
+)
+bend = replace(
+    bend,
+    "made: ReturnType<typeof buildBend>; version: number }[] = []",
+    "program: WebGLProgram | null; made: ReturnType<typeof buildBend>; version: number }[] = []",
+    1,
+)
+bend = replace(
+    bend,
+    "    for (const { canvas, gl, made } of sides) {\n      if (made) {\n        gl.deleteProgram(made.program)\n        gl.deleteBuffer(made.buffer)\n        gl.deleteTexture(made.texture)\n      }\n",
+    "    for (const { canvas, gl, made, program } of sides) {\n      if (made) {\n        gl.deleteProgram(made.program)\n        gl.deleteBuffer(made.buffer)\n        gl.deleteTexture(made.texture)\n      } else if (program) gl.deleteProgram(program)\n",
+    1,
+)
+bend = replace(
+    bend,
+    "    const made = gl.isContextLost() ? null : buildBend(gl)\n    sides.push({ canvas, gl, made, version: -1 })\n    if (!made && !gl.isContextLost()) {\n",
+    "    const program = gl.isContextLost() ? null : linkBend(gl)\n    sides.push({ canvas, gl, program, made: program ? undefined : null, version: -1 })\n    if (!program && !gl.isContextLost()) {\n",
+    1,
+)
+bend = replace(
+    bend,
+    "      side.made = buildBend(side.gl)\n",
+    "      side.program = linkBend(side.gl)\n      side.made = side.program ? undefined : null\n",
+    1,
+)
+bend = replace(
+    bend,
+    "  const paint = (items: HTMLElement[], slides: Bent[]) => {\n    if (dead || sides.some((side) => !side.made)) return false\n",
+    "  /** The frame asked for while an end's program links. */\n"
+    "  let linking = 0\n"
+    "  const paint = (items: HTMLElement[], slides: Bent[]) => {\n"
+    "    for (const side of sides) if (side.made === undefined && side.program) side.made = buildBend(side.gl, side.program)\n"
+    "    if (!dead && !linking && sides.some((side) => side.made === undefined))\n"
+    "      linking = requestAnimationFrame(() => {\n"
+    "        linking = 0\n"
+    "        if (!dead) again()\n"
+    "      })\n"
+    "    if (dead || sides.some((side) => !side.made)) return false\n",
+    1,
+)
+
 # How an icon rides with its droplet.
 ride = "\n".join(lines[doc(find("const rides = ")) : find("// Play and pause are Hugeicons'")]).rstrip()
 ride = replace(ride, "const rides = (): CSSProperties => {", "export const rides = (): Record<string, string> => {", 1)

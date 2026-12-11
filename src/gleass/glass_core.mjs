@@ -8,6 +8,756 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// vendor/liquid-glass/dom-snapshot.ts
+function radiusOf(style, w, h) {
+  const first = style.borderTopLeftRadius;
+  if (!first.includes("%") && !first.includes(" ") && first === style.borderTopRightRadius && first === style.borderBottomRightRadius && first === style.borderBottomLeftRadius)
+    return Math.min(parseFloat(first) || 0, w / 2, h / 2);
+  return CORNERS.map((corner) => {
+    const [rx = "0", ry = rx] = style[`border${corner}Radius`].split(" ");
+    return { x: Math.max(0, lengthOf(rx, w)), y: Math.max(0, lengthOf(ry, h)) };
+  });
+}
+function splitTop(text3, separator) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text3.length; i++) {
+    const ch = text3[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === separator && depth === 0) {
+      parts.push(text3.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text3.slice(start));
+  return parts.map((part2) => part2.trim()).filter(Boolean);
+}
+function along(token, free) {
+  if (!token) return free / 2;
+  const calc = /^calc\(([-\d.]+)% ([+-]) ([\d.]+)px\)$/.exec(token);
+  if (calc) return free * Number(calc[1]) / 100 + (calc[2] === "-" ? -1 : 1) * Number(calc[3]);
+  if (/^-?[\d.]/.test(token)) return lengthOf(token, free);
+  return token === "left" || token === "top" ? 0 : token === "right" || token === "bottom" ? free : free / 2;
+}
+function placeOf(position, freeX, freeY) {
+  let [a, b, c, d] = splitTop(position, " ");
+  if (d) return [a === "right" ? freeX - along(b, freeX) : along(b, freeX), c === "bottom" ? freeY - along(d, freeY) : along(d, freeY)];
+  if (a === "top" || a === "bottom" || b === "left" || b === "right") [a, b] = [b, a];
+  return [along(a, freeX), along(b, freeY)];
+}
+function isClean(source, key = "") {
+  if (source instanceof HTMLCanvasElement && KNOWN_CLEAN.has(source)) return true;
+  const known = verdicts.get(source);
+  if (known && known.key === key) return known.ok;
+  let ok = false;
+  try {
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 1;
+    const ctx = probe.getContext("2d", { willReadFrequently: true });
+    if (ctx) {
+      ctx.drawImage(source, 0, 0, 1, 1);
+      ctx.getImageData(0, 0, 1, 1);
+      ok = true;
+    }
+  } catch {
+  }
+  verdicts.set(source, { key, ok });
+  return ok;
+}
+function isLoaded(image, onStale) {
+  if (image.complete) return image.naturalWidth > 0;
+  if (!onStale) return false;
+  let callbacks = waiting.get(image);
+  if (!callbacks) {
+    const pending = callbacks = /* @__PURE__ */ new Set();
+    waiting.set(image, pending);
+    image.addEventListener(
+      "load",
+      () => {
+        waiting.delete(image);
+        pending.forEach((notify) => notify());
+      },
+      { once: true }
+    );
+  }
+  callbacks.add(onStale);
+  return false;
+}
+function imageCopy(src) {
+  let image = copies.get(src);
+  if (!image) {
+    if (copies.size > 200) copies.clear();
+    image = new Image();
+    if (!isSameOrigin(src)) image.crossOrigin = "anonymous";
+    image.decoding = "async";
+    image.src = src;
+    copies.set(src, image);
+  }
+  return image;
+}
+function drawFitted(ctx, source, sw, sh, box, radius, style) {
+  const fit = style.objectFit;
+  let w = box.w;
+  let h = box.h;
+  if (fit !== "fill") {
+    const contain = Math.min(box.w / sw, box.h / sh);
+    const k = fit === "cover" ? Math.max(box.w / sw, box.h / sh) : fit === "none" ? 1 : fit === "scale-down" ? Math.min(1, contain) : contain;
+    w = sw * k;
+    h = sh * k;
+  }
+  const [ox, oy] = placeOf(style.objectPosition, box.w - w, box.h - h);
+  const clips = isRounded(radius) || w > box.w + 0.5 || h > box.h + 0.5;
+  if (clips) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+    ctx.clip();
+  }
+  ctx.drawImage(source, box.x + ox, box.y + oy, w, h);
+  if (clips) ctx.restore();
+}
+function drawSvg(ctx, svg, color, box, onStale, cacheKey) {
+  if (svgTaints) return;
+  const key = `${color}|${cacheKey}|${Math.round(box.w)}x${Math.round(box.h)}`;
+  let entry = svgCache.get(svg);
+  if (!entry || entry.key !== key) {
+    const clone = svg.cloneNode(true);
+    const originals = [svg, ...svg.querySelectorAll("*")];
+    const clones = [clone, ...clone.querySelectorAll("*")];
+    originals.forEach((original, i) => {
+      const style = getComputedStyle(original);
+      const target = clones[i];
+      target.removeAttribute("class");
+      target.style.fill = style.fill;
+      target.style.stroke = style.stroke;
+      target.style.animation = "none";
+    });
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(box.w));
+    clone.setAttribute("height", String(box.h));
+    clone.style.color = color;
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+    entry = { key, image };
+    svgCache.set(svg, entry);
+  }
+  if (!isLoaded(entry.image, onStale)) return;
+  if (isClean(entry.image)) ctx.drawImage(entry.image, box.x, box.y, box.w, box.h);
+  else svgTaints = true;
+}
+function parseStops(args, currentColor) {
+  const stops = [];
+  for (const arg of args) {
+    const tokens = splitTop(arg, " ");
+    const positions = [];
+    while (tokens.length && /^-?[\d.]+(%|px)$/.test(tokens[tokens.length - 1])) positions.unshift(tokens.pop());
+    if (!tokens.length) continue;
+    const color = tokens.join(" ").replace(/currentcolor/gi, currentColor);
+    if (!positions.length) stops.push({ color, at: null, px: false });
+    for (const position of positions) stops.push({ color, at: parseFloat(position), px: position.endsWith("px") });
+  }
+  return stops.length > 1 ? stops : null;
+}
+function parseImage(text3, currentColor) {
+  const url = /^url\((['"]?)(.*)\1\)$/.exec(text3);
+  if (url) return { kind: "url", src: url[2] };
+  const gradient = /^(repeating-)?(linear|radial)-gradient\(([\s\S]*)\)$/.exec(text3);
+  if (!gradient) return null;
+  const repeating = !!gradient[1];
+  const args = splitTop(gradient[3], ",");
+  const first = args[0] ?? "";
+  const head2 = first.replace(/\bin\s+[\w-]+(\s+\w+\s+hue)?/i, "").trim();
+  const spaceOnly = head2 === "" && first !== "";
+  if (gradient[2] === "linear") {
+    let angle = Math.PI;
+    let corner = "";
+    let isDirection = spaceOnly;
+    if (/^to\s/.test(head2)) {
+      const v = /top/.test(head2) ? "t" : /bottom/.test(head2) ? "b" : "";
+      const hz = /left/.test(head2) ? "l" : /right/.test(head2) ? "r" : "";
+      if (v && hz) corner = v + hz;
+      else angle = { t: 0, r: Math.PI / 2, b: Math.PI, l: Math.PI * 1.5 }[v || hz] ?? Math.PI;
+      isDirection = true;
+    } else if (/^-?[\d.]+(deg|grad|rad|turn)$/.test(head2)) {
+      const n = parseFloat(head2);
+      angle = head2.endsWith("turn") ? n * Math.PI * 2 : head2.endsWith("grad") ? n * Math.PI / 200 : head2.endsWith("rad") ? n : n * Math.PI / 180;
+      isDirection = true;
+    }
+    const stops2 = parseStops(isDirection ? args.slice(1) : args, currentColor);
+    return stops2 && { kind: "linear", repeating, stops: stops2, angle, corner };
+  }
+  const isShape = spaceOnly || /^(circle|ellipse|closest-|farthest-|at\s|-?[\d.]+(px|%))/.test(head2);
+  const [shape = "", at = "center"] = isShape ? head2.split(/\s*\bat\s+/) : [];
+  const size2 = shape.match(/-?[\d.]+(px|%)/g) ?? [];
+  const stops = parseStops(isShape ? args.slice(1) : args, currentColor);
+  return stops && {
+    kind: "radial",
+    repeating,
+    stops,
+    circle: /circle/.test(shape) || size2.length === 1,
+    extent: /(closest|farthest)-(side|corner)/.exec(shape)?.[0] ?? "farthest-corner",
+    size: size2,
+    at
+  };
+}
+function imagesOf(style) {
+  const value = style.backgroundImage;
+  const key = /currentcolor/i.test(value) ? `${value}|${style.color}` : value;
+  let images = parsed.get(key);
+  if (!images) {
+    if (parsed.size > 300) parsed.clear();
+    images = splitTop(value, ",").map((image) => parseImage(image, style.color));
+    parsed.set(key, images);
+  }
+  return images;
+}
+function clearOf(color) {
+  const legacy = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(color);
+  if (legacy) return `rgba(${legacy[1]}, ${legacy[2]}, ${legacy[3]}, 0)`;
+  const modern = /^([a-z-]+\([^/)]+?)\s*(\/[^)]*)?\)$/.exec(color);
+  return modern ? `${modern[1]} / 0)` : color;
+}
+function rampOf(stops, length, repeating, reach = 1) {
+  const at = stops.map((stop) => stop.at === null ? null : stop.px ? stop.at / Math.max(length, 1e-6) : stop.at / 100);
+  if (at[0] === null) at[0] = 0;
+  if (at[at.length - 1] === null) at[at.length - 1] = 1;
+  for (let i = 1; i < at.length; i++) {
+    if (at[i] === null) {
+      let j = i;
+      while (at[j] === null) j++;
+      const a = at[i - 1];
+      const b = Math.max(at[j], a);
+      for (let k = i; k < j; k++) at[k] = a + (b - a) * (k - i + 1) / (j - i + 1);
+    }
+    at[i] = Math.max(at[i], at[i - 1]);
+  }
+  let list = [];
+  stops.forEach((stop, i) => {
+    const p = at[i];
+    const before = stops[i - 1];
+    const after = stops[i + 1];
+    const fades2 = !isVisibleColor(stop.color);
+    const fromBefore = fades2 && !!before && isVisibleColor(before.color);
+    const toAfter = fades2 && !!after && isVisibleColor(after.color);
+    if (fromBefore) list.push([p, clearOf(before.color)]);
+    if (toAfter) list.push([p, clearOf(after.color)]);
+    if (!fromBefore && !toAfter) list.push([p, stop.color]);
+  });
+  let from = list[0][0];
+  let to = list[list.length - 1][0];
+  const period = to - from;
+  if (repeating && period > 1e-4) {
+    const first = Math.floor(-from / period);
+    const count = Math.ceil((reach - from) / period) - first;
+    if (count > 200) return null;
+    const one = list;
+    list = [];
+    for (let k = first; k < first + count; k++) for (const [p, color] of one) list.push([p + k * period, color]);
+    from += first * period;
+    to = from + count * period;
+  }
+  const span = Math.max(to - from, 0.02 / Math.max(length, 1e-6));
+  return { from, to: from + span, stops: list.map(([p, color]) => [Math.min(1, Math.max(0, (p - from) / span)), color]) };
+}
+function fillGradient(ctx, gradient, w, h) {
+  if (gradient.kind === "linear") {
+    let angle = gradient.angle;
+    if (gradient.corner) {
+      const base = Math.atan2(h, w);
+      angle = { tr: base, br: Math.PI - base, bl: Math.PI + base, tl: -base }[gradient.corner] ?? base;
+    }
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const length = Math.abs(w * sin) + Math.abs(h * cos);
+    const ramp2 = rampOf(gradient.stops, length, gradient.repeating);
+    if (!ramp2) return;
+    const x = (t) => w / 2 + sin * length * (t - 0.5);
+    const y = (t) => h / 2 - cos * length * (t - 0.5);
+    const fill2 = ctx.createLinearGradient(x(ramp2.from), y(ramp2.from), x(ramp2.to), y(ramp2.to));
+    for (const [p, color] of ramp2.stops) fill2.addColorStop(p, color);
+    ctx.fillStyle = fill2;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  const [cx, cy] = placeOf(gradient.at, w, h);
+  const dx = [Math.abs(cx), Math.abs(w - cx)];
+  const dy = [Math.abs(cy), Math.abs(h - cy)];
+  const pick = gradient.extent.startsWith("closest") ? Math.min : Math.max;
+  let rx = pick(...dx);
+  let ry = pick(...dy);
+  if (gradient.size.length) {
+    rx = lengthOf(gradient.size[0], w);
+    ry = gradient.size[1] ? lengthOf(gradient.size[1], h) : rx;
+  } else if (gradient.circle) rx = ry = gradient.extent.endsWith("corner") ? Math.hypot(rx, ry) : pick(rx, ry);
+  else if (gradient.extent.endsWith("corner")) {
+    rx *= Math.SQRT2;
+    ry *= Math.SQRT2;
+  }
+  if (rx < 0.01 || ry < 0.01) return;
+  const ramp = rampOf(gradient.stops, rx, gradient.repeating, Math.hypot(Math.max(...dx) / rx, Math.max(...dy) / ry));
+  if (!ramp) return;
+  const inner = Math.max(0, rx * ramp.from);
+  const fill = ctx.createRadialGradient(0, 0, inner, 0, 0, Math.max(rx * ramp.to, inner + 1e-3));
+  for (const [p, color] of ramp.stops) fill.addColorStop(p, color);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / rx);
+  ctx.fillStyle = fill;
+  ctx.fillRect(-cx, -cy * rx / ry, w, h * rx / ry);
+  ctx.restore();
+}
+function paintBackgrounds(ctx, style, area, bounds, onStale) {
+  const images = imagesOf(style);
+  const sizes = splitTop(style.backgroundSize, ",");
+  const positions = splitTop(style.backgroundPosition, ",");
+  const repeats = splitTop(style.backgroundRepeat, ",");
+  for (let n = images.length - 1; n >= 0; n--) {
+    const image = images[n];
+    if (!image) continue;
+    let source = null;
+    let tw = area.w;
+    let th = area.h;
+    if (image.kind === "url") {
+      source = imageCopy(image.src);
+      if (!isLoaded(source, onStale) || !isClean(source)) continue;
+      tw = source.naturalWidth;
+      th = source.naturalHeight;
+    }
+    const size2 = sizes[n % sizes.length] ?? "auto";
+    if (size2 === "cover" || size2 === "contain") {
+      const k = (size2 === "cover" ? Math.max : Math.min)(area.w / tw, area.h / th);
+      tw *= k;
+      th *= k;
+    } else {
+      const [sw = "auto", sh = "auto"] = splitTop(size2, " ");
+      const ratio = tw / th;
+      if (sw !== "auto") tw = lengthOf(sw, area.w);
+      if (sh !== "auto") th = lengthOf(sh, area.h);
+      if (source && sw !== "auto" && sh === "auto") th = tw / ratio;
+      if (source && sw === "auto" && sh !== "auto") tw = th * ratio;
+    }
+    if (!(tw >= 0.5 && th >= 0.5)) continue;
+    const [ox, oy] = placeOf(positions[n % positions.length] ?? "0% 0%", area.w - tw, area.h - th);
+    const repeat = repeats[n % repeats.length] ?? "repeat";
+    const [repeatX, repeatY = repeatX] = repeat.split(" ");
+    const tilesX = repeat !== "repeat-y" && repeatX !== "no-repeat";
+    const tilesY = repeat !== "repeat-x" && repeatY !== "no-repeat";
+    const x0 = area.x + ox;
+    const y0 = area.y + oy;
+    const i0 = tilesX ? Math.floor((bounds.x - x0) / tw) : 0;
+    const i1 = tilesX ? Math.floor((bounds.x + bounds.w - x0 - 0.01) / tw) : 0;
+    const j0 = tilesY ? Math.floor((bounds.y - y0) / th) : 0;
+    const j1 = tilesY ? Math.floor((bounds.y + bounds.h - y0 - 0.01) / th) : 0;
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue;
+    try {
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          ctx.save();
+          ctx.translate(x0 + i * tw, y0 + j * th);
+          if (source) ctx.drawImage(source, 0, 0, tw, th);
+          else fillGradient(ctx, image, tw, th);
+          ctx.restore();
+        }
+      }
+    } catch {
+      ctx.restore();
+    }
+  }
+}
+function drawText(ctx, node, style, originX, originY, lang, isVisible, range) {
+  const raw = node.textContent ?? "";
+  let text3 = raw.replace(/\s+/g, " ").trim();
+  if (!text3) return;
+  range.selectNodeContents(node);
+  const lines = [...range.getClientRects()].filter((rect) => rect.width > 0.5);
+  if (!lines.some(isVisible)) return;
+  const transform = style.textTransform;
+  if (transform === "uppercase") text3 = text3.toLocaleUpperCase(lang);
+  else if (transform === "lowercase") text3 = text3.toLocaleLowerCase(lang);
+  else if (transform === "capitalize") text3 = text3.replace(/(^|\s)(\S)/g, (_, gap, letter) => gap + letter.toUpperCase());
+  const rtl = style.direction === "rtl";
+  ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
+  ctx.direction = rtl ? "rtl" : "ltr";
+  ctx.textAlign = "left";
+  ctx.fillStyle = style.color;
+  ctx.textBaseline = "alphabetic";
+  const metrics = ctx.measureText("Hg\u0130\u015F");
+  const ascent = metrics.fontBoundingBoxAscent;
+  const descent = metrics.fontBoundingBoxDescent;
+  const space = ctx.measureText(" ").width;
+  const words = text3.split(" ");
+  let next2 = 0;
+  lines.forEach((rect, i) => {
+    let line = "";
+    if (i === lines.length - 1) line = words.slice(next2).join(" ");
+    else {
+      while (next2 < words.length) {
+        const candidate = line ? `${line} ${words[next2]}` : words[next2];
+        if (line && ctx.measureText(candidate).width > rect.width + 1) break;
+        line = candidate;
+        next2++;
+      }
+    }
+    if (!line || !isVisible(rect)) return;
+    const lead = i === 0 && !rtl && /^\s/.test(raw) && rect.width - ctx.measureText(line).width > space * 0.5 ? space : 0;
+    const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent;
+    ctx.fillText(line, rect.left - originX + lead, baseline);
+  });
+}
+function blurBackdrop(ctx, box, radius, blurPx) {
+  const matrix = ctx.getTransform();
+  const scale = matrix.a;
+  const scaleY = matrix.d;
+  const left2 = Math.max(0, Math.floor(box.x * scale + matrix.e));
+  const top = Math.max(0, Math.floor(box.y * scaleY + matrix.f));
+  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + matrix.e)) - left2;
+  const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scaleY + matrix.f)) - top;
+  if (w < 1 || h < 1) return;
+  const pad = Math.ceil(blurPx * scale * 3);
+  scratch ??= document.createElement("canvas");
+  scratch.width = w + 2 * pad;
+  scratch.height = h + 2 * pad;
+  const copy = scratch.getContext("2d");
+  if (!copy) return;
+  copy.imageSmoothingEnabled = false;
+  copy.drawImage(ctx.canvas, left2, top, w, h, pad, pad, w, h);
+  copy.drawImage(scratch, pad, pad, 1, h, 0, pad, pad, h);
+  copy.drawImage(scratch, pad + w - 1, pad, 1, h, pad + w, pad, pad, h);
+  copy.drawImage(scratch, 0, pad, w + 2 * pad, 1, 0, 0, w + 2 * pad, pad);
+  copy.drawImage(scratch, 0, pad + h - 1, w + 2 * pad, 1, 0, pad + h, w + 2 * pad, pad);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+  ctx.clip();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.clearRect(left2, top, w, h);
+  ctx.filter = `blur(${blurPx * scale}px)`;
+  ctx.drawImage(scratch, left2 - pad, top - pad);
+  ctx.restore();
+}
+function maskOf(style, box) {
+  const value = style.maskImage || style.webkitMaskImage;
+  if (!value || value === "none" || !value.includes("gradient(")) return null;
+  if (splitTop(value, ",").length !== 1) return null;
+  const size2 = style.maskSize || "auto";
+  const place2 = style.maskPosition || "0% 0%";
+  if (size2 !== "auto" && size2 !== "auto auto" || !/^(0%|0px) (0%|0px)$/.test(place2)) return null;
+  const sideways = /gradient\(\s*(to\s+(left|right)\s*,|(90|270|-90)deg)/.test(value);
+  const span = sideways ? box.w : box.h;
+  const text3 = value.replace(/calc\(\s*(-?[\d.]+)%\s*([+-])\s*([\d.]+)px\s*\)/g, (_, share, sign, px2) => `${span * Number(share) / 100 + (sign === "-" ? -1 : 1) * Number(px2)}px`);
+  if (text3.includes("calc(")) return null;
+  const image = parseImage(text3, style.color);
+  return image && image.kind !== "url" ? image : null;
+}
+function paintMasked(ctx, box, mask, paint) {
+  const matrix = ctx.getTransform();
+  const left2 = Math.max(0, Math.floor(box.x * matrix.a + matrix.e));
+  const top = Math.max(0, Math.floor(box.y * matrix.d + matrix.f));
+  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * matrix.a + matrix.e)) - left2;
+  const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * matrix.d + matrix.f)) - top;
+  if (w < 1 || h < 1) return;
+  const pair = maskScratch[maskDepth] ??= [document.createElement("canvas"), document.createElement("canvas")];
+  const contexts = pair.map((canvas) => {
+    canvas.width = w;
+    canvas.height = h;
+    return canvas.getContext("2d");
+  });
+  const [before, after] = contexts;
+  if (!before || !after) return void paint();
+  before.drawImage(ctx.canvas, left2, top, w, h, 0, 0, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.w, box.h);
+  ctx.clip();
+  maskDepth++;
+  try {
+    paint();
+  } finally {
+    maskDepth--;
+    ctx.restore();
+  }
+  after.drawImage(ctx.canvas, left2, top, w, h, 0, 0, w, h);
+  try {
+    for (const [side, mode] of [
+      [before, "destination-out"],
+      [after, "destination-in"]
+    ]) {
+      side.globalCompositeOperation = mode;
+      side.setTransform(matrix.a, 0, 0, matrix.d, matrix.e - left2 + box.x * matrix.a, matrix.f - top + box.y * matrix.d);
+      fillGradient(side, mask, box.w, box.h);
+      side.setTransform(1, 0, 0, 1, 0, 0);
+      side.globalCompositeOperation = "source-over";
+    }
+  } catch {
+    return;
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.filter = "none";
+  ctx.clearRect(left2, top, w, h);
+  ctx.drawImage(pair[0], left2, top);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(pair[1], left2, top);
+  ctx.restore();
+}
+function layerOf(style, inFlexOrGrid) {
+  const positioned = style.position !== "static";
+  const z = (positioned || inFlexOrGrid) && style.zIndex !== "auto" ? parseInt(style.zIndex, 10) || 0 : 0;
+  if (z) return [z < 0 ? 0 : 3, z];
+  const stacks = positioned || style.opacity !== "1" || style.transform !== "none" || style.filter !== "none" || style.isolation === "isolate" || (style.backdropFilter || "none") !== "none";
+  return [stacks ? 2 : 1, 0];
+}
+function clipShape(value, box) {
+  if (!value || value === "none") return null;
+  const path = /^path\((?:[a-z-]+\s*,\s*)?["'](.*)["']\)$/s.exec(value);
+  if (path) {
+    const shape2 = new Path2D();
+    shape2.addPath(new Path2D(path[1]), new DOMMatrix().translate(box.x, box.y));
+    return shape2;
+  }
+  const inset = /^inset\((.*)\)$/s.exec(value);
+  if (!inset) return null;
+  const [sides, round = ""] = inset[1].split(/\s+round\s+/);
+  const length = (token, of) => token.endsWith("%") ? parseFloat(token) / 100 * of : parseFloat(token) || 0;
+  const t = sides.trim().split(/\s+/);
+  const top = length(t[0], box.h);
+  const right = length(t[1] ?? t[0], box.w);
+  const bottom = length(t[2] ?? t[0], box.h);
+  const left2 = length(t[3] ?? t[1] ?? t[0], box.w);
+  const w = Math.max(0, box.w - left2 - right);
+  const h = Math.max(0, box.h - top - bottom);
+  const shape = new Path2D();
+  shape.roundRect(box.x + left2, box.y + top, w, h, Math.min(round ? length(round.trim().split(/\s+/)[0], Math.min(w, h)) : 0, w / 2, h / 2));
+  return shape;
+}
+function localeOf(lang) {
+  if (locale?.of === lang) return locale.is;
+  let is;
+  try {
+    is = Intl.getCanonicalLocales(lang)[0];
+  } catch {
+  }
+  locale = { of: lang, is };
+  return is;
+}
+function drawDom(ctx, root, options) {
+  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options;
+  const originX = origin.left;
+  const originY = origin.top;
+  const deferred = [];
+  const intersects = (rect) => !region || rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom;
+  const lang = localeOf(document.documentElement.lang);
+  const range = document.createRange();
+  const walk2 = (element, parentOpacity, isDeferred = false, style = getComputedStyle(element), measured) => {
+    if (skip?.(element)) return;
+    if (style.display === "none" || style.visibility === "hidden") return;
+    const opacity = parentOpacity * Number(style.opacity);
+    if (opacity < 0.01) return;
+    if (!isDeferred && element !== root && (style.position === "fixed" || style.position === "sticky")) {
+      deferred.push({ element, opacity: parentOpacity });
+      found?.pinned.push(element);
+      return;
+    }
+    const drawChildren = () => {
+      const inFlexOrGrid = /flex|grid/.test(style.display);
+      const children = [];
+      if (style.contentVisibility === "hidden") return;
+      const summary = element instanceof HTMLDetailsElement && !element.open ? element.querySelector(":scope > summary") : void 0;
+      for (const node of element.childNodes) {
+        if (summary !== void 0 && node !== summary) continue;
+        if (!(node instanceof Element)) {
+          children.push({ node, childStyle: null, layer: 1, z: 0 });
+          continue;
+        }
+        const childStyle = getComputedStyle(node);
+        let rect2;
+        if (childStyle.position !== "fixed" && childStyle.position !== "sticky" && childStyle.display !== "contents") {
+          rect2 = node.getBoundingClientRect();
+          if (isEmpty(rect2) || !intersects(rect2)) continue;
+        }
+        const [layer, z] = layerOf(childStyle, inFlexOrGrid);
+        children.push({ node, childStyle, layer, z, rect: rect2 });
+      }
+      children.sort((a, b) => a.layer - b.layer || a.z - b.z);
+      for (const { node, childStyle, rect: rect2 } of children) {
+        if (childStyle) walk2(node, opacity, false, childStyle, rect2);
+        else if (node.nodeType === Node.TEXT_NODE) {
+          ctx.globalAlpha = opacity;
+          drawText(ctx, node, style, originX, originY, lang, intersects, range);
+        }
+      }
+    };
+    if (style.display === "contents") {
+      drawChildren();
+      return;
+    }
+    const rect = measured ?? element.getBoundingClientRect();
+    if (isEmpty(rect) || !intersects(rect)) return;
+    if (found) {
+      if (isDeferred) found.touched = true;
+      else if (!found.loose) {
+        const inline = element.style;
+        found.loose = style.animationName !== "none" || style.backgroundImage !== "none" && style.backgroundAttachment.includes("fixed") || !!inline && !!(inline.transform || inline.translate || inline.rotate || inline.scale);
+      }
+    }
+    const box = { x: rect.left - originX, y: rect.top - originY, w: rect.width, h: rect.height };
+    const shape = clipShape(style.clipPath, box);
+    if (shape) {
+      ctx.save();
+      ctx.clip(shape);
+    }
+    try {
+      const mask = maskOf(style, box);
+      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren));
+      else paintBox(element, style, rect, box, opacity, drawChildren);
+    } finally {
+      if (shape) ctx.restore();
+    }
+  };
+  const paintBox = (element, style, rect, box, opacity, drawChildren) => {
+    const radius = radiusOf(style, rect.width, rect.height);
+    const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter);
+    if (backdropBlur) blurBackdrop(ctx, box, radius, Number(backdropBlur[1]));
+    ctx.globalAlpha = opacity;
+    const hasBox = style.backgroundClip !== "text";
+    if (hasBox && isVisibleColor(style.backgroundColor)) {
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+      ctx.fillStyle = style.backgroundColor;
+      ctx.fill();
+    }
+    if (hasBox && style.backgroundImage !== "none") {
+      const bounds = { ...box };
+      if (region) {
+        bounds.x = Math.max(box.x, region.left - originX);
+        bounds.y = Math.max(box.y, region.top - originY);
+        bounds.w = Math.min(box.x + box.w, region.right - originX) - bounds.x;
+        bounds.h = Math.min(box.y + box.h, region.bottom - originY) - bounds.y;
+      }
+      const area = style.backgroundAttachment.includes("fixed") ? { x: -originX, y: -originY, w: innerWidth, h: innerHeight } : box;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+      ctx.clip();
+      paintBackgrounds(ctx, style, area, bounds, onStale);
+      ctx.restore();
+    }
+    if (style.borderWidth !== "0px") {
+      const sides = SIDES.map((side) => ({ width: parseFloat(style[`border${side}Width`]) || 0, line: style[`border${side}Style`], color: style[`border${side}Color`] }));
+      const [top, right, bottom, left2] = sides.map((side) => side.width);
+      const even = sides.every((side) => side.width === top && side.line === sides[0].line && side.color === sides[0].color);
+      const outer = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
+      const inner = [[box.x + left2, box.y + top], [box.x + box.w - right, box.y + top], [box.x + box.w - right, box.y + box.h - bottom], [box.x + left2, box.y + box.h - bottom]];
+      sides.forEach(({ width, line, color }, i) => {
+        if (!(width > 0) || line === "none" || !isVisibleColor(color) || even && i > 0) return;
+        ctx.save();
+        ctx.beginPath();
+        if (even) ctx.roundRect(box.x + width / 2, box.y + width / 2, box.w - width, box.h - width, insetRadius(radius, width / 2));
+        else {
+          const [a, b, c, d] = [outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i]];
+          if (isRounded(radius)) {
+            ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+            ctx.clip();
+            ctx.beginPath();
+          }
+          for (const [x, y] of [past(a, d), past(b, c), past(c, b), past(d, a)]) ctx.lineTo(x, y);
+          ctx.clip();
+          ctx.beginPath();
+          const from = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2];
+          const to = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
+          ctx.moveTo(...past(from, to));
+          ctx.lineTo(...past(to, from));
+        }
+        ctx.lineWidth = width;
+        ctx.strokeStyle = color;
+        ctx.setLineDash(line === "dashed" ? [4, 3] : []);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+    if (element instanceof SVGSVGElement) {
+      drawSvg(ctx, element, style.color, box, onStale, cacheKey);
+      return;
+    }
+    if (element instanceof HTMLCanvasElement) {
+      if (element.width && element.height && isClean(element)) ctx.drawImage(element, box.x, box.y, box.w, box.h);
+      return;
+    }
+    if (element instanceof HTMLImageElement) {
+      const src = element.currentSrc || element.src;
+      if (!src) return;
+      const image = element.complete && element.naturalWidth && isClean(element, src) ? element : imageCopy(src);
+      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style);
+      return;
+    }
+    if (element instanceof HTMLVideoElement) {
+      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, radius, style);
+      return;
+    }
+    const clips = element !== root && style.overflow !== "visible" && element !== document.body && element !== document.documentElement;
+    if (clips) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+      ctx.clip();
+    }
+    drawChildren();
+    if (clips) ctx.restore();
+  };
+  walk2(root, 1);
+  for (let i = 0; i < deferred.length; i++) {
+    if (pinnedIn) {
+      const rect = deferred[i].element.getBoundingClientRect();
+      if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue;
+    }
+    walk2(deferred[i].element, deferred[i].opacity, true);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawAround(ctx, root, box, reach, options) {
+  drawDom(ctx, root, {
+    ...options,
+    origin: box,
+    region: { left: box.left - reach, top: box.top - reach, right: box.left + box.width + reach, bottom: box.top + box.height + reach }
+  });
+}
+var CORNERS, isRounded, insetRadius, isVisibleColor, lengthOf, KNOWN_CLEAN, verdicts, waiting, isSameOrigin, copies, svgCache, svgTaints, parsed, scratch, maskScratch, maskDepth, SIDES, past, isEmpty, locale;
+var init_dom_snapshot = __esm({
+  "vendor/liquid-glass/dom-snapshot.ts"() {
+    "use strict";
+    CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
+    isRounded = (radius) => typeof radius === "number" ? radius > 0 : radius.some((corner) => corner.x > 0 && corner.y > 0);
+    insetRadius = (radius, by) => typeof radius === "number" ? Math.max(0, radius - by) : radius.map((corner) => ({ x: Math.max(0, corner.x - by), y: Math.max(0, corner.y - by) }));
+    isVisibleColor = (color) => !!color && color !== "transparent" && !/rgba\(.*,\s*0\)$/.test(color) && !/\/\s*0\)$/.test(color);
+    lengthOf = (token, span) => token.endsWith("%") ? span * parseFloat(token) / 100 : parseFloat(token) || 0;
+    KNOWN_CLEAN = /* @__PURE__ */ new WeakSet();
+    verdicts = /* @__PURE__ */ new WeakMap();
+    waiting = /* @__PURE__ */ new WeakMap();
+    isSameOrigin = (src) => {
+      try {
+        const url = new URL(src, location.href);
+        return url.protocol === "data:" || url.protocol === "blob:" || url.origin === location.origin;
+      } catch {
+        return false;
+      }
+    };
+    copies = /* @__PURE__ */ new Map();
+    svgCache = /* @__PURE__ */ new WeakMap();
+    svgTaints = false;
+    parsed = /* @__PURE__ */ new Map();
+    maskScratch = [];
+    maskDepth = 0;
+    SIDES = ["Top", "Right", "Bottom", "Left"];
+    past = (p, q) => [2 * p[0] - q[0], 2 * p[1] - q[1]];
+    isEmpty = (rect) => rect.width <= 0 || rect.height <= 0 || rect.width <= 1 && rect.height <= 1;
+  }
+});
+
 // vendor/liquid-glass/engine.ts
 function stepSpring(s, target, { omega, zeta }, dt) {
   const d = s.x - target;
@@ -53,7 +803,7 @@ function rubberBand(offset, limit, resistance = 0.55) {
 function surfaceColorOf(el) {
   for (let a = el; a; a = a.parentElement) {
     const c = getComputedStyle(a).backgroundColor;
-    if (isVisibleColor(c)) return c;
+    if (isVisibleColor2(c)) return c;
   }
   return getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "black" : "white";
 }
@@ -68,21 +818,18 @@ function createEngine() {
     gl.compileShader(s);
     return s;
   };
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const vs = compile2(gl.VERTEX_SHADER, VERTEX);
   const fs = compile2(gl.FRAGMENT_SHADER, FRAGMENT);
   const program2 = gl.createProgram();
   if (!vs || !fs || !program2) return null;
   gl.attachShader(program2, vs);
   gl.attachShader(program2, fs);
+  const attr = 0;
+  gl.bindAttribLocation(program2, attr, "a");
   gl.linkProgram(program2);
-  if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
-    for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("[liquid-glass] shader failed to compile", gl.getShaderInfoLog(s));
-    return null;
-  }
-  gl.useProgram(program2);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const attr = gl.getAttribLocation(program2, "a");
   gl.enableVertexAttribArray(attr);
   gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0);
   const layer = () => {
@@ -186,22 +933,90 @@ function createEngine() {
   const mirrored = /* @__PURE__ */ new Map();
   const AROUND_SCALE = 0.5;
   const turning = /* @__PURE__ */ new Set();
-  const GLANCE = 0.25;
+  const GLANCE_LEVEL = 2;
   const GLANCE_APART = 2;
-  const glance = document.createElement("canvas");
-  const glanceCtx = glance.getContext("2d", { willReadFrequently: true });
-  const glanceOf = (from) => {
-    if (!glanceCtx) return null;
-    const w = Math.max(1, Math.round(from.width * GLANCE));
-    const h = Math.max(1, Math.round(from.height * GLANCE));
-    if (glance.width < w || glance.height < h) {
-      glance.width = Math.max(glance.width, w);
-      glance.height = Math.max(glance.height, h);
+  const APART = `#version 300 es
+precision highp float;
+uniform sampler2D uWas, uNext;
+uniform int uLevel;
+uniform float uApart;
+out vec4 o;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  vec4 d = abs(texelFetch(uWas, at, uLevel) - texelFetch(uNext, at, uLevel));
+  if (max(max(d.r, d.g), max(d.b, d.a)) <= uApart) discard;
+  o = vec4(1.0);
+}
+`;
+  const apartShader = compile2(gl.FRAGMENT_SHADER, APART);
+  const apartProgram = gl.createProgram();
+  if (apartShader && apartProgram) {
+    gl.attachShader(apartProgram, vs);
+    gl.attachShader(apartProgram, apartShader);
+    gl.bindAttribLocation(apartProgram, attr, "a");
+    gl.linkProgram(apartProgram);
+  }
+  let apart;
+  const apartOf = () => {
+    if (apart !== void 0) return apart;
+    if (!apartShader || !apartProgram) return apart = null;
+    if (parallel && !gl.getProgramParameter(apartProgram, parallel.COMPLETION_STATUS_KHR)) return null;
+    const fbo = gl.createFramebuffer();
+    const rb = gl.createRenderbuffer();
+    if (!gl.getProgramParameter(apartProgram, gl.LINK_STATUS) || !fbo || !rb) return apart = null;
+    gl.useProgram(apartProgram);
+    gl.uniform1i(gl.getUniformLocation(apartProgram, "uWas"), 4);
+    gl.uniform1i(gl.getUniformLocation(apartProgram, "uNext"), 5);
+    gl.uniform1f(gl.getUniformLocation(apartProgram, "uApart"), (GLANCE_APART + 0.5) / 255);
+    const level = gl.getUniformLocation(apartProgram, "uLevel");
+    gl.useProgram(program2);
+    return apart = { program: apartProgram, level, fbo, rb, w: 0, h: 0 };
+  };
+  const glancing = /* @__PURE__ */ new WeakMap();
+  const glanceBack = (a) => {
+    const g = glancing.get(a);
+    if (!g || !gl.getQueryParameter(g.query, gl.QUERY_RESULT_AVAILABLE)) return;
+    glancing.delete(a);
+    const apart2 = gl.getQueryParameter(g.query, gl.QUERY_RESULT);
+    gl.deleteQuery(g.query);
+    if (!apart2 && a.since === g.since) settle(a);
+  };
+  const glanceLater = (a, devW, devH) => {
+    const asked = glancing.get(a);
+    if (asked) {
+      gl.deleteQuery(asked.query);
+      glancing.delete(a);
     }
-    glanceCtx.globalCompositeOperation = "copy";
-    glanceCtx.imageSmoothingQuality = "high";
-    glanceCtx.drawImage(from, 0, 0, from.width, from.height, 0, 0, w, h);
-    return glanceCtx.getImageData(0, 0, w, h).data;
+    const m = apartOf();
+    if (!m || !a.was.tex || !a.next.tex) return;
+    const level = Math.min(GLANCE_LEVEL, Math.floor(Math.log2(Math.max(a.w, a.h))));
+    const w = Math.max(1, a.w >> level);
+    const h = Math.max(1, a.h >> level);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, m.fbo);
+    if (m.w < w || m.h < h) {
+      m.w = Math.max(m.w, w);
+      m.h = Math.max(m.h, h);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, m.rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, m.w, m.h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, m.rb);
+    }
+    const query = gl.createQuery();
+    if (query) {
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, a.was.tex);
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, a.next.tex);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(m.program);
+      gl.uniform1i(m.level, level);
+      gl.beginQuery(gl.ANY_SAMPLES_PASSED, query);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.endQuery(gl.ANY_SAMPLES_PASSED);
+      gl.useProgram(program2);
+      gl.viewport(0, 0, devW, devH);
+      glancing.set(a, { query, since: a.since });
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   const unlike = (a, b) => {
     if (a.length !== b.length) return true;
@@ -272,12 +1087,28 @@ function createEngine() {
   const POINTER_NEAR = { reach: 48, after: 600 };
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.uniform1i(gl.getUniformLocation(program2, "uBack"), 0);
-  gl.uniform1i(gl.getUniformLocation(program2, "uFront"), 1);
-  gl.uniform1i(gl.getUniformLocation(program2, "uAround"), 2);
   const FROST_PASS = { area: 15e4, sigma: 5, texel: 2.5, most: 3 };
-  gl.uniform1i(gl.getUniformLocation(program2, "uFrostPic"), 3);
-  const frostPassAt = gl.getUniformLocation(program2, "uFrostPass");
+  let frostPassAt = null;
+  let linked = false;
+  const ready = () => {
+    if (linked !== false) return linked === true;
+    if (parallel && !gl.getProgramParameter(program2, parallel.COMPLETION_STATUS_KHR)) return false;
+    if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
+      linked = null;
+      for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("[liquid-glass] shader failed to compile", gl.getShaderInfoLog(s));
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      return false;
+    }
+    linked = true;
+    gl.useProgram(program2);
+    gl.uniform1i(gl.getUniformLocation(program2, "uBack"), 0);
+    gl.uniform1i(gl.getUniformLocation(program2, "uFront"), 1);
+    gl.uniform1i(gl.getUniformLocation(program2, "uAround"), 2);
+    gl.uniform1i(gl.getUniformLocation(program2, "uFrostPic"), 3);
+    frostPassAt = gl.getUniformLocation(program2, "uFrostPass");
+    for (const v of views) v.dirty = true;
+    return true;
+  };
   let frostPassHeld = 0;
   const frostPic = { tex: null, fbo: null, w: 0, h: 0, broken: false };
   const frostRoom = (w, h) => {
@@ -819,6 +1650,7 @@ function createEngine() {
       }
       seen = a;
       const taken = a;
+      glanceBack(a);
       const reach = clamp(f.height * MIRROR.reach, MIRROR.reachMin, Math.max(MIRROR.reachMin, MIRROR.reachMax));
       const aw = Math.max(2, Math.ceil((m.width + 2 * reach) * AROUND_SCALE));
       const ah = Math.max(2, Math.ceil((m.height + 2 * reach) * AROUND_SCALE));
@@ -853,8 +1685,7 @@ function createEngine() {
         if (a.since && now2 - a.since >= a.over) settle(a);
         const over = Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade);
         const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach;
-        const glanced = over > 0 ? glanceOf(around.canvas) : null;
-        if (same && glanced && a.glance && unlike(glanced, a.glance) && mixerOf()) {
+        if (same && over > 0 && mixerOf()) {
           begun = true;
           a.since = now2;
           a.over = over;
@@ -862,7 +1693,6 @@ function createEngine() {
           a.dx = (m.left - a.left) * AROUND_SCALE / aw;
           a.dy = -(m.top - a.top) * AROUND_SCALE / ah;
         } else if (!same) a.since = 0;
-        a.glance = glanced;
         a.w = aw;
         a.h = ah;
         a.at = now2;
@@ -1039,6 +1869,7 @@ function createEngine() {
       gl.activeTexture(picture.since ? gl.TEXTURE5 : gl.TEXTURE2);
       upload(picture.since ? picture.next : picture.pic, around.canvas, true);
     }
+    if (picture && begun) glanceLater(picture, devW, devH);
     if (seen?.since) {
       if (share >= 1) settle(seen);
       else mix(seen, share, devW, devH);
@@ -1112,6 +1943,11 @@ function createEngine() {
     if (dead) return;
     const dt = last ? Math.min((now2 - last) / 1e3, 1 / 30) : 1 / 60;
     last = now2;
+    if (!ready()) {
+      stepDrivers(dt);
+      wake();
+      return;
+    }
     const still2 = reduced2.matches;
     const target = pointer2.active && !still2 ? 1 : 0;
     const before = pointer2.mix;
@@ -1469,6 +2305,7 @@ function createEngine() {
   return {
     add: (v) => {
       views.add(v);
+      KNOWN_CLEAN.add(v.canvas);
       meltsChanged = true;
       wake();
     },
@@ -1526,10 +2363,11 @@ function getGlassEngine() {
   if (engine === void 0) engine = createEngine();
   return engine;
 }
-var GLOW, MIRROR, GLOW_SMALL, GLOW_BRIEF, MORPH_GLOW, MORPH_GLOW_SMALL, LIGHT, SPRINGS, PULL, COHESION, BUD, HANDED_ON, QUICK, tempoNow, tempoListeners, glassTempo, tempoOf, TEMPO_CSS, GOOEY, MORPH, MENU, lerp, clamp, smooth, mixRgb, rgbCss, isVisibleColor, DESIGN_HEIGHT, DROP_NAMES, VERTEX, MIX, FRAGMENT, engine;
+var GLOW, MIRROR, GLOW_SMALL, GLOW_BRIEF, MORPH_GLOW, MORPH_GLOW_SMALL, LIGHT, SPRINGS, PULL, COHESION, BUD, HANDED_ON, QUICK, tempoNow, tempoListeners, glassTempo, tempoOf, TEMPO_CSS, GOOEY, MORPH, MENU, lerp, clamp, smooth, mixRgb, rgbCss, isVisibleColor2, DESIGN_HEIGHT, DROP_NAMES, VERTEX, MIX, FRAGMENT, engine;
 var init_engine = __esm({
   "vendor/liquid-glass/engine.ts"() {
     "use strict";
+    init_dom_snapshot();
     GLOW = {
       /** One press, at the centre of the light. Presses that land before the last has faded add up, to `stack` presses at most. */
       amount: 3.55,
@@ -1903,7 +2741,7 @@ var init_engine = __esm({
     };
     mixRgb = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
     rgbCss = (c) => `rgb(${Math.round(c[0] * 255)} ${Math.round(c[1] * 255)} ${Math.round(c[2] * 255)})`;
-    isVisibleColor = (c) => !!c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c) && !/\/\s*0\)$/.test(c);
+    isVisibleColor2 = (c) => !!c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c) && !/\/\s*0\)$/.test(c);
     DESIGN_HEIGHT = 120;
     DROP_NAMES = ["uDrops[0]", "uDrops[1]", "uDrops[2]", "uDrops[3]"];
     VERTEX = `#version 300 es
@@ -2757,7 +3595,8 @@ async function createRuntime() {
   let at;
   let block = new Float32Array(0);
   let alive = false;
-  function setUp() {
+  async function setUp() {
+    const parallel = gl.getExtension("KHR_parallel_shader_compile");
     const compile2 = (type, src) => {
       const sh = gl.createShader(type);
       gl.shaderSource(sh, src);
@@ -2772,6 +3611,7 @@ async function createRuntime() {
     gl.bindAttribLocation(program2, 0, "aPos");
     gl.bindAttribLocation(program2, 1, "aUv");
     gl.linkProgram(program2);
+    if (parallel) while (!gl.getProgramParameter(program2, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done));
     if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
       if (gl.isContextLost()) return false;
       for (const sh of [vs, fs]) if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.warn("[liquid-glass] control shader failed to compile", gl.getShaderInfoLog(sh));
@@ -2800,7 +3640,7 @@ async function createRuntime() {
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     return true;
   }
-  alive = setUp();
+  alive = await setUp();
   function upload(tex, unit, layer, mipmapped) {
     gl.activeTexture(gl.TEXTURE0 + unit);
     if (!tex) {
@@ -2832,8 +3672,10 @@ async function createRuntime() {
     }
     glW = glCanvas.width;
     glH = glCanvas.height;
-    alive = setUp();
-    wake();
+    void setUp().then((ok) => {
+      alive = ok;
+      wake();
+    });
   });
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -3435,751 +4277,8 @@ init_engine();
 // js/accordion-effect.ts
 init_engine();
 
-// vendor/liquid-glass/dom-snapshot.ts
-var CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
-function radiusOf(style, w, h) {
-  const first = style.borderTopLeftRadius;
-  if (!first.includes("%") && !first.includes(" ") && first === style.borderTopRightRadius && first === style.borderBottomRightRadius && first === style.borderBottomLeftRadius)
-    return Math.min(parseFloat(first) || 0, w / 2, h / 2);
-  return CORNERS.map((corner) => {
-    const [rx = "0", ry = rx] = style[`border${corner}Radius`].split(" ");
-    return { x: Math.max(0, lengthOf(rx, w)), y: Math.max(0, lengthOf(ry, h)) };
-  });
-}
-var isRounded = (radius) => typeof radius === "number" ? radius > 0 : radius.some((corner) => corner.x > 0 && corner.y > 0);
-var insetRadius = (radius, by) => typeof radius === "number" ? Math.max(0, radius - by) : radius.map((corner) => ({ x: Math.max(0, corner.x - by), y: Math.max(0, corner.y - by) }));
-var isVisibleColor2 = (color) => !!color && color !== "transparent" && !/rgba\(.*,\s*0\)$/.test(color) && !/\/\s*0\)$/.test(color);
-function splitTop(text3, separator) {
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < text3.length; i++) {
-    const ch = text3[i];
-    if (ch === "(") depth++;
-    else if (ch === ")") depth--;
-    else if (ch === separator && depth === 0) {
-      parts.push(text3.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(text3.slice(start));
-  return parts.map((part2) => part2.trim()).filter(Boolean);
-}
-var lengthOf = (token, span) => token.endsWith("%") ? span * parseFloat(token) / 100 : parseFloat(token) || 0;
-function along(token, free) {
-  if (!token) return free / 2;
-  const calc = /^calc\(([-\d.]+)% ([+-]) ([\d.]+)px\)$/.exec(token);
-  if (calc) return free * Number(calc[1]) / 100 + (calc[2] === "-" ? -1 : 1) * Number(calc[3]);
-  if (/^-?[\d.]/.test(token)) return lengthOf(token, free);
-  return token === "left" || token === "top" ? 0 : token === "right" || token === "bottom" ? free : free / 2;
-}
-function placeOf(position, freeX, freeY) {
-  let [a, b, c, d] = splitTop(position, " ");
-  if (d) return [a === "right" ? freeX - along(b, freeX) : along(b, freeX), c === "bottom" ? freeY - along(d, freeY) : along(d, freeY)];
-  if (a === "top" || a === "bottom" || b === "left" || b === "right") [a, b] = [b, a];
-  return [along(a, freeX), along(b, freeY)];
-}
-var verdicts = /* @__PURE__ */ new WeakMap();
-function isClean(source, key = "") {
-  const known = verdicts.get(source);
-  if (known && known.key === key) return known.ok;
-  let ok = false;
-  try {
-    const probe = document.createElement("canvas");
-    probe.width = probe.height = 1;
-    const ctx = probe.getContext("2d", { willReadFrequently: true });
-    if (ctx) {
-      ctx.drawImage(source, 0, 0, 1, 1);
-      ctx.getImageData(0, 0, 1, 1);
-      ok = true;
-    }
-  } catch {
-  }
-  verdicts.set(source, { key, ok });
-  return ok;
-}
-var waiting = /* @__PURE__ */ new WeakMap();
-function isLoaded(image, onStale) {
-  if (image.complete) return image.naturalWidth > 0;
-  if (!onStale) return false;
-  let callbacks = waiting.get(image);
-  if (!callbacks) {
-    const pending = callbacks = /* @__PURE__ */ new Set();
-    waiting.set(image, pending);
-    image.addEventListener(
-      "load",
-      () => {
-        waiting.delete(image);
-        pending.forEach((notify) => notify());
-      },
-      { once: true }
-    );
-  }
-  callbacks.add(onStale);
-  return false;
-}
-var isSameOrigin = (src) => {
-  try {
-    const url = new URL(src, location.href);
-    return url.protocol === "data:" || url.protocol === "blob:" || url.origin === location.origin;
-  } catch {
-    return false;
-  }
-};
-var copies = /* @__PURE__ */ new Map();
-function imageCopy(src) {
-  let image = copies.get(src);
-  if (!image) {
-    if (copies.size > 200) copies.clear();
-    image = new Image();
-    if (!isSameOrigin(src)) image.crossOrigin = "anonymous";
-    image.decoding = "async";
-    image.src = src;
-    copies.set(src, image);
-  }
-  return image;
-}
-function drawFitted(ctx, source, sw, sh, box, radius, style) {
-  const fit = style.objectFit;
-  let w = box.w;
-  let h = box.h;
-  if (fit !== "fill") {
-    const contain = Math.min(box.w / sw, box.h / sh);
-    const k = fit === "cover" ? Math.max(box.w / sw, box.h / sh) : fit === "none" ? 1 : fit === "scale-down" ? Math.min(1, contain) : contain;
-    w = sw * k;
-    h = sh * k;
-  }
-  const [ox, oy] = placeOf(style.objectPosition, box.w - w, box.h - h);
-  const clips = isRounded(radius) || w > box.w + 0.5 || h > box.h + 0.5;
-  if (clips) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-    ctx.clip();
-  }
-  ctx.drawImage(source, box.x + ox, box.y + oy, w, h);
-  if (clips) ctx.restore();
-}
-var svgCache = /* @__PURE__ */ new WeakMap();
-var svgTaints = false;
-function drawSvg(ctx, svg, color, box, onStale, cacheKey) {
-  if (svgTaints) return;
-  const key = `${color}|${cacheKey}|${Math.round(box.w)}x${Math.round(box.h)}`;
-  let entry = svgCache.get(svg);
-  if (!entry || entry.key !== key) {
-    const clone = svg.cloneNode(true);
-    const originals = [svg, ...svg.querySelectorAll("*")];
-    const clones = [clone, ...clone.querySelectorAll("*")];
-    originals.forEach((original, i) => {
-      const style = getComputedStyle(original);
-      const target = clones[i];
-      target.removeAttribute("class");
-      target.style.fill = style.fill;
-      target.style.stroke = style.stroke;
-      target.style.animation = "none";
-    });
-    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    clone.setAttribute("width", String(box.w));
-    clone.setAttribute("height", String(box.h));
-    clone.style.color = color;
-    const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
-    entry = { key, image };
-    svgCache.set(svg, entry);
-  }
-  if (!isLoaded(entry.image, onStale)) return;
-  if (isClean(entry.image)) ctx.drawImage(entry.image, box.x, box.y, box.w, box.h);
-  else svgTaints = true;
-}
-function parseStops(args, currentColor) {
-  const stops = [];
-  for (const arg of args) {
-    const tokens = splitTop(arg, " ");
-    const positions = [];
-    while (tokens.length && /^-?[\d.]+(%|px)$/.test(tokens[tokens.length - 1])) positions.unshift(tokens.pop());
-    if (!tokens.length) continue;
-    const color = tokens.join(" ").replace(/currentcolor/gi, currentColor);
-    if (!positions.length) stops.push({ color, at: null, px: false });
-    for (const position of positions) stops.push({ color, at: parseFloat(position), px: position.endsWith("px") });
-  }
-  return stops.length > 1 ? stops : null;
-}
-function parseImage(text3, currentColor) {
-  const url = /^url\((['"]?)(.*)\1\)$/.exec(text3);
-  if (url) return { kind: "url", src: url[2] };
-  const gradient = /^(repeating-)?(linear|radial)-gradient\(([\s\S]*)\)$/.exec(text3);
-  if (!gradient) return null;
-  const repeating = !!gradient[1];
-  const args = splitTop(gradient[3], ",");
-  const first = args[0] ?? "";
-  const head2 = first.replace(/\bin\s+[\w-]+(\s+\w+\s+hue)?/i, "").trim();
-  const spaceOnly = head2 === "" && first !== "";
-  if (gradient[2] === "linear") {
-    let angle = Math.PI;
-    let corner = "";
-    let isDirection = spaceOnly;
-    if (/^to\s/.test(head2)) {
-      const v = /top/.test(head2) ? "t" : /bottom/.test(head2) ? "b" : "";
-      const hz = /left/.test(head2) ? "l" : /right/.test(head2) ? "r" : "";
-      if (v && hz) corner = v + hz;
-      else angle = { t: 0, r: Math.PI / 2, b: Math.PI, l: Math.PI * 1.5 }[v || hz] ?? Math.PI;
-      isDirection = true;
-    } else if (/^-?[\d.]+(deg|grad|rad|turn)$/.test(head2)) {
-      const n = parseFloat(head2);
-      angle = head2.endsWith("turn") ? n * Math.PI * 2 : head2.endsWith("grad") ? n * Math.PI / 200 : head2.endsWith("rad") ? n : n * Math.PI / 180;
-      isDirection = true;
-    }
-    const stops2 = parseStops(isDirection ? args.slice(1) : args, currentColor);
-    return stops2 && { kind: "linear", repeating, stops: stops2, angle, corner };
-  }
-  const isShape = spaceOnly || /^(circle|ellipse|closest-|farthest-|at\s|-?[\d.]+(px|%))/.test(head2);
-  const [shape = "", at = "center"] = isShape ? head2.split(/\s*\bat\s+/) : [];
-  const size2 = shape.match(/-?[\d.]+(px|%)/g) ?? [];
-  const stops = parseStops(isShape ? args.slice(1) : args, currentColor);
-  return stops && {
-    kind: "radial",
-    repeating,
-    stops,
-    circle: /circle/.test(shape) || size2.length === 1,
-    extent: /(closest|farthest)-(side|corner)/.exec(shape)?.[0] ?? "farthest-corner",
-    size: size2,
-    at
-  };
-}
-var parsed = /* @__PURE__ */ new Map();
-function imagesOf(style) {
-  const value = style.backgroundImage;
-  const key = /currentcolor/i.test(value) ? `${value}|${style.color}` : value;
-  let images = parsed.get(key);
-  if (!images) {
-    if (parsed.size > 300) parsed.clear();
-    images = splitTop(value, ",").map((image) => parseImage(image, style.color));
-    parsed.set(key, images);
-  }
-  return images;
-}
-function clearOf(color) {
-  const legacy = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(color);
-  if (legacy) return `rgba(${legacy[1]}, ${legacy[2]}, ${legacy[3]}, 0)`;
-  const modern = /^([a-z-]+\([^/)]+?)\s*(\/[^)]*)?\)$/.exec(color);
-  return modern ? `${modern[1]} / 0)` : color;
-}
-function rampOf(stops, length, repeating, reach = 1) {
-  const at = stops.map((stop) => stop.at === null ? null : stop.px ? stop.at / Math.max(length, 1e-6) : stop.at / 100);
-  if (at[0] === null) at[0] = 0;
-  if (at[at.length - 1] === null) at[at.length - 1] = 1;
-  for (let i = 1; i < at.length; i++) {
-    if (at[i] === null) {
-      let j = i;
-      while (at[j] === null) j++;
-      const a = at[i - 1];
-      const b = Math.max(at[j], a);
-      for (let k = i; k < j; k++) at[k] = a + (b - a) * (k - i + 1) / (j - i + 1);
-    }
-    at[i] = Math.max(at[i], at[i - 1]);
-  }
-  let list = [];
-  stops.forEach((stop, i) => {
-    const p = at[i];
-    const before = stops[i - 1];
-    const after = stops[i + 1];
-    const fades2 = !isVisibleColor2(stop.color);
-    const fromBefore = fades2 && !!before && isVisibleColor2(before.color);
-    const toAfter = fades2 && !!after && isVisibleColor2(after.color);
-    if (fromBefore) list.push([p, clearOf(before.color)]);
-    if (toAfter) list.push([p, clearOf(after.color)]);
-    if (!fromBefore && !toAfter) list.push([p, stop.color]);
-  });
-  let from = list[0][0];
-  let to = list[list.length - 1][0];
-  const period = to - from;
-  if (repeating && period > 1e-4) {
-    const first = Math.floor(-from / period);
-    const count = Math.ceil((reach - from) / period) - first;
-    if (count > 200) return null;
-    const one = list;
-    list = [];
-    for (let k = first; k < first + count; k++) for (const [p, color] of one) list.push([p + k * period, color]);
-    from += first * period;
-    to = from + count * period;
-  }
-  const span = Math.max(to - from, 0.02 / Math.max(length, 1e-6));
-  return { from, to: from + span, stops: list.map(([p, color]) => [Math.min(1, Math.max(0, (p - from) / span)), color]) };
-}
-function fillGradient(ctx, gradient, w, h) {
-  if (gradient.kind === "linear") {
-    let angle = gradient.angle;
-    if (gradient.corner) {
-      const base = Math.atan2(h, w);
-      angle = { tr: base, br: Math.PI - base, bl: Math.PI + base, tl: -base }[gradient.corner] ?? base;
-    }
-    const sin = Math.sin(angle);
-    const cos = Math.cos(angle);
-    const length = Math.abs(w * sin) + Math.abs(h * cos);
-    const ramp2 = rampOf(gradient.stops, length, gradient.repeating);
-    if (!ramp2) return;
-    const x = (t) => w / 2 + sin * length * (t - 0.5);
-    const y = (t) => h / 2 - cos * length * (t - 0.5);
-    const fill2 = ctx.createLinearGradient(x(ramp2.from), y(ramp2.from), x(ramp2.to), y(ramp2.to));
-    for (const [p, color] of ramp2.stops) fill2.addColorStop(p, color);
-    ctx.fillStyle = fill2;
-    ctx.fillRect(0, 0, w, h);
-    return;
-  }
-  const [cx, cy] = placeOf(gradient.at, w, h);
-  const dx = [Math.abs(cx), Math.abs(w - cx)];
-  const dy = [Math.abs(cy), Math.abs(h - cy)];
-  const pick = gradient.extent.startsWith("closest") ? Math.min : Math.max;
-  let rx = pick(...dx);
-  let ry = pick(...dy);
-  if (gradient.size.length) {
-    rx = lengthOf(gradient.size[0], w);
-    ry = gradient.size[1] ? lengthOf(gradient.size[1], h) : rx;
-  } else if (gradient.circle) rx = ry = gradient.extent.endsWith("corner") ? Math.hypot(rx, ry) : pick(rx, ry);
-  else if (gradient.extent.endsWith("corner")) {
-    rx *= Math.SQRT2;
-    ry *= Math.SQRT2;
-  }
-  if (rx < 0.01 || ry < 0.01) return;
-  const ramp = rampOf(gradient.stops, rx, gradient.repeating, Math.hypot(Math.max(...dx) / rx, Math.max(...dy) / ry));
-  if (!ramp) return;
-  const inner = Math.max(0, rx * ramp.from);
-  const fill = ctx.createRadialGradient(0, 0, inner, 0, 0, Math.max(rx * ramp.to, inner + 1e-3));
-  for (const [p, color] of ramp.stops) fill.addColorStop(p, color);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(1, ry / rx);
-  ctx.fillStyle = fill;
-  ctx.fillRect(-cx, -cy * rx / ry, w, h * rx / ry);
-  ctx.restore();
-}
-function paintBackgrounds(ctx, style, area, bounds, onStale) {
-  const images = imagesOf(style);
-  const sizes = splitTop(style.backgroundSize, ",");
-  const positions = splitTop(style.backgroundPosition, ",");
-  const repeats = splitTop(style.backgroundRepeat, ",");
-  for (let n = images.length - 1; n >= 0; n--) {
-    const image = images[n];
-    if (!image) continue;
-    let source = null;
-    let tw = area.w;
-    let th = area.h;
-    if (image.kind === "url") {
-      source = imageCopy(image.src);
-      if (!isLoaded(source, onStale) || !isClean(source)) continue;
-      tw = source.naturalWidth;
-      th = source.naturalHeight;
-    }
-    const size2 = sizes[n % sizes.length] ?? "auto";
-    if (size2 === "cover" || size2 === "contain") {
-      const k = (size2 === "cover" ? Math.max : Math.min)(area.w / tw, area.h / th);
-      tw *= k;
-      th *= k;
-    } else {
-      const [sw = "auto", sh = "auto"] = splitTop(size2, " ");
-      const ratio = tw / th;
-      if (sw !== "auto") tw = lengthOf(sw, area.w);
-      if (sh !== "auto") th = lengthOf(sh, area.h);
-      if (source && sw !== "auto" && sh === "auto") th = tw / ratio;
-      if (source && sw === "auto" && sh !== "auto") tw = th * ratio;
-    }
-    if (!(tw >= 0.5 && th >= 0.5)) continue;
-    const [ox, oy] = placeOf(positions[n % positions.length] ?? "0% 0%", area.w - tw, area.h - th);
-    const repeat = repeats[n % repeats.length] ?? "repeat";
-    const [repeatX, repeatY = repeatX] = repeat.split(" ");
-    const tilesX = repeat !== "repeat-y" && repeatX !== "no-repeat";
-    const tilesY = repeat !== "repeat-x" && repeatY !== "no-repeat";
-    const x0 = area.x + ox;
-    const y0 = area.y + oy;
-    const i0 = tilesX ? Math.floor((bounds.x - x0) / tw) : 0;
-    const i1 = tilesX ? Math.floor((bounds.x + bounds.w - x0 - 0.01) / tw) : 0;
-    const j0 = tilesY ? Math.floor((bounds.y - y0) / th) : 0;
-    const j1 = tilesY ? Math.floor((bounds.y + bounds.h - y0 - 0.01) / th) : 0;
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue;
-    try {
-      for (let j = j0; j <= j1; j++) {
-        for (let i = i0; i <= i1; i++) {
-          ctx.save();
-          ctx.translate(x0 + i * tw, y0 + j * th);
-          if (source) ctx.drawImage(source, 0, 0, tw, th);
-          else fillGradient(ctx, image, tw, th);
-          ctx.restore();
-        }
-      }
-    } catch {
-      ctx.restore();
-    }
-  }
-}
-function drawText(ctx, node, style, originX, originY, lang, isVisible, range) {
-  const raw = node.textContent ?? "";
-  let text3 = raw.replace(/\s+/g, " ").trim();
-  if (!text3) return;
-  range.selectNodeContents(node);
-  const lines = [...range.getClientRects()].filter((rect) => rect.width > 0.5);
-  if (!lines.some(isVisible)) return;
-  const transform = style.textTransform;
-  if (transform === "uppercase") text3 = text3.toLocaleUpperCase(lang);
-  else if (transform === "lowercase") text3 = text3.toLocaleLowerCase(lang);
-  else if (transform === "capitalize") text3 = text3.replace(/(^|\s)(\S)/g, (_, gap, letter) => gap + letter.toUpperCase());
-  const rtl = style.direction === "rtl";
-  ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  if ("letterSpacing" in ctx) ctx.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
-  ctx.direction = rtl ? "rtl" : "ltr";
-  ctx.textAlign = "left";
-  ctx.fillStyle = style.color;
-  ctx.textBaseline = "alphabetic";
-  const metrics = ctx.measureText("Hg\u0130\u015F");
-  const ascent = metrics.fontBoundingBoxAscent;
-  const descent = metrics.fontBoundingBoxDescent;
-  const space = ctx.measureText(" ").width;
-  const words = text3.split(" ");
-  let next2 = 0;
-  lines.forEach((rect, i) => {
-    let line = "";
-    if (i === lines.length - 1) line = words.slice(next2).join(" ");
-    else {
-      while (next2 < words.length) {
-        const candidate = line ? `${line} ${words[next2]}` : words[next2];
-        if (line && ctx.measureText(candidate).width > rect.width + 1) break;
-        line = candidate;
-        next2++;
-      }
-    }
-    if (!line || !isVisible(rect)) return;
-    const lead = i === 0 && !rtl && /^\s/.test(raw) && rect.width - ctx.measureText(line).width > space * 0.5 ? space : 0;
-    const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent;
-    ctx.fillText(line, rect.left - originX + lead, baseline);
-  });
-}
-var scratch;
-function blurBackdrop(ctx, box, radius, blurPx) {
-  const matrix = ctx.getTransform();
-  const scale = matrix.a;
-  const scaleY = matrix.d;
-  const left2 = Math.max(0, Math.floor(box.x * scale + matrix.e));
-  const top = Math.max(0, Math.floor(box.y * scaleY + matrix.f));
-  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * scale + matrix.e)) - left2;
-  const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * scaleY + matrix.f)) - top;
-  if (w < 1 || h < 1) return;
-  const pad = Math.ceil(blurPx * scale * 3);
-  scratch ??= document.createElement("canvas");
-  scratch.width = w + 2 * pad;
-  scratch.height = h + 2 * pad;
-  const copy = scratch.getContext("2d");
-  if (!copy) return;
-  copy.imageSmoothingEnabled = false;
-  copy.drawImage(ctx.canvas, left2, top, w, h, pad, pad, w, h);
-  copy.drawImage(scratch, pad, pad, 1, h, 0, pad, pad, h);
-  copy.drawImage(scratch, pad + w - 1, pad, 1, h, pad + w, pad, pad, h);
-  copy.drawImage(scratch, 0, pad, w + 2 * pad, 1, 0, 0, w + 2 * pad, pad);
-  copy.drawImage(scratch, 0, pad + h - 1, w + 2 * pad, 1, 0, pad + h, w + 2 * pad, pad);
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-  ctx.clip();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.clearRect(left2, top, w, h);
-  ctx.filter = `blur(${blurPx * scale}px)`;
-  ctx.drawImage(scratch, left2 - pad, top - pad);
-  ctx.restore();
-}
-function maskOf(style, box) {
-  const value = style.maskImage || style.webkitMaskImage;
-  if (!value || value === "none" || !value.includes("gradient(")) return null;
-  if (splitTop(value, ",").length !== 1) return null;
-  const size2 = style.maskSize || "auto";
-  const place2 = style.maskPosition || "0% 0%";
-  if (size2 !== "auto" && size2 !== "auto auto" || !/^(0%|0px) (0%|0px)$/.test(place2)) return null;
-  const sideways = /gradient\(\s*(to\s+(left|right)\s*,|(90|270|-90)deg)/.test(value);
-  const span = sideways ? box.w : box.h;
-  const text3 = value.replace(/calc\(\s*(-?[\d.]+)%\s*([+-])\s*([\d.]+)px\s*\)/g, (_, share, sign, px2) => `${span * Number(share) / 100 + (sign === "-" ? -1 : 1) * Number(px2)}px`);
-  if (text3.includes("calc(")) return null;
-  const image = parseImage(text3, style.color);
-  return image && image.kind !== "url" ? image : null;
-}
-var maskScratch = [];
-var maskDepth = 0;
-function paintMasked(ctx, box, mask, paint) {
-  const matrix = ctx.getTransform();
-  const left2 = Math.max(0, Math.floor(box.x * matrix.a + matrix.e));
-  const top = Math.max(0, Math.floor(box.y * matrix.d + matrix.f));
-  const w = Math.min(ctx.canvas.width, Math.ceil((box.x + box.w) * matrix.a + matrix.e)) - left2;
-  const h = Math.min(ctx.canvas.height, Math.ceil((box.y + box.h) * matrix.d + matrix.f)) - top;
-  if (w < 1 || h < 1) return;
-  const pair = maskScratch[maskDepth] ??= [document.createElement("canvas"), document.createElement("canvas")];
-  const contexts = pair.map((canvas) => {
-    canvas.width = w;
-    canvas.height = h;
-    return canvas.getContext("2d");
-  });
-  const [before, after] = contexts;
-  if (!before || !after) return void paint();
-  before.drawImage(ctx.canvas, left2, top, w, h, 0, 0, w, h);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(box.x, box.y, box.w, box.h);
-  ctx.clip();
-  maskDepth++;
-  try {
-    paint();
-  } finally {
-    maskDepth--;
-    ctx.restore();
-  }
-  after.drawImage(ctx.canvas, left2, top, w, h, 0, 0, w, h);
-  try {
-    for (const [side, mode] of [
-      [before, "destination-out"],
-      [after, "destination-in"]
-    ]) {
-      side.globalCompositeOperation = mode;
-      side.setTransform(matrix.a, 0, 0, matrix.d, matrix.e - left2 + box.x * matrix.a, matrix.f - top + box.y * matrix.d);
-      fillGradient(side, mask, box.w, box.h);
-      side.setTransform(1, 0, 0, 1, 0, 0);
-      side.globalCompositeOperation = "source-over";
-    }
-  } catch {
-    return;
-  }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.filter = "none";
-  ctx.clearRect(left2, top, w, h);
-  ctx.drawImage(pair[0], left2, top);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.drawImage(pair[1], left2, top);
-  ctx.restore();
-}
-function layerOf(style, inFlexOrGrid) {
-  const positioned = style.position !== "static";
-  const z = (positioned || inFlexOrGrid) && style.zIndex !== "auto" ? parseInt(style.zIndex, 10) || 0 : 0;
-  if (z) return [z < 0 ? 0 : 3, z];
-  const stacks = positioned || style.opacity !== "1" || style.transform !== "none" || style.filter !== "none" || style.isolation === "isolate" || (style.backdropFilter || "none") !== "none";
-  return [stacks ? 2 : 1, 0];
-}
-function clipShape(value, box) {
-  if (!value || value === "none") return null;
-  const path = /^path\((?:[a-z-]+\s*,\s*)?["'](.*)["']\)$/s.exec(value);
-  if (path) {
-    const shape2 = new Path2D();
-    shape2.addPath(new Path2D(path[1]), new DOMMatrix().translate(box.x, box.y));
-    return shape2;
-  }
-  const inset = /^inset\((.*)\)$/s.exec(value);
-  if (!inset) return null;
-  const [sides, round = ""] = inset[1].split(/\s+round\s+/);
-  const length = (token, of) => token.endsWith("%") ? parseFloat(token) / 100 * of : parseFloat(token) || 0;
-  const t = sides.trim().split(/\s+/);
-  const top = length(t[0], box.h);
-  const right = length(t[1] ?? t[0], box.w);
-  const bottom = length(t[2] ?? t[0], box.h);
-  const left2 = length(t[3] ?? t[1] ?? t[0], box.w);
-  const w = Math.max(0, box.w - left2 - right);
-  const h = Math.max(0, box.h - top - bottom);
-  const shape = new Path2D();
-  shape.roundRect(box.x + left2, box.y + top, w, h, Math.min(round ? length(round.trim().split(/\s+/)[0], Math.min(w, h)) : 0, w / 2, h / 2));
-  return shape;
-}
-var SIDES = ["Top", "Right", "Bottom", "Left"];
-var past = (p, q) => [2 * p[0] - q[0], 2 * p[1] - q[1]];
-var isEmpty = (rect) => rect.width <= 0 || rect.height <= 0 || rect.width <= 1 && rect.height <= 1;
-var locale;
-function localeOf(lang) {
-  if (locale?.of === lang) return locale.is;
-  let is;
-  try {
-    is = Intl.getCanonicalLocales(lang)[0];
-  } catch {
-  }
-  locale = { of: lang, is };
-  return is;
-}
-function drawDom(ctx, root, options) {
-  const { origin, region, pinnedIn, skip, onStale, cacheKey = document.documentElement.className, found } = options;
-  const originX = origin.left;
-  const originY = origin.top;
-  const deferred = [];
-  const intersects = (rect) => !region || rect.right > region.left && rect.left < region.right && rect.bottom > region.top && rect.top < region.bottom;
-  const lang = localeOf(document.documentElement.lang);
-  const range = document.createRange();
-  const walk2 = (element, parentOpacity, isDeferred = false, style = getComputedStyle(element), measured) => {
-    if (skip?.(element)) return;
-    if (style.display === "none" || style.visibility === "hidden") return;
-    const opacity = parentOpacity * Number(style.opacity);
-    if (opacity < 0.01) return;
-    if (!isDeferred && element !== root && (style.position === "fixed" || style.position === "sticky")) {
-      deferred.push({ element, opacity: parentOpacity });
-      found?.pinned.push(element);
-      return;
-    }
-    const drawChildren = () => {
-      const inFlexOrGrid = /flex|grid/.test(style.display);
-      const children = [];
-      if (style.contentVisibility === "hidden") return;
-      const summary = element instanceof HTMLDetailsElement && !element.open ? element.querySelector(":scope > summary") : void 0;
-      for (const node of element.childNodes) {
-        if (summary !== void 0 && node !== summary) continue;
-        if (!(node instanceof Element)) {
-          children.push({ node, childStyle: null, layer: 1, z: 0 });
-          continue;
-        }
-        const childStyle = getComputedStyle(node);
-        let rect2;
-        if (childStyle.position !== "fixed" && childStyle.position !== "sticky" && childStyle.display !== "contents") {
-          rect2 = node.getBoundingClientRect();
-          if (isEmpty(rect2) || !intersects(rect2)) continue;
-        }
-        const [layer, z] = layerOf(childStyle, inFlexOrGrid);
-        children.push({ node, childStyle, layer, z, rect: rect2 });
-      }
-      children.sort((a, b) => a.layer - b.layer || a.z - b.z);
-      for (const { node, childStyle, rect: rect2 } of children) {
-        if (childStyle) walk2(node, opacity, false, childStyle, rect2);
-        else if (node.nodeType === Node.TEXT_NODE) {
-          ctx.globalAlpha = opacity;
-          drawText(ctx, node, style, originX, originY, lang, intersects, range);
-        }
-      }
-    };
-    if (style.display === "contents") {
-      drawChildren();
-      return;
-    }
-    const rect = measured ?? element.getBoundingClientRect();
-    if (isEmpty(rect) || !intersects(rect)) return;
-    if (found) {
-      if (isDeferred) found.touched = true;
-      else if (!found.loose) {
-        const inline = element.style;
-        found.loose = style.animationName !== "none" || style.backgroundImage !== "none" && style.backgroundAttachment.includes("fixed") || !!inline && !!(inline.transform || inline.translate || inline.rotate || inline.scale);
-      }
-    }
-    const box = { x: rect.left - originX, y: rect.top - originY, w: rect.width, h: rect.height };
-    const shape = clipShape(style.clipPath, box);
-    if (shape) {
-      ctx.save();
-      ctx.clip(shape);
-    }
-    try {
-      const mask = maskOf(style, box);
-      if (mask) paintMasked(ctx, box, mask, () => paintBox(element, style, rect, box, opacity, drawChildren));
-      else paintBox(element, style, rect, box, opacity, drawChildren);
-    } finally {
-      if (shape) ctx.restore();
-    }
-  };
-  const paintBox = (element, style, rect, box, opacity, drawChildren) => {
-    const radius = radiusOf(style, rect.width, rect.height);
-    const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter);
-    if (backdropBlur) blurBackdrop(ctx, box, radius, Number(backdropBlur[1]));
-    ctx.globalAlpha = opacity;
-    const hasBox = style.backgroundClip !== "text";
-    if (hasBox && isVisibleColor2(style.backgroundColor)) {
-      ctx.beginPath();
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-      ctx.fillStyle = style.backgroundColor;
-      ctx.fill();
-    }
-    if (hasBox && style.backgroundImage !== "none") {
-      const bounds = { ...box };
-      if (region) {
-        bounds.x = Math.max(box.x, region.left - originX);
-        bounds.y = Math.max(box.y, region.top - originY);
-        bounds.w = Math.min(box.x + box.w, region.right - originX) - bounds.x;
-        bounds.h = Math.min(box.y + box.h, region.bottom - originY) - bounds.y;
-      }
-      const area = style.backgroundAttachment.includes("fixed") ? { x: -originX, y: -originY, w: innerWidth, h: innerHeight } : box;
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-      ctx.clip();
-      paintBackgrounds(ctx, style, area, bounds, onStale);
-      ctx.restore();
-    }
-    if (style.borderWidth !== "0px") {
-      const sides = SIDES.map((side) => ({ width: parseFloat(style[`border${side}Width`]) || 0, line: style[`border${side}Style`], color: style[`border${side}Color`] }));
-      const [top, right, bottom, left2] = sides.map((side) => side.width);
-      const even = sides.every((side) => side.width === top && side.line === sides[0].line && side.color === sides[0].color);
-      const outer = [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
-      const inner = [[box.x + left2, box.y + top], [box.x + box.w - right, box.y + top], [box.x + box.w - right, box.y + box.h - bottom], [box.x + left2, box.y + box.h - bottom]];
-      sides.forEach(({ width, line, color }, i) => {
-        if (!(width > 0) || line === "none" || !isVisibleColor2(color) || even && i > 0) return;
-        ctx.save();
-        ctx.beginPath();
-        if (even) ctx.roundRect(box.x + width / 2, box.y + width / 2, box.w - width, box.h - width, insetRadius(radius, width / 2));
-        else {
-          const [a, b, c, d] = [outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i]];
-          if (isRounded(radius)) {
-            ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-            ctx.clip();
-            ctx.beginPath();
-          }
-          for (const [x, y] of [past(a, d), past(b, c), past(c, b), past(d, a)]) ctx.lineTo(x, y);
-          ctx.clip();
-          ctx.beginPath();
-          const from = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2];
-          const to = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
-          ctx.moveTo(...past(from, to));
-          ctx.lineTo(...past(to, from));
-        }
-        ctx.lineWidth = width;
-        ctx.strokeStyle = color;
-        ctx.setLineDash(line === "dashed" ? [4, 3] : []);
-        ctx.stroke();
-        ctx.restore();
-      });
-    }
-    if (element instanceof SVGSVGElement) {
-      drawSvg(ctx, element, style.color, box, onStale, cacheKey);
-      return;
-    }
-    if (element instanceof HTMLCanvasElement) {
-      if (element.width && element.height && isClean(element)) ctx.drawImage(element, box.x, box.y, box.w, box.h);
-      return;
-    }
-    if (element instanceof HTMLImageElement) {
-      const src = element.currentSrc || element.src;
-      if (!src) return;
-      const image = element.complete && element.naturalWidth && isClean(element, src) ? element : imageCopy(src);
-      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style);
-      return;
-    }
-    if (element instanceof HTMLVideoElement) {
-      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, radius, style);
-      return;
-    }
-    const clips = element !== root && style.overflow !== "visible" && element !== document.body && element !== document.documentElement;
-    if (clips) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-      ctx.clip();
-    }
-    drawChildren();
-    if (clips) ctx.restore();
-  };
-  walk2(root, 1);
-  for (let i = 0; i < deferred.length; i++) {
-    if (pinnedIn) {
-      const rect = deferred[i].element.getBoundingClientRect();
-      if (!(rect.right > pinnedIn.left && rect.left < pinnedIn.right && rect.bottom > pinnedIn.top && rect.top < pinnedIn.bottom)) continue;
-    }
-    walk2(deferred[i].element, deferred[i].opacity, true);
-  }
-  ctx.globalAlpha = 1;
-}
-function drawAround(ctx, root, box, reach, options) {
-  drawDom(ctx, root, {
-    ...options,
-    origin: box,
-    region: { left: box.left - reach, top: box.top - reach, right: box.left + box.width + reach, bottom: box.top + box.height + reach }
-  });
-}
-
 // js/glass-layer.ts
+init_dom_snapshot();
 init_engine();
 var PRESS_SCALE = 1.08;
 var HOVER_SCALE = 1.04;
@@ -5283,6 +5382,7 @@ function listenAccordions() {
 init_engine();
 
 // js/carousel-effect.ts
+init_dom_snapshot();
 var CAROUSEL = {
   /** A slide one whole step from the middle: its scale and its opacity. Further ones stay there. */
   scale: 0.9,
@@ -5419,7 +5519,8 @@ float m=clamp((min(left,right)-uDepth)/max(uMeet-uDepth,1.),0.,1.);
 c*=(1.-m)/max(1.-c.a*m,1e-4);
 o=c;}`;
 var BEND_UNIFORMS = ["uOrigin", "uWindow", "uAtlas", "uCell", "uRatio", "uCanvas", "uDepth", "uMeet", "uPush", "uReach", "uSwell", "uSwellReach", "uBow", "uSplit", "uTurn", "uCols", "uCount", "uBox", "uLook"];
-function buildBend(gl) {
+function linkBend(gl) {
+  gl.getExtension("KHR_parallel_shader_compile");
   const program2 = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, BEND_VERTEX],
@@ -5432,7 +5533,13 @@ function buildBend(gl) {
     gl.attachShader(program2, shader);
     gl.deleteShader(shader);
   }
+  gl.bindAttribLocation(program2, 0, "p");
   gl.linkProgram(program2);
+  return program2;
+}
+function buildBend(gl, program2) {
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  if (parallel && !gl.getProgramParameter(program2, parallel.COMPLETION_STATUS_KHR)) return void 0;
   if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
     gl.deleteProgram(program2);
     return null;
@@ -5442,8 +5549,7 @@ function buildBend(gl) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
-  gl.bindAttribLocation(program2, 0, "p");
-  gl.vertexAttribPointer(gl.getAttribLocation(program2, "p"), 2, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -5461,12 +5567,12 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
   if (!pen) return null;
   const sides = [];
   const free = () => {
-    for (const { canvas, gl, made } of sides) {
+    for (const { canvas, gl, made, program: program2 } of sides) {
       if (made) {
         gl.deleteProgram(made.program);
         gl.deleteBuffer(made.buffer);
         gl.deleteTexture(made.texture);
-      }
+      } else if (program2) gl.deleteProgram(program2);
       if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
     }
   };
@@ -5477,9 +5583,9 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
       return null;
     }
     canvas.addEventListener("webglcontextlost", handBack);
-    const made = gl.isContextLost() ? null : buildBend(gl);
-    sides.push({ canvas, gl, made, version: -1 });
-    if (!made && !gl.isContextLost()) {
+    const program2 = gl.isContextLost() ? null : linkBend(gl);
+    sides.push({ canvas, gl, program: program2, made: program2 ? void 0 : null, version: -1 });
+    if (!program2 && !gl.isContextLost()) {
       free();
       return null;
     }
@@ -5538,7 +5644,8 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
   const back = () => {
     for (const side of sides) {
       if (side.made || side.gl.isContextLost()) continue;
-      side.made = buildBend(side.gl);
+      side.program = linkBend(side.gl);
+      side.made = side.program ? void 0 : null;
       side.version = -1;
     }
     stale = true;
@@ -5548,7 +5655,14 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
     canvas.addEventListener("webglcontextlost", gone);
     canvas.addEventListener("webglcontextrestored", back);
   }
+  let linking = 0;
   const paint = (items, slides3) => {
+    for (const side of sides) if (side.made === void 0 && side.program) side.made = buildBend(side.gl, side.program);
+    if (!dead && !linking && sides.some((side) => side.made === void 0))
+      linking = requestAnimationFrame(() => {
+        linking = 0;
+        if (!dead) again();
+      });
     if (dead || sides.some((side) => !side.made)) return false;
     if (!items.length || items.length > BENT) return false;
     const box = viewport.getBoundingClientRect();
@@ -5831,6 +5945,7 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
 }
 
 // js/carousel.ts
+init_dom_snapshot();
 var ROOT2 = "ui-carousel[data-glass-carousel]";
 var COLUMN = "[data-glass-carousel-arrives]";
 var PLAY = "[data-glass-carousel-play]";
@@ -6148,6 +6263,7 @@ function syncCarousel(root) {
     bound.handle = null;
     cancelAnimationFrame(bound.later);
     const b = bound;
+    for (const c of canvases) KNOWN_CLEAN.add(c);
     if (viewport && content && frame)
       b.later = requestAnimationFrame(() => {
         b.later = 0;
@@ -6947,6 +7063,7 @@ function pressedLens(press, rest, lens, frostAtRest, o = sliderOptics) {
 }
 
 // js/controls.ts
+init_dom_snapshot();
 var SWITCH = "canvas[data-glass-switch]";
 var CHECKBOX = "canvas[data-glass-checkbox]";
 var RANGE = "canvas[data-glass-range]";
@@ -6982,6 +7099,7 @@ var text = (c, name) => {
 var oneOf = (v, of, fallback) => of.includes(v) ? v : fallback;
 var disabledOf = (el) => el.hasAttribute("data-disabled");
 function glassCanvas(canvas, spec) {
+  KNOWN_CLEAN.add(canvas);
   let disposed = false;
   let handle = null;
   Promise.resolve().then(() => (init_runtime(), runtime_exports)).then(({ getGlassRuntime: getGlassRuntime2 }) => getGlassRuntime2()).then((runtime2) => runtime2.createView(canvas, spec)).then((view) => {
@@ -7889,6 +8007,7 @@ function attachedLayers() {
 }
 
 // js/popup-morph.ts
+init_dom_snapshot();
 init_engine();
 var DESIGN_HEIGHT2 = 120;
 var TINT = 0.6;
@@ -9637,6 +9756,7 @@ function revealsIn(node, into) {
 }
 
 // js/slide-effect.ts
+init_dom_snapshot();
 init_engine();
 var OPTION_UNITS = 80;
 var FLICK2 = { speed: 0.6, from: 0.5, window: 80 };
@@ -10418,9 +10538,11 @@ function wakeSlide(el) {
 }
 
 // vendor/liquid-glass/glass-sweep.ts
+init_dom_snapshot();
 init_engine();
 
 // vendor/liquid-glass/glass-gather.ts
+init_dom_snapshot();
 init_engine();
 var GATHER = {
   span: 420,
@@ -13799,6 +13921,7 @@ function syncToaster(el) {
 var TOASTER_ATTRIBUTES = ["side", "align", "data-glass-toast-head", "data-glass-toast-expanded", "data-glass-toast-offset", "data-glass-toast-gather", "data-glass-toast-tint", "data-glass-toast-blur"];
 
 // js/badge.ts
+init_dom_snapshot();
 init_engine();
 var OPTION_UNITS2 = 80;
 var OPTICS2 = OPTION_UNITS2 * 1.35 / 120;
@@ -14000,6 +14123,7 @@ function attachBadge(canvas, { children, dotColor, speed, tint }) {
 }
 
 // js/lens.ts
+init_dom_snapshot();
 init_engine();
 var OPTION_UNITS3 = 80;
 var OPTICS3 = OPTION_UNITS3 * 1.35 / 120;

@@ -174,8 +174,10 @@ export type Bent = { x: number; y: number; w: number; h: number; scale: number; 
 /** What the shader is handed at every draw, by name: each one's place in the program is looked up once. */
 const BEND_UNIFORMS = ['uOrigin', 'uWindow', 'uAtlas', 'uCell', 'uRatio', 'uCanvas', 'uDepth', 'uMeet', 'uPush', 'uReach', 'uSwell', 'uSwellReach', 'uBow', 'uSplit', 'uTurn', 'uCols', 'uCount', 'uBox', 'uLook'] as const
 
-/** One end's program, and the texture the slides' pictures go to, on that end's context. */
-function buildBend(gl: WebGL2RenderingContext) {
+/** Starts linking one end's program, on that end's context (see `buildBend`). (gleass) */
+function linkBend(gl: WebGL2RenderingContext) {
+  // (Asked for before anything compiles.)
+  gl.getExtension('KHR_parallel_shader_compile')
   const program = gl.createProgram()
   for (const [type, source] of [
     [gl.VERTEX_SHADER, BEND_VERTEX],
@@ -189,7 +191,16 @@ function buildBend(gl: WebGL2RenderingContext) {
     // (It goes with the program.)
     gl.deleteShader(shader)
   }
+  // (Its one input is bound before it links: asking where it is waits for the link.)
+  gl.bindAttribLocation(program, 0, 'p')
   gl.linkProgram(program)
+  return program
+}
+
+/** One end's program once it has linked (`linkBend`), and the texture the slides' pictures go to, on that end's context: undefined while it links (asked without waiting for it), null if it did not link. (gleass) */
+function buildBend(gl: WebGL2RenderingContext, program: WebGLProgram) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return undefined
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     gl.deleteProgram(program)
     return null
@@ -199,8 +210,7 @@ function buildBend(gl: WebGL2RenderingContext) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
   gl.enableVertexAttribArray(0)
-  gl.bindAttribLocation(program, 0, 'p')
-  gl.vertexAttribPointer(gl.getAttribLocation(program, 'p'), 2, gl.FLOAT, false, 0, 0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   const texture = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
@@ -226,15 +236,15 @@ export function createBend(frame: HTMLElement, viewport: HTMLElement, canvases: 
   const sheet = document.createElement('canvas')
   const pen = sheet.getContext('2d')
   if (!pen) return null
-  const sides: { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; made: ReturnType<typeof buildBend>; version: number }[] = []
+  const sides: { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; program: WebGLProgram | null; made: ReturnType<typeof buildBend>; version: number }[] = []
   /** Gives back what an end holds. The canvases are the page's: one that has left the page gives its context back too, since a page may only hold so many. One that stays (the carousel is only bound again) keeps it, because a canvas whose context was given back never gets another, and the glass would be gone until the page is loaded again. */
   const free = () => {
-    for (const { canvas, gl, made } of sides) {
+    for (const { canvas, gl, made, program } of sides) {
       if (made) {
         gl.deleteProgram(made.program)
         gl.deleteBuffer(made.buffer)
         gl.deleteTexture(made.texture)
-      }
+      } else if (program) gl.deleteProgram(program)
       if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   }
@@ -246,9 +256,9 @@ export function createBend(frame: HTMLElement, viewport: HTMLElement, canvases: 
     }
     canvas.addEventListener('webglcontextlost', handBack)
     // (A context the browser has taken is waited for; a shader that does not build is no glass.)
-    const made = gl.isContextLost() ? null : buildBend(gl)
-    sides.push({ canvas, gl, made, version: -1 })
-    if (!made && !gl.isContextLost()) {
+    const program = gl.isContextLost() ? null : linkBend(gl)
+    sides.push({ canvas, gl, program, made: program ? undefined : null, version: -1 })
+    if (!program && !gl.isContextLost()) {
       free()
       return null
     }
@@ -320,7 +330,8 @@ export function createBend(frame: HTMLElement, viewport: HTMLElement, canvases: 
   const back = () => {
     for (const side of sides) {
       if (side.made || side.gl.isContextLost()) continue
-      side.made = buildBend(side.gl)
+      side.program = linkBend(side.gl)
+      side.made = side.program ? undefined : null
       side.version = -1
     }
     // (The sheet of pictures may have gone with it.)
@@ -332,7 +343,15 @@ export function createBend(frame: HTMLElement, viewport: HTMLElement, canvases: 
     canvas.addEventListener('webglcontextrestored', back)
   }
 
+  /** The frame asked for while an end's program links. */
+  let linking = 0
   const paint = (items: HTMLElement[], slides: Bent[]) => {
+    for (const side of sides) if (side.made === undefined && side.program) side.made = buildBend(side.gl, side.program)
+    if (!dead && !linking && sides.some((side) => side.made === undefined))
+      linking = requestAnimationFrame(() => {
+        linking = 0
+        if (!dead) again()
+      })
     if (dead || sides.some((side) => !side.made)) return false
     if (!items.length || items.length > BENT) return false
     const box = viewport.getBoundingClientRect()

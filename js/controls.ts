@@ -16,6 +16,7 @@
 import { drawTrack, roundRect, scaleOptics } from '../vendor/liquid-glass/controls/glass/draw'
 import { PRESS, pressedLens, saturate, sliderOptics, stepSpring, type Spring } from '../vendor/liquid-glass/controls/glass/physics'
 import type { GlassViewHandle, GlassViewSpec } from '../vendor/liquid-glass/controls/glass/runtime'
+import { KNOWN_CLEAN } from '../vendor/liquid-glass/dom-snapshot'
 
 const SWITCH = 'canvas[data-glass-switch]'
 const CHECKBOX = 'canvas[data-glass-checkbox]'
@@ -70,6 +71,9 @@ const disabledOf = (el: Element) => el.hasAttribute('data-disabled')
 
 /** useGlassCanvas: registers the canvas with the shared renderer, which reads the spec every frame. */
 function glassCanvas(canvas: HTMLCanvasElement, spec: () => GlassViewSpec) {
+  // It only ever shows what the renderer's WebGL drew, which is never tainted: a picture of the
+  // page draws it without reading it back first (KNOWN_CLEAN).
+  KNOWN_CLEAN.add(canvas)
   let disposed = false
   let handle: GlassViewHandle | null = null
   // The renderer is made once, when a control is first on the page.

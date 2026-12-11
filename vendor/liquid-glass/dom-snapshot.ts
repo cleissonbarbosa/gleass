@@ -85,6 +85,12 @@ function placeOf(position: string, freeX: number, freeY: number): [number, numbe
 
 // ── Sources: loading, and keeping the canvas readable ────────────────────────
 
+/**
+ * gleass: canvases known to be clean without trying them: the glass's own, which only ever show
+ * what WebGL drew (WebGL takes nothing that would taint it). Trying one reads it back on the CPU,
+ * which waits for everything the GPU still has to do: up to 30 ms each, as a page comes in.
+ */
+export const KNOWN_CLEAN = new WeakSet<HTMLCanvasElement>()
 const verdicts = new WeakMap<Drawable, { key: string; ok: boolean }>()
 
 /**
@@ -93,6 +99,7 @@ const verdicts = new WeakMap<Drawable, { key: string; ok: boolean }>()
  * tried once on a 1×1 canvas first. `key` is whatever makes it a different picture.
  */
 function isClean(source: Drawable, key = '') {
+  if (source instanceof HTMLCanvasElement && KNOWN_CLEAN.has(source)) return true
   const known = verdicts.get(source)
   if (known && known.key === key) return known.ok
   let ok = false
