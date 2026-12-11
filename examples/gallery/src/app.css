@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* The kit's classes live in the library's Gleam files: Tailwind has to read them too. */
+@source "../../../src";

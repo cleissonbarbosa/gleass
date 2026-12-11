@@ -1,0 +1,249 @@
+//// GlassButton: a button made of liquid glass. It swells under the pointer and
+//// grows when pressed; held and dragged away, it comes after the pointer,
+//// stretched like gel (`pull(False)` keeps it in its place).
+////
+//// ```gleam
+//// button.new()
+//// |> button.on_press(UserClickedStart)
+//// |> button.view([], [html.text("Get started")])
+////
+//// button.new()
+//// |> button.material(glass.Tinted)
+//// |> button.class("bg-sky-500 text-white")
+//// |> button.view([], [html.text("Save")])
+////
+//// // The glass on your own element (asChild in the original):
+//// button.new() |> button.view_as(html.a, [attribute.href("/docs")], [html.text("Docs")])
+//// ```
+////
+//// Clear glass bends the page behind it. Tinted glass takes its colour from the
+//// button's own CSS background, so you colour it with a normal class. The
+//// button itself is UI SDK's `<ui-button>` around a native `<button>`.
+
+import gleam/dynamic/decode
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/string
+import gleass/glass.{type Material, type Tempo, Clear, Tinted}
+import lustre/attribute.{type Attribute}
+import lustre/element.{type Element}
+import lustre/element/html
+import lustre/event
+
+pub type Size {
+  Sm
+  Md
+  Lg
+  Xl
+}
+
+pub type IconPosition {
+  IconStart
+  IconEnd
+}
+
+pub opaque type Button(msg) {
+  Button(
+    material: Material,
+    size: Size,
+    icon: Option(Element(msg)),
+    icon_position: IconPosition,
+    tint: Option(Float),
+    pull: Bool,
+    tempo: Option(Tempo),
+    class: String,
+    on_press: Option(msg),
+    disabled: Bool,
+  )
+}
+
+/// A clear, medium button.
+pub fn new() -> Button(msg) {
+  Button(
+    material: Clear,
+    size: Md,
+    icon: None,
+    icon_position: IconEnd,
+    tint: None,
+    pull: True,
+    tempo: None,
+    class: "",
+    on_press: None,
+    disabled: False,
+  )
+}
+
+/// Glass look. Default `Clear`.
+pub fn material(button: Button(msg), material: Material) -> Button(msg) {
+  Button(..button, material:)
+}
+
+pub fn size(button: Button(msg), size: Size) -> Button(msg) {
+  Button(..button, size:)
+}
+
+/// An icon element (an inline SVG), before or after the label.
+pub fn icon(
+  button: Button(msg),
+  icon: Element(msg),
+  position: IconPosition,
+) -> Button(msg) {
+  Button(..button, icon: Some(icon), icon_position: position)
+}
+
+/// Clear glass: how much tint covers the backdrop (0–1).
+pub fn tint(button: Button(msg), tint: Float) -> Button(msg) {
+  Button(..button, tint: Some(tint))
+}
+
+/// Hold and drag: the button follows the pointer a little way, stretches along
+/// the pull and swings back when let go. Default `True`.
+pub fn pull(button: Button(msg), pull: Bool) -> Button(msg) {
+  Button(..button, pull:)
+}
+
+pub fn tempo(button: Button(msg), tempo: Tempo) -> Button(msg) {
+  Button(..button, tempo: Some(tempo))
+}
+
+/// Classes of your own: a background for tinted glass, text colour, corners. A
+/// pill unless you bring your own corners: any `rounded-*` class given here
+/// replaces `rounded-full`. (Classes passed as attributes are merged too, but
+/// only these are read for corners.)
+pub fn class(button: Button(msg), class: String) -> Button(msg) {
+  Button(..button, class: string.trim(button.class <> " " <> class))
+}
+
+/// The message sent when the button is pressed (pointer, Enter or Space).
+pub fn on_press(button: Button(msg), msg: msg) -> Button(msg) {
+  Button(..button, on_press: Some(msg))
+}
+
+pub fn disabled(button: Button(msg), disabled: Bool) -> Button(msg) {
+  Button(..button, disabled:)
+}
+
+/// The button: `<ui-button>` around a native `<button>` that carries the
+/// glass. `attributes` go on the native button.
+pub fn view(
+  button: Button(msg),
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg) {
+  let behaviour =
+    [
+      case button.on_press {
+        Some(msg) -> Some(event.on("action", decode.success(msg)))
+        None -> None
+      },
+      case button.disabled {
+        True -> Some(attribute.disabled(True))
+        False -> None
+      },
+    ]
+    |> option.values
+  element.element("ui-button", behaviour, [
+    html.button(host(button, attributes), content(button, children)),
+  ])
+}
+
+/// The glass on your own element instead of a `<button>` (a link):
+/// `view_as(button, html.a, [attribute.href("/docs")], [html.text("Docs")])`.
+/// It has no UI SDK behaviour: it is your element, with the glass on it.
+pub fn view_as(
+  button: Button(msg),
+  render: fn(List(Attribute(msg)), List(Element(msg))) -> Element(msg),
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg) {
+  let press = case button.on_press {
+    Some(msg) -> [event.on_click(msg)]
+    None -> []
+  }
+  render(
+    list.append(host(button, attributes), press),
+    content(button, children),
+  )
+}
+
+fn host(
+  button: Button(msg),
+  attributes: List(Attribute(msg)),
+) -> List(Attribute(msg)) {
+  let tempo = case button.tempo {
+    Some(tempo) -> [glass.tempo(tempo)]
+    None -> []
+  }
+  [
+    glass.host(),
+    attribute.class(classes(button)),
+    ..list.append(tempo, attributes)
+  ]
+}
+
+/// The glass layer must be the host's first child.
+fn content(
+  button: Button(msg),
+  label: List(Element(msg)),
+) -> List(Element(msg)) {
+  let layer =
+    glass.layer()
+    |> glass.material(button.material)
+    |> glass.pull(button.pull)
+  let layer = case button.tint {
+    Some(tint) -> glass.tint(layer, tint)
+    None -> layer
+  }
+  let #(before, after) = case button.icon, button.icon_position {
+    Some(icon), IconStart -> #([icon], [])
+    Some(icon), IconEnd -> #([], [icon])
+    None, _ -> #([], [])
+  }
+  [glass.view(layer), ..list.flatten([before, label, after])]
+}
+
+fn classes(button: Button(msg)) -> String {
+  let corners = case has_corners(button.class) {
+    True -> ""
+    False -> "rounded-full"
+  }
+  [
+    "inline-flex shrink-0 cursor-pointer items-center justify-center",
+    corners,
+    "font-semibold whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0",
+    size_classes(button.size),
+    fallback(button.material),
+    button.class,
+  ]
+  |> list.filter(fn(part) { part != "" })
+  |> string.join(" ")
+}
+
+fn has_corners(class: String) -> Bool {
+  class
+  |> string.split(" ")
+  |> list.any(fn(name) {
+    string.starts_with(name, "rounded-")
+    || string.starts_with(name, "!rounded-")
+  })
+}
+
+fn size_classes(size: Size) -> String {
+  case size {
+    Sm -> "h-8 gap-1.5 px-4 text-[13px] [&_svg]:size-3.5"
+    Md -> "h-10 gap-2 px-5 text-sm [&_svg]:size-4"
+    Lg -> "h-12 gap-2 px-6 text-[15px] [&_svg]:size-[18px]"
+    Xl -> "h-16 gap-2.5 px-8 text-lg [&_svg]:size-5"
+  }
+}
+
+/// The look before the glass draws (first paint, and the permanent look
+/// without WebGL2). Text follows the glass's own tone once it draws, so it
+/// reads on any backdrop.
+fn fallback(material: Material) -> String {
+  case material {
+    Clear ->
+      "border border-black/10 bg-white/60 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+    Tinted -> ""
+  }
+}

@@ -1,6 +1,9 @@
 *.beam
 *.ez
 /build/
+/examples/gallery/build/
+/examples/gallery/manifest.toml
 erl_crash.dump
 node_modules/
 dist/
+.claude
