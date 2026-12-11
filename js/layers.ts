@@ -2,9 +2,9 @@
 //
 // The engine takes a glass's host to be its canvas's parent, so the canvas has to be the host's
 // own first child: a custom element wrapped around it would become the host. Lustre (or plain
-// HTML) renders the canvas itself; this module watches the document and calls `attachLayer`
-// when one comes in, `detach` when it leaves, and passes on changes to its `data-layer-*`
-// attributes the way GlassLayer's props were passed on in React:
+// HTML) renders the canvas itself; js/watch.ts sees it come and go and calls `syncLayer`, which
+// calls `attachLayer` when one comes in, `detach` when it leaves, and passes on changes to its
+// `data-layer-*` attributes the way GlassLayer's props were passed on in React:
 //
 //   - shape (material, backdrop, live, slack, except, trigger, disabled, swell, pull): read
 //     once; a change detaches and attaches again, as the effect's dependencies did.
@@ -15,7 +15,6 @@
 // Leave `style`, `width` and `height` of the canvas alone: the engine writes them.
 
 import {
-  GLASS_CSS,
   attachLayer,
   type GlassDroplet,
   type GlassMaterial,
@@ -39,7 +38,6 @@ type Attached = {
 }
 
 const attached = new Map<HTMLCanvasElement, Attached>()
-let started = false
 
 /** A boolean attribute: absent is `fallback`, `"false"` is false, anything else is true. */
 function flag(el: Element, name: string, fallback: boolean): boolean {
@@ -147,50 +145,19 @@ function sync(c: HTMLCanvasElement) {
   }
 }
 
-function canvasesIn(node: Node, into: Set<HTMLCanvasElement>) {
+export function layersIn(node: Node, into: Set<HTMLCanvasElement>) {
   if (!(node instanceof Element)) return
   if (node instanceof HTMLCanvasElement && node.hasAttribute('data-glass-layer')) into.add(node)
   for (const c of node.querySelectorAll<HTMLCanvasElement>(SELECTOR)) into.add(c)
 }
 
-/** Injects GLASS_CSS once, as `<GlassStyles />` did. */
-export function injectGlassStyles() {
-  if (typeof document === 'undefined' || document.querySelector('style[data-gleass]')) return
-  const style = document.createElement('style')
-  style.setAttribute('data-gleass', '')
-  // Before the first attach (and without WebGL2) the canvas takes no room and catches nothing.
-  style.textContent = `${GLASS_CSS}\n${SELECTOR}{position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}\n`
-  document.head.prepend(style)
-}
+/** The attributes of a layer's canvas that the watcher passes on (js/watch.ts). */
+export const LAYER_ATTRIBUTES = ['data-glass-layer', ...SHAPE, ...TUNE, PULSE]
 
-/**
- * Starts watching the document. Safe to call more than once and on the server (it does
- * nothing there). Call it before the first render, so the first frame already has its glass.
- */
-export function startGlassLayers() {
-  if (started || typeof document === 'undefined') return
-  started = true
-  injectGlassStyles()
-  for (const c of document.querySelectorAll<HTMLCanvasElement>(SELECTOR)) sync(c)
-  new MutationObserver((records) => {
-    const touched = new Set<HTMLCanvasElement>()
-    for (const r of records) {
-      if (r.type === 'attributes') {
-        if (r.target instanceof HTMLCanvasElement) touched.add(r.target)
-        continue
-      }
-      for (const n of r.addedNodes) canvasesIn(n, touched)
-      for (const n of r.removedNodes) canvasesIn(n, touched)
-    }
-    // (A node that was moved shows up as removed and added: it is judged once, where it ended up.)
-    for (const c of touched) sync(c)
-  }).observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['data-glass-layer', ...SHAPE, ...TUNE, PULSE],
-  })
-}
+/** Before the first attach (and without WebGL2) the canvas takes no room and catches nothing. */
+export const LAYER_CSS = `${SELECTOR}{position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}`
+
+export { sync as syncLayer }
 
 /** How many canvases have glass attached (for tests and the gallery). */
 export function attachedLayers(): number {

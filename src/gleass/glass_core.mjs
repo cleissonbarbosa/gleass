@@ -26,7 +26,7 @@ function splitTop(text2, separator) {
     }
   }
   parts.push(text2.slice(start));
-  return parts.map((part) => part.trim()).filter(Boolean);
+  return parts.map((part2) => part2.trim()).filter(Boolean);
 }
 var lengthOf = (token, span) => token.endsWith("%") ? span * parseFloat(token) / 100 : parseFloat(token) || 0;
 function along(token, free) {
@@ -1807,29 +1807,29 @@ function createEngine() {
     to.h = h;
     return true;
   };
-  const upload = (to, from, mipmapped, part) => {
+  const upload = (to, from, mipmapped, part2) => {
     const w = from.width;
     const h = from.height;
-    if (room(to, w, h, mipmapped)) part = null;
-    if (part && strip.ctx) {
-      const sw = Math.min(w, Math.max(strip.canvas.width, part.w));
-      const sh = Math.min(h, Math.max(strip.canvas.height, part.h));
+    if (room(to, w, h, mipmapped)) part2 = null;
+    if (part2 && strip.ctx) {
+      const sw = Math.min(w, Math.max(strip.canvas.width, part2.w));
+      const sh = Math.min(h, Math.max(strip.canvas.height, part2.h));
       if (strip.canvas.width !== sw || strip.canvas.height !== sh) {
         strip.canvas.width = sw;
         strip.canvas.height = sh;
       }
-      part = { x: Math.min(part.x, w - sw), y: Math.min(part.y, h - sh), w: sw, h: sh };
+      part2 = { x: Math.min(part2.x, w - sw), y: Math.min(part2.y, h - sh), w: sw, h: sh };
       const c = strip.ctx;
       c.globalCompositeOperation = "copy";
       c.imageSmoothingEnabled = false;
-      c.drawImage(from, part.x, part.y, part.w, part.h, 0, 0, part.w, part.h);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, part.x, h - part.y - part.h, gl.RGBA, gl.UNSIGNED_BYTE, strip.canvas);
+      c.drawImage(from, part2.x, part2.y, part2.w, part2.h, 0, 0, part2.w, part2.h);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, part2.x, h - part2.y - part2.h, gl.RGBA, gl.UNSIGNED_BYTE, strip.canvas);
     } else {
-      part = null;
+      part2 = null;
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, from);
     }
     if (mipmapped) gl.generateMipmap(gl.TEXTURE_2D);
-    return part ?? null;
+    return part2 ?? null;
   };
   const back = layer();
   const front = layer();
@@ -2070,12 +2070,12 @@ function createEngine() {
     }
     return true;
   };
-  const stepLight = (v, dt, still) => {
+  const stepLight = (v, dt, still2) => {
     const s = lights.get(v);
     if (!s) return false;
     const held2 = s.press || s.key;
     const target = LIGHT.on && held2 ? LIGHT.press : 0;
-    if (still) {
+    if (still2) {
       const changed = s.glow.x !== target;
       s.glow.x = target;
       s.glow.v = 0;
@@ -2113,10 +2113,10 @@ function createEngine() {
     wake();
     return f;
   };
-  const stepFlash = (v, dt, still) => {
+  const stepFlash = (v, dt, still2) => {
     const f = flashes.get(v);
     if (!f) return false;
-    if (still) {
+    if (still2) {
       const changed = f.glow.x !== 0;
       f.glow.x = f.glow.v = f.spread.x = f.spread.v = f.hold = 0;
       return changed;
@@ -2152,7 +2152,7 @@ function createEngine() {
     p.by = null;
     v.held = false;
   };
-  const stepPull = (v, dt, still) => {
+  const stepPull = (v, dt, still2) => {
     const p = pulls.get(v);
     if (!p && v.grow === void 0) return false;
     const host = hostOf(v);
@@ -2162,7 +2162,7 @@ function createEngine() {
     let sx = 1;
     let sy = 1;
     let moving = false;
-    if (still) {
+    if (still2) {
       s.x.x = s.x.v = s.y.x = s.y.v = s.driftX = s.driftY = 0;
     } else if (s.by || s.x.x !== 0 || s.y.x !== 0 || s.x.v !== 0 || s.y.v !== 0 || s.driftX !== 0 || s.driftY !== 0) {
       const w = Math.max(host.offsetWidth, 1);
@@ -2249,7 +2249,7 @@ function createEngine() {
   const nears = /* @__PURE__ */ new Map();
   let shownButtons = /* @__PURE__ */ new Set();
   let meltsChanged = false;
-  const measure = (v, m) => {
+  const measure2 = (v, m) => {
     const host = hostOf(v);
     if (!host || !m || m.width < 2 || m.height < 2) return null;
     const g = m.scale && m.scale > 0 ? m.scale : 1;
@@ -2306,7 +2306,7 @@ function createEngine() {
       showing.add(v);
       let m = lensOf.get(v);
       if (m === void 0) lensOf.set(v, m = v.lens(false));
-      const at = measure(v, m);
+      const at = measure2(v, m);
       if (at) pool.push(at);
     }
     shownButtons = showing;
@@ -2372,7 +2372,7 @@ function createEngine() {
     const [y, h] = span(m.cy - s * hy - push, m.cy + s * hy + push, devH);
     return w * h < PART.most * devW * devH ? { x, y, w, h } : null;
   };
-  const holds = (held2, part) => !held2 || !!part && held2.x <= part.x && held2.y <= part.y && held2.x + held2.w >= part.x + part.w && held2.y + held2.h >= part.y + part.h;
+  const holds = (held2, part2) => !held2 || !!part2 && held2.x <= part2.x && held2.y <= part2.y && held2.x + held2.w >= part2.x + part2.w && held2.y + held2.h >= part2.y + part2.h;
   const SHOWN = { pad: 3, most: 0.85 };
   const shownOf = (m, dpr, devW, devH, melted, halo) => {
     if (melted || halo || m.blob || m.droplet && m.droplet.r > 0 || m.droplets?.length) return null;
@@ -2433,13 +2433,13 @@ function createEngine() {
     let layers;
     const fronted = !!r && r.paint.length > 1;
     const skip = backSkipOf(m, dpr);
-    const part = r?.part ? partOf(v, m, dpr, devW, devH, skip) : null;
+    const part2 = r?.part ? partOf(v, m, dpr, devW, devH, skip) : null;
     if (r) {
       p = painted.get(v);
       if (!p) painted.set(v, p = { back: { tex: null, w: 0, h: 0 }, front: { tex: null, w: 0, h: 0 }, w: 0, h: 0, skip: 0, at: 0, held: null, near: -Infinity });
       const now = performance.now();
       const sized2 = p.w === devW && p.h === devH && p.skip === skip;
-      const held2 = holds(p.held, part);
+      const held2 = holds(p.held, part2);
       if (pointer.active && Math.abs(pointer.x - m.screenX) <= m.width / 2 + POINTER_NEAR.reach && Math.abs(pointer.y - m.screenY) <= m.height / 2 + POINTER_NEAR.reach) p.near = now;
       const away = lightOnly && now - p.near > POINTER_NEAR.after;
       fresh = !repaint && sized2 && held2 && (kept || away || now - p.at < REPAINT_EVERY);
@@ -2714,7 +2714,7 @@ function createEngine() {
     }
     gl.viewport(0, 0, devW, devH);
     gl.activeTexture(gl.TEXTURE0);
-    if (p && layers) p.held = upload(p.back, layers.back.canvas, true, part);
+    if (p && layers) p.held = upload(p.back, layers.back.canvas, true, part2);
     else gl.bindTexture(gl.TEXTURE_2D, p?.back.tex ?? blank.back);
     gl.activeTexture(gl.TEXTURE1);
     if (p && layers?.front && fronted) upload(p.front, layers.front.canvas, false);
@@ -2801,8 +2801,8 @@ function createEngine() {
     if (dead) return;
     const dt = last ? Math.min((now - last) / 1e3, 1 / 30) : 1 / 60;
     last = now;
-    const still = reduced.matches;
-    const target = pointer.active && !still ? 1 : 0;
+    const still2 = reduced.matches;
+    const target = pointer.active && !still2 ? 1 : 0;
     const before = pointer.mix;
     pointer.mix += (target - pointer.mix) * Math.min(1, dt * 6);
     if (Math.abs(pointer.mix - target) < 2e-3) pointer.mix = target;
@@ -2825,11 +2825,11 @@ function createEngine() {
     let regroup = meltsChanged;
     meltsChanged = false;
     for (const v of views) {
-      const stepped = v.step(dt, still);
-      const pulled = stepPull(v, dt, still);
+      const stepped = v.step(dt, still2);
+      const pulled = stepPull(v, dt, still2);
       const moving = stepped || pulled;
-      const lit = stepLight(v, dt, still);
-      const flashing = stepFlash(v, dt, still);
+      const lit = stepLight(v, dt, still2);
+      const flashing = stepFlash(v, dt, still2);
       const glowing = lit || flashing;
       if (moving || glowing) running = busy = true;
       const melts = melting && v.button === true;
@@ -3278,7 +3278,7 @@ function followGlass(root) {
   if (!engine2 || followed.has(root)) return;
   followed.add(root);
   const placed = /* @__PURE__ */ new Map();
-  let still = 0;
+  let still2 = 0;
   engine2.drive((dt) => {
     let moved = false;
     const hosts = root.querySelectorAll("[data-glass-host]");
@@ -3290,8 +3290,8 @@ function followGlass(root) {
       el.dispatchEvent(new Event("glass-measure"));
       moved = true;
     }
-    still = moved ? 0 : still + dt;
-    if (still < 0.25 && root.isConnected) return true;
+    still2 = moved ? 0 : still2 + dt;
+    if (still2 < 0.25 && root.isConnected) return true;
     followed.delete(root);
     return false;
   });
@@ -3423,8 +3423,8 @@ function attachLayer(canvas, shape, opts) {
     // A button is pulled after the pointer that holds it (PULL); glass that holds still (a card) is not.
     pull: pull && swell,
     grow: 1,
-    step: (dt, still) => {
-      if (still) {
+    step: (dt, still2) => {
+      if (still2) {
         press.x = growX.x = growY.x = press.v = growX.v = growY.v = 0;
         drop.x = hasDroplet && opts.droplet === "apart" ? 1 : 0;
         drop.v = 0;
@@ -3695,11 +3695,11 @@ function attachLayer(canvas, shape, opts) {
               const b = el.getBoundingClientRect();
               return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom;
             });
-            const still = scrollX === page.sx && scrollY === page.sy ? touching.every((el) => page.painted.includes(el)) : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom);
-            const rides = !live && still && page.size === `${target2.width}:${target2.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05;
+            const still2 = scrollX === page.sx && scrollY === page.sy ? touching.every((el) => page.painted.includes(el)) : page.rigid && !touching.length && !page.pins.some((b) => b.right > dx - padX && b.left < dx + w + padX && b.bottom > dy - padTop && b.top < dy + h + padBottom);
+            const rides = !live && still2 && page.size === `${target2.width}:${target2.height}` && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05;
             const at = back.getTransform();
             const moved = key !== page.key;
-            const holds = !live && page.ex + page.ey > 0 && still && at.a === page.a && at.d === page.d && dx - padX > page.box.left - 0.05 && dy - padTop > page.box.top - 0.05 && dx + w + padX < page.box.right + 0.05 && dy + h + padBottom < page.box.bottom + 0.05;
+            const holds = !live && page.ex + page.ey > 0 && still2 && at.a === page.a && at.d === page.d && dx - padX > page.box.left - 0.05 && dy - padTop > page.box.top - 0.05 && dx + w + padX < page.box.right + 0.05 && dy + h + padBottom < page.box.bottom + 0.05;
             const byScroll = page.scrolled;
             page.scrolled = false;
             if (page.near !== view.near) {
@@ -3926,7 +3926,6 @@ var SHAPE = ["material", "backdrop", "live", "slack", "except", "trigger", "disa
 var TUNE = ["droplet", "tint", "blur", "optics", "rest-height", "pulse-hold"].map((n) => `data-layer-${n}`);
 var PULSE2 = "data-layer-pulse";
 var attached = /* @__PURE__ */ new Map();
-var started = false;
 function flag(el, name, fallback) {
   const v = el.getAttribute(name);
   return v === null ? fallback : v !== "false";
@@ -4019,45 +4018,166 @@ function sync(c) {
     a.handle.pulse();
   }
 }
-function canvasesIn(node, into) {
+function layersIn(node, into) {
   if (!(node instanceof Element)) return;
   if (node instanceof HTMLCanvasElement && node.hasAttribute("data-glass-layer")) into.add(node);
   for (const c of node.querySelectorAll(SELECTOR)) into.add(c);
 }
+var LAYER_ATTRIBUTES = ["data-glass-layer", ...SHAPE, ...TUNE, PULSE2];
+var LAYER_CSS = `${SELECTOR}{position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}`;
+function attachedLayers() {
+  return attached.size;
+}
+
+// js/reveal.ts
+var REVEAL = "[data-glass-reveal]";
+var REVEAL_ATTRIBUTES = ["data-glass-reveal", "data-glass-shown"];
+var watched = /* @__PURE__ */ new Map();
+var part = (root, name) => root.querySelector(`:scope > [data-glass-reveal-${name}]`);
+var word = (root, keep) => part(root, keep ? "clip" : "face")?.querySelector(":scope > [data-glass-reveal-word]") ?? null;
+function write(root, w) {
+  const shown = root.getAttribute("data-glass-shown") === "true";
+  const wide = w.wide;
+  if (w.keep) {
+    const clip = part(root, "clip");
+    if (!clip) return;
+    const open = `max(var(--glass-open, 0), ${shown ? 1 : 0})`;
+    if (wide) {
+      clip.style.maxWidth = "";
+      clip.style.width = `calc(${wide.word}px * ${open})`;
+    } else {
+      clip.style.width = "";
+      clip.style.maxWidth = `calc(999px * ${open})`;
+    }
+    clip.style.opacity = open;
+    return;
+  }
+  root.style.width = wide ? `${shown ? wide.word : wide.icon}px` : "";
+  const face = part(root, "face");
+  const mark = part(root, "mark");
+  if (face) {
+    face.style.opacity = shown ? "1" : "0";
+    face.style.width = wide || shown ? "" : "0px";
+  }
+  if (mark) mark.style.opacity = shown ? "0" : "1";
+}
+function measure(root, w) {
+  const a = word(root, w.keep);
+  const b = w.keep ? null : part(root, "mark");
+  if (!a) return;
+  const wordWidth = parseFloat(getComputedStyle(a).width);
+  const icon = b ? parseFloat(getComputedStyle(b).width) : 0;
+  if (wordWidth > 0 && (icon > 0 || !b) && !(w.wide && w.wide.word === wordWidth && w.wide.icon === icon)) {
+    w.wide = { word: wordWidth, icon };
+    write(root, w);
+  }
+}
+function attach2(root) {
+  const keep = root.getAttribute("data-glass-reveal") === "keep";
+  const w = { keep, ro: new ResizeObserver(() => measure(root, w)) };
+  watched.set(root, w);
+  write(root, w);
+  measure(root, w);
+  const a = word(root, keep);
+  const b = keep ? null : part(root, "mark");
+  if (a) w.ro.observe(a);
+  if (b) w.ro.observe(b);
+}
+function detach2(root) {
+  const w = watched.get(root);
+  if (!w) return;
+  watched.delete(root);
+  w.ro.disconnect();
+}
+function syncReveal(root) {
+  const w = watched.get(root);
+  if (!root.isConnected || !root.matches(REVEAL)) return detach2(root);
+  if (!w) return attach2(root);
+  if (w.keep !== (root.getAttribute("data-glass-reveal") === "keep")) {
+    detach2(root);
+    return attach2(root);
+  }
+  write(root, w);
+}
+function revealsIn(node, into) {
+  if (!(node instanceof HTMLElement)) return;
+  if (node.matches(REVEAL)) into.add(node);
+  for (const r of node.querySelectorAll(REVEAL)) into.add(r);
+}
+
+// js/swap.ts
+var SWAP = "[data-glass-swap]";
+var SWAP_CSS = `${SWAP}{display:contents}
+[data-glass-still] [data-glass-letter],[data-glass-still][data-glass-in]{animation:none}`;
+function slotsIn(node, into) {
+  if (!(node instanceof Element)) return;
+  if (node.matches(SWAP)) into.add(node);
+  for (const slot of node.querySelectorAll(SWAP)) into.add(slot);
+}
+function still(slots) {
+  for (const slot of slots) {
+    if (!slot.isConnected) continue;
+    for (const face of slot.children) if (!face.hasAttribute("data-glass-still")) face.setAttribute("data-glass-still", "");
+  }
+}
+function scanSwaps(root) {
+  still(root.querySelectorAll(SWAP));
+}
+function swapMutations(records) {
+  const fresh = /* @__PURE__ */ new Set();
+  for (const r of records) for (const n of r.addedNodes) slotsIn(n, fresh);
+  still(fresh);
+}
+
+// js/watch.ts
+var started = false;
 function injectGlassStyles() {
   if (typeof document === "undefined" || document.querySelector("style[data-gleass]")) return;
   const style = document.createElement("style");
   style.setAttribute("data-gleass", "");
   style.textContent = `${GLASS_CSS}
-${SELECTOR}{position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}
+${LAYER_CSS}
+${SWAP_CSS}
 `;
   document.head.prepend(style);
 }
-function startGlassLayers() {
+function startGlass() {
   if (started || typeof document === "undefined") return;
   started = true;
   injectGlassStyles();
-  for (const c of document.querySelectorAll(SELECTOR)) sync(c);
+  const root = document.documentElement;
+  scanSwaps(root);
+  for (const r of root.querySelectorAll(REVEAL)) syncReveal(r);
+  const layers = /* @__PURE__ */ new Set();
+  layersIn(root, layers);
+  for (const c of layers) sync(c);
   new MutationObserver((records) => {
-    const touched = /* @__PURE__ */ new Set();
+    swapMutations(records);
+    const reveals = /* @__PURE__ */ new Set();
+    const canvases = /* @__PURE__ */ new Set();
     for (const r of records) {
       if (r.type === "attributes") {
-        if (r.target instanceof HTMLCanvasElement) touched.add(r.target);
+        if (r.target instanceof HTMLCanvasElement) canvases.add(r.target);
+        else if (r.target instanceof HTMLElement) reveals.add(r.target);
         continue;
       }
-      for (const n of r.addedNodes) canvasesIn(n, touched);
-      for (const n of r.removedNodes) canvasesIn(n, touched);
+      for (const n of r.addedNodes) {
+        revealsIn(n, reveals);
+        layersIn(n, canvases);
+      }
+      for (const n of r.removedNodes) {
+        revealsIn(n, reveals);
+        layersIn(n, canvases);
+      }
     }
-    for (const c of touched) sync(c);
-  }).observe(document.documentElement, {
+    for (const r of reveals) syncReveal(r);
+    for (const c of canvases) sync(c);
+  }).observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["data-glass-layer", ...SHAPE, ...TUNE, PULSE2]
+    attributeFilter: [...LAYER_ATTRIBUTES, ...REVEAL_ATTRIBUTES]
   });
-}
-function attachedLayers() {
-  return attached.size;
 }
 export {
   GLASS_CSS,
@@ -4069,6 +4189,6 @@ export {
   injectGlassStyles,
   lightGlass,
   setGlassTempo,
-  startGlassLayers,
+  startGlass,
   whenSettled
 };

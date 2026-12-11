@@ -22,9 +22,12 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/string
 import lustre/attribute.{type Attribute, attribute}
+import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import lustre/element/keyed
 
 /// `Clear`: transparent glass that bends the page behind it. `Tinted`: glass
 /// painted in the host's own CSS background colour, with light and shadow.
@@ -181,11 +184,211 @@ pub fn host() -> Attribute(msg) {
 
 /// The tempo of this glass and everything in it, over the page's.
 pub fn tempo(tempo: Tempo) -> Attribute(msg) {
-  attribute("data-glass-tempo", case tempo {
+  attribute("data-glass-tempo", tempo_name(tempo))
+}
+
+fn tempo_name(tempo: Tempo) -> String {
+  case tempo {
     Default -> "default"
     Quick -> "quick"
-  })
+  }
 }
+
+// SWAP ------------------------------------------------------------------------
+
+/// Text a glass button says, changing as it does in every glass button
+/// (GlassSwap): when it becomes something else, it comes in letter by letter,
+/// each letter out of a blur and the dark. Nothing plays for the text it first
+/// appears with. Screen readers hear the text once, as it is.
+///
+/// ```gleam
+/// button.view(button, [], [glass.swap_text("Saved")])
+/// ```
+pub fn swap_text(text: String) -> Element(msg) {
+  let letters =
+    text
+    |> string.to_graphemes
+    |> list.index_map(fn(char, i) {
+      html.span(
+        [
+          attribute("data-glass-letter", ""),
+          attribute.style("--glass-c", int.to_string(i)),
+        ],
+        [html.text(char)],
+      )
+    })
+  keyed.element("span", [attribute("data-glass-swap", "")], [
+    #("face:" <> text, html.span([attribute.aria_hidden(True)], letters)),
+    #(
+      "name:" <> text,
+      html.span([attribute.class("sr-only")], [html.text(text)]),
+    ),
+  ])
+}
+
+/// Anything else a glass button shows (an icon), changing as one piece that
+/// rises out of a soft blur (GlassSwap). `key` says what it is: give another
+/// key and the new content comes in. Nothing plays for what it first appears
+/// with.
+///
+/// ```gleam
+/// glass.swap(case playing { True -> "pause" False -> "play" }, icon)
+/// ```
+pub fn swap(key: String, content: Element(msg)) -> Element(msg) {
+  keyed.element("span", [attribute("data-glass-swap", "")], [
+    #(
+      key,
+      html.span(
+        [
+          attribute("data-glass-in", ""),
+          attribute.style("display", "inline-flex"),
+        ],
+        [content],
+      ),
+    ),
+  ])
+}
+
+// REVEAL ----------------------------------------------------------------------
+
+/// How a button changes between its icon and its word (`reveal`): 320 ms that
+/// begin as gently as they end. Put it on whatever else of the button changes
+/// with it, its padding: `"transition-[padding] " <> glass.reveal_transition`.
+pub const reveal_transition =
+  "duration-[320ms] ease-[cubic-bezier(0.4,0,0.6,1)] motion-reduce:transition-none"
+
+/// An icon that opens into its word, and back (GlassReveal). The button grows
+/// or shrinks to what it shows (the word is measured) and its far edge cuts
+/// the word; nothing slides.
+///
+/// - `keep: True`: the icon stays where it is and the word comes in beside it,
+///   out of nothing. `--glass-open: 1` on anything around it keeps the word
+///   shown whatever `shown` says (set it from a breakpoint).
+/// - `keep: False`: the word takes the icon's place; the two lie one over the
+///   other at the button's leading edge and fade through each other.
+///
+/// Glass beside a button that grows is pushed along: start `follow` on their
+/// common parent when `shown` changes.
+pub fn reveal(
+  word word: Element(msg),
+  shown shown: Bool,
+  keep keep: Bool,
+  icon icon: List(Element(msg)),
+) -> Element(msg) {
+  let state = [
+    attribute("data-glass-shown", case shown {
+      True -> "true"
+      False -> "false"
+    }),
+  ]
+  case keep {
+    True ->
+      html.span(
+        [
+          attribute("data-glass-reveal", "keep"),
+          attribute.class("inline-flex items-center"),
+          ..state
+        ],
+        list.append(icon, [
+          html.span(
+            [
+              attribute("data-glass-reveal-clip", ""),
+              attribute.aria_hidden(!shown),
+              attribute.class(
+                "block overflow-hidden [interpolate-size:numeric-only] transition-[width,opacity] duration-[320ms] ease-[cubic-bezier(0.4,0,0.6,1)] motion-reduce:transition-none",
+              ),
+            ],
+            [
+              // (The space between the icon and the word is the word's own, so it opens with it: `--glass-gap`, else half an em.)
+              html.span(
+                [
+                  attribute("data-glass-reveal-word", ""),
+                  attribute.class(
+                    "block w-max ps-[var(--glass-gap,0.5em)] whitespace-nowrap",
+                  ),
+                ],
+                [word],
+              ),
+            ],
+          ),
+        ]),
+      )
+    False -> {
+      let fade =
+        "col-start-1 row-start-1 transition-opacity duration-[320ms] ease-[cubic-bezier(0.4,0,0.6,1)] motion-reduce:transition-none"
+      html.span(
+        [
+          attribute("data-glass-reveal", "swap"),
+          attribute.class(
+            "relative grid items-center overflow-hidden [interpolate-size:numeric-only] transition-[width] duration-[320ms] ease-[cubic-bezier(0.4,0,0.6,1)] motion-reduce:transition-none",
+          ),
+          ..state
+        ],
+        [
+          html.span(
+            [
+              attribute("data-glass-reveal-face", ""),
+              attribute.aria_hidden(!shown),
+              attribute.class("block " <> fade),
+            ],
+            [
+              html.span(
+                [
+                  attribute("data-glass-reveal-word", ""),
+                  attribute.class("block w-max whitespace-nowrap"),
+                ],
+                [word],
+              ),
+            ],
+          ),
+          html.span(
+            [
+              attribute("data-glass-reveal-mark", ""),
+              attribute.aria_hidden(shown),
+              attribute.class(
+                "flex w-max items-center justify-self-start " <> fade,
+              ),
+            ],
+            icon,
+          ),
+        ],
+      )
+    }
+  }
+}
+
+// EFFECTS ---------------------------------------------------------------------
+
+/// Sets the page's tempo, for every glass that has no `tempo` of its own
+/// (`setGlassTempo`). It also marks `<html data-glass-tempo>`.
+pub fn set_tempo(tempo: Tempo) -> Effect(msg) {
+  effect.from(fn(_) { do_set_tempo(tempo_name(tempo)) })
+}
+
+/// Glass that CSS moves (a button that grows pushes the ones beside it) is told
+/// nothing: for as long as anything under the elements `selector` finds moves,
+/// every glass host in them is measured at the start of the engine's frame and
+/// drawn where it is on that same frame (`followGlass`). Return it from
+/// `update` when the move begins.
+pub fn follow(selector: String) -> Effect(msg) {
+  effect.before_paint(fn(_, _) { do_follow(selector) })
+}
+
+/// Lights the glass of the hosts `selector` finds once, at their centre, with
+/// no press behind it: for glass that has landed by itself (`lightGlass`). A
+/// button takes the light of a press, a surface the soft light of a choice.
+pub fn light(selector: String) -> Effect(msg) {
+  effect.before_paint(fn(_, _) { do_light(selector) })
+}
+
+@external(javascript, "./ffi.mjs", "set_tempo")
+fn do_set_tempo(tempo: String) -> Nil
+
+@external(javascript, "./ffi.mjs", "follow")
+fn do_follow(selector: String) -> Nil
+
+@external(javascript, "./ffi.mjs", "light")
+fn do_light(selector: String) -> Nil
 
 /// Only what differs from the defaults is written: the canvas says as little
 /// as it can, and an unchanged layer is never patched.

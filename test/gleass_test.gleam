@@ -100,3 +100,69 @@ pub fn view_as_puts_the_glass_on_your_element_test() {
     "<canvas aria-hidden=\"true\" data-glass-layer></canvas>Docs</a>",
   )
 }
+
+// GlassSwap: the face is keyed by the text, so new text is a new node (whose
+// letters come in); screen readers hear the text once.
+pub fn swap_text_keys_its_letters_by_the_text_test() {
+  let html = glass.swap_text("Oi") |> element.to_string
+
+  assert string.starts_with(html, "<span data-glass-swap>")
+  assert string.contains(
+    html,
+    "<span data-lustre-key=\"face:Oi\" aria-hidden=\"true\"><span data-glass-letter style=\"--glass-c:0;\">O</span><span data-glass-letter style=\"--glass-c:1;\">i</span></span>",
+  )
+  assert string.contains(
+    html,
+    "<span data-lustre-key=\"name:Oi\" class=\"sr-only\">Oi</span>",
+  )
+}
+
+pub fn swap_keys_its_content_by_the_given_key_test() {
+  assert glass.swap("play", html.text(">")) |> element.to_string
+    == "<span data-glass-swap><span data-lustre-key=\"play\" data-glass-in style=\"display:inline-flex;\">&gt;</span></span>"
+}
+
+// GlassReveal `keep`: the icon stays, the word's clip is what JS sizes.
+pub fn reveal_keep_puts_the_word_beside_the_icon_test() {
+  let html =
+    glass.reveal(word: html.text("Share"), shown: False, keep: True, icon: [
+      html.text("*"),
+    ])
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    " data-glass-reveal=\"keep\" data-glass-shown=\"false\">*<span aria-hidden=\"true\" ",
+  )
+  assert string.contains(html, " data-glass-reveal-clip><span ")
+  assert string.contains(html, " data-glass-reveal-word>Share</span>")
+}
+
+// GlassReveal without `keep`: the word and the icon lie one over the other,
+// and only the one shown is heard.
+pub fn reveal_swap_lays_word_over_icon_test() {
+  let html =
+    glass.reveal(word: html.text("Less"), shown: True, keep: False, icon: [
+      html.text("-"),
+    ])
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    " data-glass-reveal=\"swap\" data-glass-shown=\"true\">",
+  )
+  assert string.contains(html, "<span aria-hidden=\"false\" ")
+  assert string.contains(html, " data-glass-reveal-word>Less</span>")
+  assert string.contains(html, "<span aria-hidden=\"true\" ")
+  assert string.contains(html, " data-glass-reveal-mark>-</span></span>")
+}
+
+pub fn tempo_marks_the_glass_test() {
+  let html =
+    button.new()
+    |> button.tempo(glass.Quick)
+    |> button.view([], [html.text("Go")])
+    |> element.to_string
+
+  assert string.contains(html, " data-glass-tempo=\"quick\"")
+}
