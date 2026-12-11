@@ -100,6 +100,52 @@ test('the menu opens on a phone, and closes on the way to a page', async ({ page
   await expect(nav).toBeHidden()
 })
 
+test('every page is there as Markdown for AI agents, and llms.txt lists them', async ({ page, request }) => {
+  // llms.txt links to the published site: here, the same paths under the site being tested.
+  const published = 'https://cleissonbarbosa.github.io/gleass/'
+  const index = await request.get('llms.txt')
+  expect(index.ok()).toBe(true)
+  const text = await index.text()
+  expect(text).toMatch(/^# gleass\n/)
+  expect(text).toContain('## Rules for AI agents')
+  const listed = [...text.matchAll(/\]\((https:\/\/[^)\s]+\.md)\)/g)].map(([, url]) => {
+    expect(url.startsWith(published), url).toBe(true)
+    return url.slice(published.length)
+  })
+
+  await page.goto('./')
+  const pages = await page.locator('#site-nav a').evaluateAll(anchors => anchors.map(anchor => anchor.getAttribute('href')!))
+  expect(listed.sort()).toEqual(pages.map(href => `${href.replace(/^#\//, '')}.md`).sort())
+
+  for (const path of listed) {
+    const markdown = await request.get(path)
+    expect(markdown.ok(), path).toBe(true)
+    expect(await markdown.text(), path).toMatch(/^# \S/)
+  }
+
+  const full = await (await request.get('llms-full.txt')).text()
+  expect(full).toContain('# Getting started')
+  expect(full).toContain('pub fn on_press(')
+})
+
+test('a page copies itself as Markdown', async ({ page, context }) => {
+  const errors = errorsOf(page)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('#/components/button')
+  await expect(page.getByRole('link', { name: 'Markdown', exact: true })).toHaveAttribute('href', 'components/button.md')
+
+  // Found by what it copies: its name changes as it does.
+  const copy = page.locator('button[data-copy-page]')
+  await expect(copy).toHaveText('Copy page')
+  await copy.click()
+  await expect(copy).toHaveText('Copied')
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toMatch(/^# Button\n/)
+  expect(copied).toContain('button.on_press(UserPressed)')
+  await expect(copy).toHaveText('Copy page')
+  expect(errors).toEqual([])
+})
+
 test('an address that leads nowhere says so', async ({ page }) => {
   await page.goto('#/components/nothing')
   await expect(page.locator('h1')).toHaveText('Nothing here')

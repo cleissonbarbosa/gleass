@@ -9,6 +9,8 @@
       content="gleass: liquid glass components for Gleam and Lustre, drawn by one WebGL2 engine. Live examples, guides and the API."
     />
     <link rel="icon" href="data:," />
+    <!-- For AI agents: every page of this site as Markdown, listed in llms.txt. -->
+    <link rel="alternate" type="text/markdown" href="./llms.txt" title="llms.txt" />
     <script>
       // The theme before the first paint: the reader's last choice, or their system's.
       try {
@@ -20,7 +22,11 @@
   </head>
   <body>
     <div id="app"></div>
-    <noscript>The gleass documentation is a Lustre app: it needs JavaScript.</noscript>
+    <noscript>
+      The gleass documentation is a Lustre app: it needs JavaScript. Every page of it is also plain
+      Markdown: <a href="./llms.txt">llms.txt</a> lists them, and
+      <a href="./llms-full.txt">llms-full.txt</a> holds them all.
+    </noscript>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

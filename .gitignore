@@ -6,6 +6,7 @@
 /docs/build/
 /docs/manifest.toml
 /docs/src/gleass_docs/generated.gleam
+/docs/public/
 erl_crash.dump
 node_modules/
 dist/

@@ -4,7 +4,10 @@
 #
 # The site is generated from the package itself: the API reference from
 # `gleam export package-interface`, the examples from docs/src/gleass_docs/demo/
-# (the code shown is the code that runs), the guides from docs/guides/.
+# (the code shown is the code that runs), the guides from docs/guides/. The
+# same pages are written as Markdown for AI agents (llms.txt, llms-full.txt and
+# a .md per page, beside the site), and into skills/gleass/references/, which
+# is committed: the build fails when those are not what it makes now.
 #
 # Once, in the repository's settings: Pages, then Source, "GitHub Actions".
 name: Docs
@@ -19,6 +22,7 @@ on:
       - "vendor/**"
       - "css/**"
       - "scripts/build-docs.mjs"
+      - "skills/**"
       - "e2e/docs.spec.ts"
       - "playwright.docs.config.ts"
       - "gleam.toml"
@@ -33,6 +37,7 @@ on:
       - "vendor/**"
       - "css/**"
       - "scripts/build-docs.mjs"
+      - "skills/**"
       - "e2e/docs.spec.ts"
       - "playwright.docs.config.ts"
       - "gleam.toml"
@@ -92,6 +97,16 @@ jobs:
       # the runner comes with (see playwright.docs.config.ts).
       - name: Build and test the site
         run: npm run e2e:docs
+
+      # The skill's references are installed from the repository, not from the
+      # site: they must be committed as the build above made them.
+      - name: The skill's references are the committed ones
+        run: |
+          if [ -n "$(git status --porcelain -- skills)" ]; then
+            git status --short -- skills
+            echo "::error::skills/gleass/references is out of date: run npm run docs:gen, and commit the result"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v7
         if: failure()

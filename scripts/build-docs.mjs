@@ -11,11 +11,20 @@
 // parser. The subset: headings, paragraphs, lists (one level, with code inside items), fenced
 // code, tables, quotes, and inline code, links, bold and italics.
 //
+// The same content is also written as Markdown, for AI agents (see the guide "For AI agents"):
+//
+// - docs/public/llms.txt, an index of every page, and docs/public/llms-full.txt, every page in
+//   one file; docs/public/guides/<slug>.md and docs/public/components/<slug>.md, one page each.
+//   Vite serves docs/public as it is, beside the site (gitignored);
+// - skills/gleass/references/, the same pages for the agent skill in skills/gleass. Agents
+//   install it from the repository, so these are committed, and the docs workflow fails when
+//   they are not what this script makes now.
+//
 // Run by the docs site's Vite config (on start, and again when a demo, a guide or the kit's
 // source changes), or on its own: node scripts/build-docs.mjs
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -23,7 +32,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DEMOS = join(root, 'docs', 'src', 'gleass_docs', 'demo')
 const GUIDES = join(root, 'docs', 'guides')
 const OUT = join(root, 'docs', 'src', 'gleass_docs', 'generated.gleam')
+const PUBLIC = join(root, 'docs', 'public')
+const SKILL_REFERENCES = join(root, 'skills', 'gleass', 'references')
 const HEXDOCS = 'https://hexdocs.pm/gleass'
+const REPOSITORY = 'https://github.com/cleissonbarbosa/gleass'
+/** Where the site is published: the Markdown's links are absolute, so they work anywhere. */
+const SITE = 'https://cleissonbarbosa.github.io/gleass/'
+/** The guide about all this: the skill's references leave it out. */
+const AI_GUIDE = 'ai'
 
 /** The sidebar: every public module once, in the order a reader meets them. */
 const NAV = [
@@ -245,7 +261,8 @@ function summaryOf(text) {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\*\*?([^*]+)\*\*?/g, '$1')
-  const end = para.search(/[.:](\s|$)/)
+  // At a full stop, not a colon: "GlassButton: a button made of liquid glass." says what it is.
+  const end = para.search(/\.(\s|$)/)
   return (end < 0 ? para : para.slice(0, end + 1)).replace(/:$/, '.')
 }
 
@@ -349,11 +366,14 @@ function demosOf(module) {
     if (!STAGES[stage]) throw new Error(`${file}:${i + 1}: no stage ${stage} (${Object.keys(STAGES).join(', ')})`)
     let end = i + 1
     while (end < lines.length && lines[end] !== '}') end++
+    const source = lines.slice(i, end + 1).join('\n').replace(/^pub fn/, 'fn')
     demos.push({
       fn: m[1],
       title: doc[0].trim(),
+      text: description.join('\n').trim(),
       description: markdown(description.join('\n'), 'gleam'),
-      code: codeBlock(lines.slice(i, end + 1).join('\n').replace(/^pub fn/, 'fn'), 'gleam'),
+      source,
+      code: codeBlock(source, 'gleam'),
       stage: STAGES[stage],
     })
   })
@@ -370,7 +390,13 @@ function guides() {
       const title = text.match(/^# (.+)$/m)
       if (!title) throw new Error(`docs/guides/${f}: no "# Title" line`)
       const body = text.replace(/^# .+\n/m, '')
-      return { slug: f.replace(/^\d+-|\.md$/g, ''), title: title[1].trim(), summary: summaryOf(body), body: markdown(body) }
+      return {
+        slug: f.replace(/^\d+-|\.md$/g, ''),
+        title: title[1].trim(),
+        summary: summaryOf(body),
+        text: body.trim(),
+        body: markdown(body),
+      }
     })
 }
 
@@ -418,22 +444,32 @@ function main() {
     const intro = docText(m.documentation.join('\n'))
     const at = (name, kind) => source.search(new RegExp(`^pub (opaque )?${kind} ${name}\\b`, 'm'))
     const url = `${HEXDOCS}/${full}.html`
-    const types = Object.entries(m.types)
+    const typeItems = Object.entries(m.types)
       .sort(([a], [b]) => at(a, 'type') - at(b, 'type'))
-      .map(
-        ([name, t]) =>
-          `content.Item(name: ${gleamString(name)}, signature: ${gleamString(codeBlock(typeSourceOf(source, name, file), 'gleam'))}, documentation: ${gleamString(markdown(docText(t.documentation), 'gleam'))}, url: ${gleamString(`${url}#${name}`)})`,
-      )
-    const functions = Object.entries(m.functions)
+      .map(([name, t]) => ({ name, signature: typeSourceOf(source, name, file), doc: docText(t.documentation) }))
+    const functionItems = Object.entries(m.functions)
       .sort(([a], [b]) => at(a, 'fn') - at(b, 'fn'))
-      .map(
-        ([name, f]) =>
-          `content.Item(name: ${gleamString(name)}, signature: ${gleamString(codeBlock(signatureOf(source, name, file), 'gleam'))}, documentation: ${gleamString(markdown(docText(f.documentation), 'gleam'))}, url: ${gleamString(`${url}#${name}`)})`,
-      )
-    const demos = demosOf(short).map((d) => {
+      .map(([name, f]) => ({ name, signature: signatureOf(source, name, file), doc: docText(f.documentation) }))
+    const item = (it) =>
+      `content.Item(name: ${gleamString(it.name)}, signature: ${gleamString(codeBlock(it.signature, 'gleam'))}, documentation: ${gleamString(markdown(it.doc, 'gleam'))}, url: ${gleamString(`${url}#${it.name}`)})`
+    const types = typeItems.map(item)
+    const functions = functionItems.map(item)
+    const demoItems = demosOf(short)
+    const demos = demoItems.map((d) => {
       imports.add(short)
       return `content.Demo(title: ${gleamString(d.title)}, description: ${gleamString(d.description)}, code: ${gleamString(d.code)}, stage: content.${d.stage}, view: ${short}_demo.${d.fn})`
     })
+    const doc = {
+      slug: slugOf(short),
+      module: full,
+      title: titleOf(short),
+      summary: summaryOf(intro),
+      intro,
+      url,
+      demos: demoItems,
+      types: typeItems,
+      functions: functionItems,
+    }
     const fn = `page_${short}`
     const body = `fn ${fn}() -> content.Page {
   content.Page(
@@ -448,10 +484,11 @@ function main() {
     functions: ${list(functions, '      ')},
   )
 }`
-    return { fn, body }
+    return { fn, body, doc }
   })
 
-  const guideList = guides().map(
+  const guideDocs = guides()
+  const guideList = guideDocs.map(
     (g) =>
       `content.Guide(slug: ${gleamString(g.slug)}, title: ${gleamString(g.title)}, summary: ${gleamString(g.summary)}, body: ${gleamString(g.body)})`,
   )
@@ -489,6 +526,160 @@ ${pages.map((p) => p.body).join('\n\n')}
   writeFileSync(OUT, out)
   // Formatted like the rest of docs/src, so `gleam format --check docs/src` holds.
   execFileSync('gleam', ['format', OUT], { stdio: ['ignore', 'ignore', 'inherit'] })
+
+  writeForAgents(
+    pages.map((p) => p.doc),
+    guideDocs,
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Markdown out, for AI agents
+
+const SUMMARY =
+  'gleass is liquid glass for Lustre: a Gleam package (JavaScript target, in the browser) of ' +
+  'components made of glass that bends and frosts the page behind it, drawn by one WebGL2 ' +
+  'engine. It is a port of the liquid-glass React kit; what the components do (focus, keys, ' +
+  "ARIA, popups) comes from UI SDK's web components. Every component is a builder: `new`, " +
+  'then what you need, then `view`.'
+
+/** The rules every agent gets first, in llms.txt and llms-full.txt (skills/gleass/SKILL.md says the same). */
+const RULES = `## Rules for AI agents
+
+1. Install with \`gleam add gleass\` and \`npm install @ui-sdk/web@0.1.0-beta.13 @ui-sdk/core@0.1.0-beta.13\`, those exact versions: UI SDK is in beta. Use the package's Gleam API: never copy, port or rewrite its JavaScript, its engine or its shaders, and never edit \`build/packages/gleass\`.
+2. Call \`gleass.register()\` once, before \`lustre.start\`. Style with Tailwind CSS v4 pointed at the package (\`@source "../build/packages/gleass/src";\`), or load the prebuilt \`build/packages/gleass/priv/static/gleass.css\`.
+3. The model owns every component's state (a switch's \`checked\`, an action button's \`State\`, an accordion's open items), and the component says it changed with an \`on_…\` message. What the React kit did by calling a function is an \`Effect\` returned from \`update\`: \`toast.show\`, \`glass.follow\`, \`glass.set_tempo\`, \`sweep.begin\` and \`sweep.land\`.
+4. Customise through each builder's functions and \`class\`. Never set \`style\` on a glass element, nor \`style\`, \`width\` or \`height\` on its canvas: the engine writes them, and Lustre would undo its motion.
+5. Copy how the examples call a component, not what they say: in them, \`model\`, the \`User…\` messages and \`ui.…\` (icons, a status line, plain buttons) belong to the documentation site, not to gleass. Write the user's own labels and data.
+6. Glass bends what is behind it, so put it over something. The engine pictures the page from the DOM: it sees flat colours and borders, not gradients or images.
+7. gleass runs in the browser only, through a bundler that resolves npm packages, such as Vite with vite-gleam.`
+
+const guideUrl = (slug) => `${SITE}guides/${slug}.md`
+const componentUrl = (slug) => `${SITE}components/${slug}.md`
+
+/**
+ * Markdown for agents: the site's own links made absolute (`#/guides/x` and `#/components/x` to
+ * their Markdown, a relative `llms.txt` to the site's), and every code fence named.
+ */
+function forAgents(text, defaultLang) {
+  let fenced = false
+  return text
+    .split('\n')
+    .map((line) => {
+      if (fenced) {
+        if (/^\s*```\s*$/.test(line)) fenced = false
+        return line
+      }
+      if (FENCE.test(line)) {
+        fenced = true
+        return /```\s*$/.test(line) ? line.trimEnd() + defaultLang : line
+      }
+      return line
+        .replace(/\]\(#\/guides\/([a-z0-9-]+)\)/g, (_, slug) => `](${guideUrl(slug)})`)
+        .replace(/\]\(#\/components\/([a-z0-9-]+)\)/g, (_, slug) => `](${componentUrl(slug)})`)
+        .replace(/\]\(#\/\)/g, `](${SITE})`)
+        .replace(/\]\((?!https?:|#|\/|mailto:)([^)\s]+)\)/g, (_, path) => `](${SITE}${path})`)
+    })
+    .join('\n')
+    .trim()
+}
+
+function guideMarkdown(guide) {
+  return `# ${guide.title}\n\n${forAgents(guide.text, 'text')}\n`
+}
+
+function pageMarkdown(page) {
+  const out = [
+    `# ${page.title}`,
+    '',
+    `\`${page.module}\` · [Live examples](${SITE}#/components/${page.slug}) · [HexDocs](${page.url})`,
+    '',
+    forAgents(page.intro, 'gleam'),
+  ]
+  if (page.demos.length) {
+    out.push('', '## Examples')
+    for (const demo of page.demos) {
+      out.push('', `### ${demo.title}`)
+      if (demo.text) out.push('', forAgents(demo.text, 'gleam'))
+      out.push('', '```gleam', demo.source, '```')
+    }
+  }
+  out.push('', '## API')
+  for (const [title, items] of [
+    ['Types', page.types],
+    ['Functions', page.functions],
+  ]) {
+    if (!items.length) continue
+    out.push('', `### ${title}`)
+    for (const item of items) {
+      out.push('', `#### \`${item.name}\``, '', '```gleam', item.signature, '```')
+      if (item.doc) out.push('', forAgents(item.doc, 'gleam'))
+    }
+  }
+  return out.join('\n') + '\n'
+}
+
+/** Writes `files` (path → content) under `dir`, after removing what an earlier run left in `owned`. */
+function writeTree(dir, owned, files) {
+  for (const path of owned) rmSync(join(dir, path), { recursive: true, force: true })
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), content)
+  }
+}
+
+function writeForAgents(pages, guides) {
+  const bySlug = new Map(pages.map((p) => [p.module === 'gleass' ? 'gleass' : p.module.replace(/^gleass\//, ''), p]))
+  const index = [
+    '# gleass',
+    '',
+    `> ${SUMMARY}`,
+    '',
+    RULES,
+    '',
+    '## Guides',
+    '',
+    ...guides.map((g) => `- [${g.title}](${guideUrl(g.slug)}): ${g.summary}`),
+    ...NAV.flatMap(([section, modules]) => [
+      '',
+      `## ${section}`,
+      '',
+      ...modules.map((m) => {
+        const p = bySlug.get(m)
+        return `- [${p.title}](${componentUrl(p.slug)}): \`${p.module}\`. ${p.summary}`
+      }),
+    ]),
+    '',
+    '## Optional',
+    '',
+    `- [Everything in one file](${SITE}llms-full.txt): every guide and component page, with its examples and API`,
+    `- [Agent skill](${REPOSITORY}/tree/main/skills/gleass): install it with \`npx skills add cleissonbarbosa/gleass\``,
+    `- [API reference on HexDocs](${HEXDOCS}/)`,
+    `- [Source](${REPOSITORY})`,
+    '- [The original React kit](https://github.com/bilalgursen/liquid-glass): liquid-glass, whose engine gleass draws with',
+    '',
+  ].join('\n')
+
+  const full = [
+    `# gleass: the full documentation\n\n> ${SUMMARY}\n\n${RULES}\n`,
+    ...guides.map(guideMarkdown),
+    ...pages.map(pageMarkdown),
+  ].join('\n---\n\n')
+
+  writeTree(PUBLIC, ['llms.txt', 'llms-full.txt', 'guides', 'components'], {
+    'llms.txt': index,
+    'llms-full.txt': full,
+    ...Object.fromEntries(guides.map((g) => [`guides/${g.slug}.md`, guideMarkdown(g)])),
+    ...Object.fromEntries(pages.map((p) => [`components/${p.slug}.md`, pageMarkdown(p)])),
+  })
+
+  const generated = '<!-- GENERATED by scripts/build-docs.mjs, as the site\'s page is: do not edit. -->\n\n'
+  writeTree(SKILL_REFERENCES, ['guides', 'components'], {
+    ...Object.fromEntries(
+      guides.filter((g) => g.slug !== AI_GUIDE).map((g) => [`guides/${g.slug}.md`, generated + guideMarkdown(g)]),
+    ),
+    ...Object.fromEntries(pages.map((p) => [`components/${p.slug}.md`, generated + pageMarkdown(p)])),
+  })
 }
 
 main()

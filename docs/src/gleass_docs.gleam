@@ -152,6 +152,14 @@ fn header(model: Model) -> Element(Msg) {
           [
             header_link("#/guides/getting-started", "Guides"),
             header_link("#/components/button", "Components"),
+            // For AI agents: every page as Markdown (see the guide).
+            html.a(
+              [
+                attribute.href("llms.txt"),
+                attribute.class("header-link header-link-wide"),
+              ],
+              [html.text("llms.txt")],
+            ),
             html.a(
               [
                 attribute.href(hexdocs),
@@ -286,9 +294,25 @@ fn footer() -> Element(msg) {
           external_link("https://ui-sdk.dev", "UI SDK"),
           html.text("."),
         ]),
+        html.p([], [
+          html.text("For AI agents: "),
+          footer_link("llms.txt", "llms.txt"),
+          html.text(", "),
+          footer_link("llms-full.txt", "llms-full.txt"),
+          html.text(" and "),
+          footer_link(route.href(route.Guide("ai")), "the agent skill"),
+          html.text("."),
+        ]),
       ],
     ),
   ])
+}
+
+fn footer_link(href: String, label: String) -> Element(msg) {
+  html.a(
+    [attribute.href(href), attribute.class("underline underline-offset-2")],
+    [html.text(label)],
+  )
 }
 
 fn external_link(href: String, label: String) -> Element(msg) {
@@ -485,7 +509,7 @@ fn install() -> Element(msg) {
 
 fn guide_page(guide: content.Guide) -> Element(Msg) {
   html.article([attribute.class("py-10")], [
-    html.p([attribute.class("eyebrow")], [html.text("Guide")]),
+    page_head("Guide", "guides/" <> guide.slug <> ".md"),
     html.h1([attribute.class("page-title")], [html.text(guide.title)]),
     raw("prose", guide.body),
     pager(route.Guide(guide.slug)),
@@ -494,7 +518,7 @@ fn guide_page(guide: content.Guide) -> Element(Msg) {
 
 fn component_page(model: Model, page: Page) -> Element(Msg) {
   html.article([attribute.class("py-10")], [
-    html.p([attribute.class("eyebrow")], [html.text(page.module)]),
+    page_head(page.module, "components/" <> page.slug <> ".md"),
     html.h1([attribute.class("page-title")], [html.text(page.title)]),
     raw("prose", page.intro),
     html.p([attribute.class("mt-4 text-sm")], [
@@ -515,6 +539,28 @@ fn component_page(model: Model, page: Page) -> Element(Msg) {
     ]),
     pager(route.Component(page.slug)),
   ])
+}
+
+/// The line above a page's title: what the page is, and the page as Markdown
+/// (scripts/build-docs.mjs writes it beside the site, at `markdown`), to copy
+/// for an agent or to open.
+fn page_head(eyebrow: String, markdown: String) -> Element(msg) {
+  html.div(
+    [attribute.class("flex flex-wrap items-center justify-between gap-3")],
+    [
+      html.p([attribute.class("eyebrow")], [html.text(eyebrow)]),
+      // Plain HTML: the site's script changes the button's label as it
+      // copies, and Lustre never renders what JavaScript writes.
+      raw(
+        "page-actions",
+        "<button type=\"button\" class=\"page-action\" data-copy-page=\""
+          <> markdown
+          <> "\">Copy page</button><a class=\"page-action\" href=\""
+          <> markdown
+          <> "\" target=\"_blank\">Markdown</a>",
+      ),
+    ],
+  )
 }
 
 fn demo(model: Model, demo: Demo) -> Element(Msg) {
