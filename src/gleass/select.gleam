@@ -12,7 +12,7 @@
 ////
 //// UI SDK owns the behaviour (keyboard, typeahead, focus, the top layer,
 //// positioning, ARIA); the glass is the kit's. Without WebGL2 it is a plain
-//// frosted list.
+//// frosted list; with `solid(True)`, an opaque one.
 
 import gleam/dynamic/decode
 import gleam/int
@@ -53,6 +53,7 @@ pub opaque type Select(msg) {
     disabled: Bool,
     name: Option(String),
     tempo: Option(glass.Tempo),
+    solid: Bool,
     class: String,
   )
 }
@@ -69,6 +70,7 @@ pub fn new(label: String, options: List(Choice)) -> Select(msg) {
     disabled: False,
     name: None,
     tempo: None,
+    solid: False,
     class: "",
   )
 }
@@ -114,6 +116,16 @@ pub fn tempo(select: Select(msg), tempo: glass.Tempo) -> Select(msg) {
   Select(..select, tempo: Some(tempo))
 }
 
+/// `True`: no glass, for a visitor who asks for less transparency. The list
+/// is an opaque panel in the page's colours that bends and frosts nothing
+/// behind it, and fades in and out; the button keeps its CSS look. The keys,
+/// the roles and how it closes stay the same, and it can change while the
+/// list is open without losing the highlighted item or the focus. Default
+/// `False`.
+pub fn solid(select: Select(msg), solid: Bool) -> Select(msg) {
+  Select(..select, solid:)
+}
+
 /// Classes for the select's column (its label and its button: `w-64` unless
 /// you say otherwise).
 pub fn class(select: Select(msg), class: String) -> Select(msg) {
@@ -122,7 +134,10 @@ pub fn class(select: Select(msg), class: String) -> Select(msg) {
 
 /// The select: its label, its button and its list.
 pub fn view(select: Select(msg)) -> Element(msg) {
-  let glass_popup = popup.new(popup.Stretch) |> popup.match_width(True)
+  let glass_popup =
+    popup.new(popup.Stretch)
+    |> popup.match_width(True)
+    |> popup.solid(select.solid)
   let glass_popup = case select.tempo {
     Some(tempo) -> popup.tempo(glass_popup, tempo)
     None -> glass_popup

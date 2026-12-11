@@ -23,10 +23,14 @@ async function open(page: Page) {
   await expect(page.locator('#status')).toHaveText('toques: 0 · último: nenhum')
 }
 
-/** The glass hosts on screen (but the slides', whose glass is their own), and how many have drawn. */
+/**
+ * The glass hosts on screen, and how many have drawn: but the slides', whose glass is their own,
+ * and the lenses', which draw only while they move (at rest, the tab's highlight is CSS).
+ */
 function onScreen(page: Page) {
   return page.evaluate(() => {
     const hosts = [...document.querySelectorAll('[data-glass-host]:not([data-glass-slide-root])')].filter(host => {
+      if (host.querySelector(':scope > canvas[data-glass-lens]')) return false
       const box = host.getBoundingClientRect()
       return box.width > 0 && box.bottom > 0 && box.top < innerHeight && host.checkVisibility()
     })
@@ -165,4 +169,173 @@ test('a signed page turns behind the sweep', async ({ page }) => {
   await expect(page.locator('#sweep-status')).toHaveText('páginas viradas: 1', { timeout: 15_000 })
   await expect(sign).toHaveAttribute('data-state', 'success')
   await expect(page.locator('html')).not.toHaveAttribute('data-sweep', /./, { timeout: 15_000 })
+})
+
+test('a text area keeps its lines, and what was typed when a check fails', async ({ page }) => {
+  await open(page)
+  const area = page.locator('#glass-textarea')
+  const status = page.locator('#forms-status')
+  await area.scrollIntoViewIfNeeded()
+
+  // Empty: the browser stops the submit, and the field says so.
+  await page.locator('#note-submit').click()
+  await expect(area).toHaveAttribute('aria-invalid', 'true')
+  await expect(status).toContainText('nota: nada')
+
+  // Enter is a new line, not a submit; too short, the text stays as it was.
+  await area.click()
+  await page.keyboard.type('Oi')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('tu')
+  await page.locator('#note-submit').click()
+  await expect(status).toContainText('nota: nada')
+  await expect(area).toHaveValue('Oi\ntu')
+
+  await area.click()
+  await page.keyboard.type(' e mais texto')
+  await page.locator('#note-submit').click()
+  await expect(status).toContainText('nota: Oi⏎tu e mais texto')
+  await expect(area).toHaveValue('')
+})
+
+test('tab panels follow the arrow keys, and keep the focus and a draft', async ({ page }) => {
+  await open(page)
+  const root = page.locator('#demo-tab-panels')
+  const status = page.locator('#forms-status')
+  const overview = root.getByRole('tab', { name: 'Resumo' })
+  const notes = root.getByRole('tab', { name: 'Notas' })
+  await overview.scrollIntoViewIfNeeded()
+
+  await expect(root.getByRole('tablist', { name: 'O Pomar de Vidro' })).toBeVisible()
+  await expect(overview).toHaveAttribute('aria-selected', 'true')
+  // Each tab controls its panel, and each panel is named by its tab.
+  const panel = root.getByRole('tabpanel', { name: 'Resumo' })
+  await expect(panel).toBeVisible()
+  await expect(overview).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!)
+
+  await overview.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(notes).toHaveAttribute('aria-selected', 'true')
+  await expect(status).toContainText('aba: notes')
+  // The model changed what is on the page; the focus stayed on the tab.
+  await expect(notes).toBeFocused()
+
+  await root.locator('#item-note').fill('Um rascunho')
+  await notes.focus()
+  // A disabled tab takes the focus, so a screen reader finds it, but is never chosen.
+  await page.keyboard.press('ArrowRight')
+  const loans = root.getByRole('tab', { name: 'Empréstimos' })
+  await expect(loans).toBeFocused()
+  await expect(loans).toHaveAttribute('aria-disabled', 'true')
+  await expect(status).toContainText('aba: notes')
+  await page.keyboard.press('ArrowRight')
+  await expect(root.getByRole('tab', { name: 'Histórico' })).toBeFocused()
+  await expect(status).toContainText('aba: history')
+  // Home and End go to the ends.
+  await page.keyboard.press('Home')
+  await expect(overview).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(root.getByRole('tab', { name: 'Histórico' })).toBeFocused()
+
+  await notes.click()
+  await expect(root.locator('#item-note')).toHaveValue('Um rascunho')
+})
+
+test('a menu turns opaque while it is open, and keeps its item and the focus', async ({ page }) => {
+  await open(page)
+  const root = page.locator('#demo-menu-solid')
+  const trigger = root.getByRole('button', { name: 'Ajustes' })
+  await trigger.scrollIntoViewIfNeeded()
+
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const item = root.getByRole('menuitemcheckbox', { name: 'Menus opacos' })
+  await expect(item).toBeFocused()
+  const surface = root.locator('[data-glass-popup]').first()
+  await expect(surface).not.toHaveAttribute('data-glass-solid', '')
+
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#popups-status')).toContainText('opaco: sim')
+  await expect(item).toHaveAttribute('aria-checked', 'true')
+  await expect(item).toBeFocused()
+  await expect(root.getByRole('menu')).toBeVisible()
+  await expect(surface).toHaveAttribute('data-glass-solid', '')
+
+  // The keys are the same: down to the next item, and back.
+  await page.keyboard.press('ArrowDown')
+  await expect(root.getByRole('menuitem', { name: 'Conta' })).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#popups-status')).toContainText('opaco: não')
+  await expect(item).toBeFocused()
+  await expect(surface).not.toHaveAttribute('data-glass-solid', '')
+
+  await page.keyboard.press('Escape')
+  await expect(root.getByRole('menu')).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+/** A one-pixel PNG. */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test('a file picker takes an image, shows it, and gives it back', async ({ page }) => {
+  await open(page)
+  const root = page.locator('#demo-file-picker')
+  const input = root.locator('input[type="file"]')
+  const status = page.locator('#forms-status')
+  const trigger = root.getByRole('button', { name: 'Foto de perfil Escolher imagem' })
+  await trigger.scrollIntoViewIfNeeded()
+
+  // The native input is out of sight and out of the Tab order: the button is what is reached.
+  await expect(input).toHaveAttribute('tabindex', '-1')
+  await expect(input).toHaveAttribute('accept', 'image/png,image/jpeg')
+
+  await input.setInputFiles({ name: 'perfil.png', mimeType: 'image/png', buffer: PNG })
+  await expect(status).toContainText('foto: perfil.png')
+  await expect(page.locator('#avatar-preview')).toHaveAttribute('src', /^blob:/)
+
+  // Removed from the keyboard: the focus goes back to the picker's button.
+  await root.getByRole('button', { name: 'Remover perfil.png' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(status).toContainText('foto: nenhuma')
+  await expect(trigger).toBeFocused()
+
+  // A file the picker turns down never joins; the field says why.
+  await input.setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('oi') })
+  await expect(status).toContainText('recusado: notas.txt (tipo)')
+  await expect(status).toContainText('foto: nenhuma')
+  await expect(root.locator('ui-field-error', { hasText: 'notas.txt' })).toBeAttached()
+
+  await input.setInputFiles({ name: 'outra.png', mimeType: 'image/png', buffer: PNG })
+  await expect(status).toContainText('foto: outra.png')
+  await expect(status).toContainText('recusado: nenhum')
+})
+
+test('a drop zone takes dropped files, up to its limit', async ({ page }) => {
+  await open(page)
+  const root = page.locator('#demo-file-drop')
+  const status = page.locator('#forms-status')
+  const zone = root.locator('ui-file-input-dropzone')
+  await zone.scrollIntoViewIfNeeded()
+
+  const files = await page.evaluateHandle(() => {
+    const data = new DataTransfer()
+    for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.txt']) data.items.add(new File(['xyz'], name, { type: 'text/plain' }))
+    return data
+  })
+  await zone.dispatchEvent('dragenter', { dataTransfer: files })
+  await zone.dispatchEvent('dragover', { dataTransfer: files })
+  await zone.dispatchEvent('drop', { dataTransfer: files })
+
+  await expect(status).toContainText('anexos: 3')
+  await expect(root.getByRole('listitem')).toHaveCount(3)
+
+  // The middle one, removed from the keyboard: the focus goes on to the next.
+  await root.getByRole('button', { name: 'Remove b.txt' }).focus()
+  await page.keyboard.press('Space')
+  await expect(status).toContainText('anexos: 2')
+  await expect(root.getByRole('button', { name: 'Remove c.txt' })).toBeFocused()
 })

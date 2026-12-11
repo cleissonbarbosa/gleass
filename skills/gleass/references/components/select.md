@@ -18,7 +18,7 @@ select.new("Role", [select.option("admin", "Admin"), select.option("editor", "Ed
 
 UI SDK owns the behaviour (keyboard, typeahead, focus, the top layer,
 positioning, ARIA); the glass is the kit's. Without WebGL2 it is a plain
-frosted list.
+frosted list; with `solid(True)`, an opaque one.
 
 ## Examples
 
@@ -150,6 +150,19 @@ pub fn tempo(select: Select(msg), tempo: glass.Tempo) -> Select(msg)
 
 `Quick`: it opens in 250 ms and shuts in 200, the same motion played
 faster. Left out: the page's tempo.
+
+#### `solid`
+
+```gleam
+pub fn solid(select: Select(msg), solid: Bool) -> Select(msg)
+```
+
+`True`: no glass, for a visitor who asks for less transparency. The list
+is an opaque panel in the page's colours that bends and frosts nothing
+behind it, and fades in and out; the button keeps its CSS look. The keys,
+the roles and how it closes stay the same, and it can change while the
+list is open without losing the highlighted item or the focus. Default
+`False`.
 
 #### `class`
 

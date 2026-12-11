@@ -17,6 +17,13 @@
 // The core writes the control's `data-glass-anchor`, `data-glass-tempo` and `data-glass-tone`,
 // the content's `data-glass-off`, `data-glass-arriving` and `data-glass-tone`, and their parts'
 // `style`: don't render those from Lustre.
+//
+// A root marked `data-glass-popup-solid` has no glass: its canvases are never handed to a core.
+// Its content is marked here `data-glass-off` (the core's look without glass: the list shows and
+// fades) and `data-glass-solid` (that look made opaque, below), and its `data-glass-tone` follows
+// the colour it ends up with, read again each time it opens. The mark can come and go while the
+// popup is open: the elements stay, and with them UI SDK's state (open, the highlighted item, the
+// focus); only the glass is let go of or taken up.
 
 import type { GlassTempo } from '../vendor/liquid-glass/engine'
 import { POPUP_CSS as CORE_CSS, createMorph, type GlassPopup, type GlassPopupFrom, type GlassPopupOpening } from './popup-morph'
@@ -26,13 +33,22 @@ const ANCHOR = 'canvas[data-glass-popup-anchor]'
 const SURFACE = 'canvas[data-glass-popup-surface]'
 
 /** Root attributes whose change can mean something here (to add to the page observer's filter). */
-export const POPUP_ATTRIBUTES = ['data-glass-popup-root', 'data-glass-popup-from', 'data-glass-popup-match', 'data-glass-popup-tempo']
+export const POPUP_ATTRIBUTES = ['data-glass-popup-root', 'data-glass-popup-from', 'data-glass-popup-match', 'data-glass-popup-tempo', 'data-glass-popup-solid']
+
+/**
+ * A solid surface: the core's look without glass (`data-glass-off`), made opaque in the page's
+ * colours, with nothing behind it frosted. Its text takes its tone from `data-glass-tone`.
+ */
+const SOLID_CSS =
+  '[data-glass-popup][data-glass-off][data-glass-solid]{background:#fff;border-color:rgb(0 0 0 / .1);-webkit-backdrop-filter:none;backdrop-filter:none}\n' +
+  ':is(.dark,[data-theme=dark]) [data-glass-popup][data-glass-off][data-glass-solid]{background:#262626;border-color:rgb(255 255 255 / .15)}'
 
 /** The core's CSS, and the style GlassPopupAnchor and GlassPopupSurface gave their canvases. */
-export const POPUP_CSS = `${CORE_CSS}\n:is(${ANCHOR},${SURFACE}){position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}`
+export const POPUP_CSS = `${CORE_CSS}\n:is(${ANCHOR},${SURFACE}){position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}\n${SOLID_CSS}`
 
 type Part = { canvas: HTMLCanvasElement; undo: () => void }
-type Popup = { root: HTMLElement; key: string; morph: GlassPopup; anchor?: Part; surface?: Part }
+/** One popup; a solid one has no core. */
+type Popup = { root: HTMLElement; key: string; morph: GlassPopup | null; anchor?: Part; surface?: Part }
 
 const popups = new Map<HTMLElement, Popup>()
 const owners = new Map<HTMLCanvasElement, Popup>()
@@ -44,7 +60,8 @@ function configOf(root: HTMLElement) {
   const opening = OPENINGS.includes(named) ? named : 'stretch'
   const from: GlassPopupFrom = root.getAttribute('data-glass-popup-from') === 'bottom' ? 'bottom' : 'top'
   const match = root.hasAttribute('data-glass-popup-match')
-  return { opening, from, match, key: `${opening} ${from} ${match}` }
+  const solid = root.hasAttribute('data-glass-popup-solid')
+  return { opening, from, match, solid, key: `${opening} ${from} ${match} ${solid}` }
 }
 
 function tempoOf(root: HTMLElement): GlassTempo | undefined {
@@ -56,19 +73,62 @@ function tempoOf(root: HTMLElement): GlassTempo | undefined {
 function popupOf(root: HTMLElement): Popup {
   const known = popups.get(root)
   if (known) return known
-  const { opening, from, match, key } = configOf(root)
-  const morph = createMorph(match, opening, from)
-  morph.setTempo(tempoOf(root))
+  const { opening, from, match, solid, key } = configOf(root)
+  const morph = solid ? null : createMorph(match, opening, from)
+  morph?.setTempo(tempoOf(root))
   const popup: Popup = { root, key, morph }
   popups.set(root, popup)
   return popup
 }
 
+/** The tone of a colour: dark under half its luminance. */
+function toneOf(color: string): 'dark' | 'light' | null {
+  const m = color.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/)
+  if (!m) return null
+  const [r, g, b] = [m[1], m[2], m[3]].map((v) => {
+    const c = Number(v) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 ? 'dark' : 'light'
+}
+
+/**
+ * Makes a solid popup's content opaque, and its tone that of its colour (read again each time it
+ * opens: the page may have turned dark since). Returns what undoes it, leaving `data-glass-off`
+ * where the core had put it (no WebGL2).
+ */
+function solidify(content: HTMLElement): () => void {
+  const had = content.hasAttribute('data-glass-off')
+  content.setAttribute('data-glass-off', '')
+  content.setAttribute('data-glass-solid', '')
+  // What a core let go of half way through its motion left behind: the list kept from scrolling
+  // while it arrived, and the drop shadow where the glass was. The shadow lies under the box again.
+  content.removeAttribute('data-glass-arriving')
+  const shadow = content.querySelector<HTMLElement>(':scope > [data-glass-card-shadow]')
+  for (const name of ['inset', 'border-radius', 'opacity']) shadow?.style.removeProperty(name)
+  const tone = () => {
+    const next = toneOf(getComputedStyle(content).backgroundColor)
+    if (next && content.dataset.glassTone !== next) content.dataset.glassTone = next
+  }
+  tone()
+  const mo = new MutationObserver(() => {
+    if (content.hasAttribute('data-open')) tone()
+  })
+  mo.observe(content, { attributes: true, attributeFilter: ['data-open'] })
+  return () => {
+    mo.disconnect()
+    content.removeAttribute('data-glass-solid')
+    if (!had) content.removeAttribute('data-glass-off')
+    delete content.dataset.glassTone
+  }
+}
+
 function attach(popup: Popup, canvas: HTMLCanvasElement, anchor: boolean) {
   let undo: () => void
-  if (anchor) undo = popup.morph.setTrigger(canvas)
+  const content = canvas.parentElement
+  if (!popup.morph) undo = anchor || !content ? () => {} : solidify(content)
+  else if (anchor) undo = popup.morph.setTrigger(canvas)
   else {
-    const content = canvas.parentElement
     const hold = content?.querySelector<HTMLElement>(':scope > [data-glass-hold]') ?? null
     const shadow = content?.querySelector<HTMLElement>(':scope > [data-glass-card-shadow]') ?? null
     undo = popup.morph.setPanel(canvas, hold, shadow)
@@ -118,7 +178,7 @@ export function wakePopup(el: Element) {
     for (const c of canvases) if (c) syncPopupCanvas(c)
     return
   }
-  popup.morph.setTempo(tempoOf(el))
+  popup.morph?.setTempo(tempoOf(el))
 }
 
 /** The popup canvases in (or at) `node`, added to `into`. */

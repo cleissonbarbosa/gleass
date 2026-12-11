@@ -192,6 +192,19 @@ pub fn on_open_change(
 
 The message sent when it opens or closes.
 
+#### `solid`
+
+```gleam
+pub fn solid(menu: DropdownMenu(msg), solid: Bool) -> DropdownMenu(msg)
+```
+
+`True`: no glass, for a visitor who asks for less transparency. The list
+is an opaque panel in the page's colours that bends and frosts nothing
+behind it, and fades in and out; the button keeps its CSS look. The keys,
+the roles and how it closes stay the same, and it can change while the
+list is open without losing the highlighted item or the focus. Default
+`False`.
+
 #### `view`
 
 ```gleam

@@ -68,17 +68,21 @@ One need, one module. Every component is a builder: `new`, then what you need, t
 | Choosing items in a list or a form | `gleass/checkbox` |
 | A value on a range (volume, brightness) | `gleass/range_slider` |
 | Short text in a form, with a clear droplet and its errors | `gleass/input`, in a `gleass/field` for a label |
+| More than one line of text (a note, a comment) | `gleass/textarea`, in a `gleass/field` for a label |
+| Files to attach or upload, chosen or dropped | `gleass/file_picker`, in a `gleass/field` for a label |
 | One option from a list that opens out of its button | `gleass/select` |
 | A date or a time that is near and roughly known, on wheels | `gleass/date_reel` |
 | A small card of content over colour, imagery or motion | `gleass/card` |
 | A one-word "New" badge | `gleass/badge` |
-| Tabs or a segmented control with a sliding lens | `gleass/tabs` |
+| A segmented control with a sliding lens (one value of a few) | `gleass/tabs` |
+| Tabs that show panels (sections of a page) | `gleass/tab_panels` |
 | A short list looked at one item at a time, or questions and answers | `gleass/accordion` |
 | A row of slides under glass controls | `gleass/carousel` |
 | A task the whole page waits for (a rename, a question before deleting) | `gleass/dialog` |
 | A little more about one control, unfolded out of the button itself | `gleass/popover` |
 | A few plain actions out of a button | `gleass/dropdown_menu` |
 | A full menu: checkable items, radios, groups, shortcuts, submenus | `gleass/menu` |
+| A popup that must stay legible over a busy page | the popup's `solid(True)` (select, menu, dropdown menu, popover) |
 | News that asks nothing, or offers one way back (Undo) | `gleass/toast` |
 | One field that searches several kinds of things at once | `gleass/search` |
 | The one step that changes the whole screen (sign in, pay, publish) | `gleass/sweep`, with an action button or a slide |
@@ -146,4 +150,6 @@ Clear glass bends what is behind it, so put it over something. The engine pictur
 
 ## Accessibility
 
-UI SDK gives every component its roles, states and keys. What only the app knows, say: an icon-only button needs an `aria_label` (a button group's icon item, `item_label`), and switches, checkboxes, sliders, selects and tabs take their label in `new`. Reduced motion is handled by the engine.
+UI SDK gives every component its roles, states and keys. What only the app knows, say: an icon-only button needs an `aria_label` (a button group's icon item, `item_label`), and switches, checkboxes, sliders, selects, tabs and tab panels take their label in `new`. Reduced motion is handled by the engine. For readers who ask for less transparency, or a popup over a busy page, give a select, menu, dropdown menu or popover `solid(True)`: an opaque panel with the same keys, roles and dismissal, which can change while it is open.
+
+A file picker's files are `File`s the model keeps: `on_change` hands over the whole list after each choice, drop, paste or removal, and `on_reject` says which files its checks turned down and why. Say why in the picker's field (`input.error(input.Own, …)` with `field.invalid(True)`); upload with an effect of your own.

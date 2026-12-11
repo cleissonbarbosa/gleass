@@ -140,6 +140,17 @@ pub fn live(card: Card, live: Bool) -> Card
 Repaint the backdrop every frame, for content that moves behind the card.
 It then draws while on screen.
 
+#### `solid`
+
+```gleam
+pub fn solid(card: Card, solid: Bool) -> Card
+```
+
+`True`: no glass. An opaque card in the page's colours (white, or near
+black on a dark page) for a visitor who asks for less transparency: it
+bends and frosts nothing behind it. Tinted glass keeps its own `bg-*`.
+Default `False`.
+
 #### `optics`
 
 ```gleam

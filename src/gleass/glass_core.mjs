@@ -250,13 +250,13 @@ function rampOf(stops, length, repeating, reach = 1) {
   const period = to - from;
   if (repeating && period > 1e-4) {
     const first = Math.floor(-from / period);
-    const count = Math.ceil((reach - from) / period) - first;
-    if (count > 200) return null;
+    const count2 = Math.ceil((reach - from) / period) - first;
+    if (count2 > 200) return null;
     const one = list;
     list = [];
-    for (let k = first; k < first + count; k++) for (const [p, color] of one) list.push([p + k * period, color]);
+    for (let k = first; k < first + count2; k++) for (const [p, color] of one) list.push([p + k * period, color]);
     from += first * period;
-    to = from + count * period;
+    to = from + count2 * period;
   }
   const span = Math.max(to - from, 0.02 / Math.max(length, 1e-6));
   return { from, to: from + span, stops: list.map(([p, color]) => [Math.min(1, Math.max(0, (p - from) / span)), color]) };
@@ -1684,15 +1684,15 @@ void main() {
         picture = a;
         if (a.since && now2 - a.since >= a.over) settle(a);
         const over = Math.max(0, f.live ? Math.min(MIRROR.fade, AROUND_EVERY) : MIRROR.fade);
-        const same = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach;
-        if (same && over > 0 && mixerOf()) {
+        const same2 = a.pic.tex !== null && a.w === aw && a.h === ah && a.reach === reach;
+        if (same2 && over > 0 && mixerOf()) {
           begun = true;
           a.since = now2;
           a.over = over;
           a.even = !!f.live;
           a.dx = (m.left - a.left) * AROUND_SCALE / aw;
           a.dy = -(m.top - a.top) * AROUND_SCALE / ah;
-        } else if (!same) a.since = 0;
+        } else if (!same2) a.since = 0;
         a.w = aw;
         a.h = ah;
         a.at = now2;
@@ -1836,10 +1836,10 @@ void main() {
     if (light) set("uLight", light[0] / unit, light[1] / unit, light[2] / unit, light[3]);
     else set("uLight", 0, 0, 1, 0);
     const near = v.button === true && COHESION.on ? nears.get(v) : void 0;
-    const count = near ? Math.min(NEAR2, near.length / NEAR_VALUES) : 0;
-    set("uNearCount", count);
-    if (count) set("uNearFade", Math.max(0.01, COHESION.lightFade));
-    for (let i = 0; i < count; i++) {
+    const count2 = near ? Math.min(NEAR2, near.length / NEAR_VALUES) : 0;
+    set("uNearCount", count2);
+    if (count2) set("uNearFade", Math.max(0.01, COHESION.lightFade));
+    for (let i = 0; i < count2; i++) {
       const names2 = NEAR_NAMES[i];
       for (let j = 0; j < names2.length; j++) {
         const at = i * NEAR_VALUES + j * 4;
@@ -1900,7 +1900,7 @@ void main() {
       gl.uniform4f(frostPassAt, 0, 1, 0, 0);
       frostPassHeld = 0;
     }
-    const only = shownOf(m, dpr, devW, devH, count, !!glow?.halo);
+    const only = shownOf(m, dpr, devW, devH, count2, !!glow?.halo);
     if (only) {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(only.x, devH - only.y - only.h, only.w, only.h);
@@ -3833,14 +3833,14 @@ async function createRuntime() {
     const d = Math.hypot(dx, dy);
     const aim2 = d > 0.5 ? Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) : v.aim;
     const mix = spec.cursorLight ? pointer2.mix : 0;
-    const same = mix === v.u.lightMix && (mix === 0 || aim2 === v.aim);
+    const same2 = mix === v.u.lightMix && (mix === 0 || aim2 === v.aim);
     if (aim2 !== v.aim) {
       v.aim = aim2;
       v.u.lightDir[0] = Math.cos(aim2 * Math.PI / 360);
       v.u.lightDir[1] = Math.sin(aim2 * Math.PI / 360);
     }
     v.u.lightMix = mix;
-    return !same;
+    return !same2;
   }
   function present(v) {
     if (!alive || !v.bgTex || !v.fgTex) return;
@@ -6256,8 +6256,8 @@ function syncCarousel(root) {
   const [bend, bendKey] = bendOf(frame);
   const bent = !!frame?.hasAttribute("data-glass-carousel-bend") && canvases.length === 2;
   bound.bend = bend;
-  const same = bound.viewport === viewport && bound.content === content && bound.frame === frame && bound.vertical === vertical && bound.bent === bent && bound.canvases.length === canvases.length && bound.canvases.every((c, i) => c === canvases[i]);
-  if (!same) {
+  const same2 = bound.viewport === viewport && bound.content === content && bound.frame === frame && bound.vertical === vertical && bound.bent === bent && bound.canvases.length === canvases.length && bound.canvases.every((c, i) => c === canvases[i]);
+  if (!same2) {
     Object.assign(bound, { viewport, content, frame, canvases, vertical, bent, bendKey });
     bound.handle?.stop();
     bound.handle = null;
@@ -6939,8 +6939,8 @@ function syncDateReel(root) {
   if (!root.isConnected || !root.matches(ROOT3)) return unbind3(root);
   const picker = pickers.get(root);
   if (picker) {
-    const same = picker.input === root.querySelector(INPUT) && picker.mode === (root.dataset.mode || "datetime") && picker.step === (Number(root.dataset.minuteStep) || 1);
-    if (same) {
+    const same2 = picker.input === root.querySelector(INPUT) && picker.mode === (root.dataset.mode || "datetime") && picker.step === (Number(root.dataset.minuteStep) || 1);
+    if (same2) {
       const locale2 = localeOf2(root);
       if (locale2 !== picker.locale) {
         picker.locale = locale2;
@@ -7614,6 +7614,110 @@ function controlsIn(node, into) {
   for (const c of node.querySelectorAll(ALL)) into.add(c);
 }
 
+// js/files.ts
+var PICKER = "ui-file-input[data-glass-files]";
+var REMOVE = "[data-glass-file-remove]";
+var PREVIEW = "img[data-glass-file-preview]";
+var TRIGGER = "[data-glass-file-trigger]";
+var FILES_ATTRIBUTES = ["data-glass-files", "data-glass-file-preview"];
+var count = 0;
+var keys = /* @__PURE__ */ new WeakMap();
+var byKey = /* @__PURE__ */ new Map();
+var forget = typeof FinalizationRegistry === "undefined" ? null : new FinalizationRegistry((key) => byKey.delete(key));
+function fileKey(file) {
+  let key = keys.get(file);
+  if (key) return key;
+  key = `file-${++count}`;
+  keys.set(file, key);
+  byKey.set(key, new WeakRef(file));
+  forget?.register(file, key);
+  return key;
+}
+function fileOf(key) {
+  return byKey.get(key)?.deref();
+}
+function wanted(picker) {
+  const files = [];
+  for (const key of (picker.getAttribute("data-glass-files") ?? "").split(" ")) {
+    const file = key ? fileOf(key) : void 0;
+    if (file) files.push(file);
+  }
+  return files;
+}
+var same = (a, b) => a.length === b.length && a.every((file, i) => file === b[i]);
+function syncFiles(picker) {
+  const p = picker;
+  if (!p.isConnected || !p.matches(":defined")) return;
+  const files = wanted(p);
+  if (same(p.value ?? [], files)) return;
+  const announcement = p.announcement;
+  p.announcement = () => null;
+  try {
+    p.value = files;
+  } finally {
+    p.announcement = announcement;
+  }
+}
+var urls = /* @__PURE__ */ new WeakMap();
+function syncPreview(img) {
+  const shown = urls.get(img);
+  const key = img.getAttribute("data-glass-file-preview") ?? "";
+  if (!img.isConnected || shown?.key !== key) {
+    if (shown) URL.revokeObjectURL(shown.url);
+    urls.delete(img);
+  }
+  if (!img.isConnected || urls.has(img)) return;
+  const file = fileOf(key);
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  urls.set(img, { key, url });
+  img.src = url;
+}
+function filesIn(node, pickers2, previews) {
+  if (!(node instanceof Element)) return;
+  if (node.matches(PICKER)) pickers2.add(node);
+  if (node.matches(PREVIEW)) previews.add(node);
+  for (const p of node.querySelectorAll(PICKER)) pickers2.add(p);
+  for (const i of node.querySelectorAll(PREVIEW)) previews.add(i);
+}
+function wakeFiles(el, attribute) {
+  if (attribute === "data-glass-files" && el.matches(PICKER)) syncFiles(el);
+  else if (attribute === "data-glass-file-preview" && el instanceof HTMLImageElement) syncPreview(el);
+}
+var afterRender = (run) => requestAnimationFrame(() => requestAnimationFrame(run));
+function removeButtons(picker) {
+  return [...picker.querySelectorAll(REMOVE)].filter((b) => b.closest(PICKER) === picker);
+}
+var listening = false;
+function listenFiles() {
+  if (listening || typeof document === "undefined") return;
+  listening = true;
+  document.addEventListener(
+    "valuechange",
+    (event) => {
+      const picker = event.target instanceof HTMLElement && event.target.matches(PICKER) ? event.target : null;
+      if (picker) afterRender(() => syncFiles(picker));
+    },
+    true
+  );
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest(REMOVE) : null;
+    const picker = button?.closest(PICKER);
+    if (!button || !picker || button.matches(":disabled")) return;
+    const file = fileOf(button.getAttribute("data-glass-file-remove") ?? "");
+    if (!file) return;
+    const index2 = removeButtons(picker).indexOf(button);
+    const focused = button.contains(document.activeElement);
+    if (!picker.api?.removeFile(file, { reason: "remove-press", event }) || !focused) return;
+    afterRender(() => {
+      if (button.isConnected) return;
+      const left2 = removeButtons(picker);
+      const next2 = left2[index2] ?? left2[index2 - 1] ?? picker.querySelector(TRIGGER);
+      next2?.focus();
+    });
+  });
+}
+
 // js/fit.ts
 var FIT = "[data-glass-fit]";
 var SIZER = ":scope > [data-glass-fit-sizer]";
@@ -7671,10 +7775,10 @@ function crossed(event) {
   if (!item || event.relatedTarget instanceof Node && item.contains(event.relatedTarget)) return null;
   return item;
 }
-var listening = false;
+var listening2 = false;
 function listenGroups() {
-  if (listening || typeof document === "undefined") return;
-  listening = true;
+  if (listening2 || typeof document === "undefined") return;
+  listening2 = true;
   document.addEventListener("pointerover", (event) => {
     const item = crossed(event);
     if (item) turn(item, true);
@@ -7722,7 +7826,8 @@ function now(animation) {
   if (time !== null) animation.startTime = time;
   return animation;
 }
-var inputOf = (host) => host.querySelector("input");
+var isControl = (el) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+var inputOf = (host) => host.querySelector("input, textarea");
 var uiInputOf = (host) => host.querySelector("ui-input");
 function syncInput(host) {
   const input = inputOf(host);
@@ -7752,7 +7857,7 @@ function inputsIn(node, hosts, errors) {
 }
 function wakeInput(el, attribute) {
   if (el.matches(HOST)) syncInput(el);
-  else if (attribute === "aria-invalid" && el instanceof HTMLInputElement) {
+  else if (attribute === "aria-invalid" && isControl(el)) {
     const host = el.closest(HOST);
     const is = el.getAttribute("aria-invalid") === "true";
     if (host && is && !invalidWas.get(el)) shake(host);
@@ -7872,10 +7977,10 @@ function told(error, s) {
   toggle(error, "data-glass-shown", shown ? "" : null);
   error.dispatchEvent(new CustomEvent("pillchange", { detail: { shown } }));
 }
-var listening2 = false;
+var listening3 = false;
 function listenInputs() {
-  if (listening2 || typeof document === "undefined") return;
-  listening2 = true;
+  if (listening3 || typeof document === "undefined") return;
+  listening3 = true;
   document.addEventListener("click", (event) => {
     const button = event.target?.closest?.(`${HOST} > button[data-glass-drop]`);
     const host = button?.parentElement;
@@ -7888,7 +7993,7 @@ function listenInputs() {
     "invalid",
     (event) => {
       const control = event.target;
-      if (!(control instanceof HTMLInputElement)) return;
+      if (!isControl(control)) return;
       const host = control.closest(HOST);
       if (host) shake(host);
       failed(control);
@@ -8158,7 +8263,7 @@ function createMorph(matchWidth, opening, from) {
   let glowLevel = 0;
   let hovered = false;
   let pressed = false;
-  let byKey = false;
+  let byKey2 = false;
   let wasOpen = false;
   let settle = 0;
   let wasShut = true;
@@ -8214,19 +8319,19 @@ function createMorph(matchWidth, opening, from) {
       if (st.getPropertyValue(name) !== value) st.setProperty(name, value);
     };
     const items = content.querySelectorAll(ITEMS);
-    const count = items.length;
+    const count2 = items.length;
     if (reveal === 0) lastPlace = -1;
-    else if (lastPlace < 0 || count !== placed) {
+    else if (lastPlace < 0 || count2 !== placed) {
       lastPlace = 0;
-      placed = count;
+      placed = count2;
       for (const el of items) lastPlace = Math.max(lastPlace, parseFloat(el.style.getPropertyValue("--glass-i") || getComputedStyle(el).getPropertyValue("--glass-i")) || 0);
     }
     const fade3 = Math.max(TUNE2.itemsFade, 0.01);
-    put("--glass-items", (lastPlace < 0 ? reveal : Math.min(reveal, Math.max(lastPlace, count) * TUNE2.itemsGap + fade3)).toFixed(3));
+    put("--glass-items", (lastPlace < 0 ? reveal : Math.min(reveal, Math.max(lastPlace, count2) * TUNE2.itemsGap + fade3)).toFixed(3));
     put("--glass-out", out.toFixed(3));
     put("--glass-gap", String(TUNE2.itemsGap));
     put("--glass-fade", String(fade3));
-    const arriving = !morphs && !grows && (!!goal || fixed !== void 0) && reveal < count * TUNE2.itemsGap + TUNE2.itemsFade;
+    const arriving = !morphs && !grows && (!!goal || fixed !== void 0) && reveal < count2 * TUNE2.itemsGap + TUNE2.itemsFade;
     if (arriving !== "glassArriving" in content.dataset) {
       if (arriving) content.dataset.glassArriving = "";
       else delete content.dataset.glassArriving;
@@ -8910,7 +9015,7 @@ function createMorph(matchWidth, opening, from) {
       // The one place the springs advance; the popup's view reports the same answer.
       step: (dt, still2) => {
         const now2 = isOpen();
-        const snap = still2 || now2 !== wasOpen && byKey;
+        const snap = still2 || now2 !== wasOpen && byKey2;
         wasOpen = now2;
         const morphing = advance(dt, snap);
         return stepSwell(dt, snap) || morphing;
@@ -9031,10 +9136,10 @@ function createMorph(matchWidth, opening, from) {
       dirty();
     };
     const onKey = () => {
-      byKey = true;
+      byKey2 = true;
     };
     const onPointer = () => {
-      byKey = false;
+      byKey2 = false;
     };
     addEventListener("keydown", onKey, { capture: true });
     addEventListener("pointerdown", onPointer, { capture: true });
@@ -9242,9 +9347,11 @@ function createMorph(matchWidth, opening, from) {
 var ROOT4 = "[data-glass-popup-root]";
 var ANCHOR = "canvas[data-glass-popup-anchor]";
 var SURFACE = "canvas[data-glass-popup-surface]";
-var POPUP_ATTRIBUTES = ["data-glass-popup-root", "data-glass-popup-from", "data-glass-popup-match", "data-glass-popup-tempo"];
+var POPUP_ATTRIBUTES = ["data-glass-popup-root", "data-glass-popup-from", "data-glass-popup-match", "data-glass-popup-tempo", "data-glass-popup-solid"];
+var SOLID_CSS = "[data-glass-popup][data-glass-off][data-glass-solid]{background:#fff;border-color:rgb(0 0 0 / .1);-webkit-backdrop-filter:none;backdrop-filter:none}\n:is(.dark,[data-theme=dark]) [data-glass-popup][data-glass-off][data-glass-solid]{background:#262626;border-color:rgb(255 255 255 / .15)}";
 var POPUP_CSS2 = `${POPUP_CSS}
-:is(${ANCHOR},${SURFACE}){position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}`;
+:is(${ANCHOR},${SURFACE}){position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}
+${SOLID_CSS}`;
 var popups = /* @__PURE__ */ new Map();
 var owners = /* @__PURE__ */ new Map();
 var OPENINGS = ["stretch", "morph", "grow"];
@@ -9253,7 +9360,8 @@ function configOf(root) {
   const opening = OPENINGS.includes(named) ? named : "stretch";
   const from = root.getAttribute("data-glass-popup-from") === "bottom" ? "bottom" : "top";
   const match = root.hasAttribute("data-glass-popup-match");
-  return { opening, from, match, key: `${opening} ${from} ${match}` };
+  const solid = root.hasAttribute("data-glass-popup-solid");
+  return { opening, from, match, solid, key: `${opening} ${from} ${match} ${solid}` };
 }
 function tempoOf2(root) {
   const tempo = root.getAttribute("data-glass-popup-tempo");
@@ -9262,18 +9370,52 @@ function tempoOf2(root) {
 function popupOf(root) {
   const known = popups.get(root);
   if (known) return known;
-  const { opening, from, match, key } = configOf(root);
-  const morph = createMorph(match, opening, from);
-  morph.setTempo(tempoOf2(root));
+  const { opening, from, match, solid, key } = configOf(root);
+  const morph = solid ? null : createMorph(match, opening, from);
+  morph?.setTempo(tempoOf2(root));
   const popup = { root, key, morph };
   popups.set(root, popup);
   return popup;
 }
+function toneOf(color) {
+  const m = color.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+  if (!m) return null;
+  const [r, g, b] = [m[1], m[2], m[3]].map((v) => {
+    const c = Number(v) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 ? "dark" : "light";
+}
+function solidify(content) {
+  const had = content.hasAttribute("data-glass-off");
+  content.setAttribute("data-glass-off", "");
+  content.setAttribute("data-glass-solid", "");
+  content.removeAttribute("data-glass-arriving");
+  const shadow = content.querySelector(":scope > [data-glass-card-shadow]");
+  for (const name of ["inset", "border-radius", "opacity"]) shadow?.style.removeProperty(name);
+  const tone = () => {
+    const next2 = toneOf(getComputedStyle(content).backgroundColor);
+    if (next2 && content.dataset.glassTone !== next2) content.dataset.glassTone = next2;
+  };
+  tone();
+  const mo = new MutationObserver(() => {
+    if (content.hasAttribute("data-open")) tone();
+  });
+  mo.observe(content, { attributes: true, attributeFilter: ["data-open"] });
+  return () => {
+    mo.disconnect();
+    content.removeAttribute("data-glass-solid");
+    if (!had) content.removeAttribute("data-glass-off");
+    delete content.dataset.glassTone;
+  };
+}
 function attach3(popup, canvas, anchor) {
   let undo;
-  if (anchor) undo = popup.morph.setTrigger(canvas);
+  const content = canvas.parentElement;
+  if (!popup.morph) undo = anchor || !content ? () => {
+  } : solidify(content);
+  else if (anchor) undo = popup.morph.setTrigger(canvas);
   else {
-    const content = canvas.parentElement;
     const hold = content?.querySelector(":scope > [data-glass-hold]") ?? null;
     const shadow = content?.querySelector(":scope > [data-glass-card-shadow]") ?? null;
     undo = popup.morph.setPanel(canvas, hold, shadow);
@@ -9317,7 +9459,7 @@ function wakePopup(el) {
     for (const c of canvases) if (c) syncPopupCanvas(c);
     return;
   }
-  popup.morph.setTempo(tempoOf2(el));
+  popup.morph?.setTempo(tempoOf2(el));
 }
 function popupsIn(node, into) {
   if (!(node instanceof Element)) return;
@@ -11306,15 +11448,15 @@ function particleAt(p, front, source, style, out = { x: 0, y: 0, a: 0 }) {
   const midY = source.y + source.h / 2;
   if (!front.launched) {
     const hops = front.time / p.hop + p.hopOffset;
-    const count = Math.floor(hops);
-    const along2 = hops - count;
+    const count2 = Math.floor(hops);
+    const along2 = hops - count2;
     const hopping = smooth2(0, 0.25, along2) * (1 - smooth2(0.55, 1, along2));
     const ending = 1 - smooth2(style.anticipation * 0.75, style.anticipation, front.time);
     const a2 = front.sparkle * hopping * ending * glint * style.gatherDots;
     if (front.ring) {
-      const angle = pHash(p.index, count, 1) * 2 * Math.PI;
+      const angle = pHash(p.index, count2, 1) * 2 * Math.PI;
       const nearest2 = Math.min(source.w, source.h) / 2 + style.particleGap + style.particleFlight;
-      const away2 = nearest2 + Math.max(style.particleReach - nearest2, 0) * pHash(p.index, count, 2);
+      const away2 = nearest2 + Math.max(style.particleReach - nearest2, 0) * pHash(p.index, count2, 2);
       const d = away2 - style.particleFlight * along2 * along2;
       out.x = midX + Math.cos(angle) * d;
       out.y = midY + Math.sin(angle) * d;
@@ -11323,9 +11465,9 @@ function particleAt(p, front, source, style, out = { x: 0, y: 0, a: 0 }) {
     }
     const half = (front.sideways ? source.h : source.w) / 2;
     const face = (front.sideways ? source.w : source.h) / 2;
-    const x = (pHash(p.index, count, 1) * 2 - 1) * (half + 24);
+    const x = (pHash(p.index, count2, 1) * 2 - 1) * (half + 24);
     const nearest = style.particleGap + style.particleFlight;
-    const away = nearest + Math.max(style.particleReach - nearest, 0) * pHash(p.index, count, 2);
+    const away = nearest + Math.max(style.particleReach - nearest, 0) * pHash(p.index, count2, 2);
     const corner = Math.min(source.w, source.h) / 2;
     const far = face + away;
     const landing = Math.min(Math.max(x, -half + corner), half - corner);
@@ -12835,16 +12977,16 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
         }
         if (keptFade) keptFade.currentTime = ease2(clamp((front.radius * k - farthest - 24) / (0.3 * H))) * 1e3;
       }
-      let count = 0;
+      let count2 = 0;
       for (const particle of particles) {
         particleAt(particle, front, src, style, spot);
         if (spot.a <= 2e-3) continue;
-        dots.data[count * 3] = spot.x;
-        dots.data[count * 3 + 1] = spot.y;
-        dots.data[count * 3 + 2] = Math.floor(particle.size * 10) + Math.min(spot.a, 0.999);
-        count++;
+        dots.data[count2 * 3] = spot.x;
+        dots.data[count2 * 3 + 1] = spot.y;
+        dots.data[count2 * 3 + 2] = Math.floor(particle.size * 10) + Math.min(spot.a, 0.999);
+        count2++;
       }
-      dots.count = count;
+      dots.count = count2;
       renderer.setSize(vw, vh);
       renderer.setBlur(style.blur);
       renderer.render(front, style, rimLumps(p * total, vw, vh, 0, style.rimPulse), dots, { floor: 0, gain: 1, round: true, same: !two, release: two ? release : 0 });
@@ -13727,17 +13869,17 @@ var open = (region) => always(region.el) || region.listed && region.count > 1;
 function read2(region) {
   const { el, list } = region;
   if (!list) return;
-  const count = list.children.length;
+  const count2 = list.children.length;
   const stay = list.querySelectorAll(":scope > :not([data-ending-style])").length;
   const stack = parseFloat(el.style.getPropertyValue("--toast-stack-height"));
   if (stay > 1 && stack > 0 && Number(el.style.getPropertyValue("--toast-count")) === stay) region.held = { stack, count: stay };
-  const changed = count !== region.count || stay !== region.staying;
-  region.count = count;
+  const changed = count2 !== region.count || stay !== region.staying;
+  region.count = count2;
   region.staying = stay;
   if (!changed) return;
-  if (count < 2) region.listed = false;
+  if (count2 < 2) region.listed = false;
   clearTimeout(region.keepTimer);
-  if (count > 1) region.kept = true;
+  if (count2 > 1) region.kept = true;
   else
     region.keepTimer = window.setTimeout(() => {
       region.kept = false;
@@ -14229,7 +14371,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
   let vertical = false;
   let pressed = false;
   let finger = -1;
-  let byKey = false;
+  let byKey2 = false;
   let dragX = null;
   let dragY = null;
   let apart = false;
@@ -14484,15 +14626,15 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     const keepColor = selectedColor;
     const old = target;
     const next2 = measure2();
-    const same = !!next2 && !!old && Math.abs(next2.x - old.x) < 0.5 && Math.abs(next2.y - old.y) < 0.5 && Math.abs(next2.w - old.w) < 0.5 && Math.abs(next2.h - old.h) < 0.5 && next2.r === old.r;
-    if (same) return;
+    const same2 = !!next2 && !!old && Math.abs(next2.x - old.x) < 0.5 && Math.abs(next2.y - old.y) < 0.5 && Math.abs(next2.w - old.w) < 0.5 && Math.abs(next2.h - old.h) < 0.5 && next2.r === old.r;
+    if (same2) return;
     if (apart) {
       apart = leaving = false;
       clearTimeout(graceTimer);
       fade3?.cancel();
       fade3 = null;
     }
-    if (!slide || byKey || !next2 || !old || !view.visible || reduced2.matches) {
+    if (!slide || byKey2 || !next2 || !old || !view.visible || reduced2.matches) {
       target = next2;
       if (active && !pressed) stop();
       return;
@@ -14574,7 +14716,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     engine2.wake();
   };
   const onDown = (e) => {
-    byKey = false;
+    byKey2 = false;
     if (e.button !== 0 || finger !== -1 || reduced2.matches || !target || !view.visible) return;
     const option = e.target instanceof Element ? e.target.closest('[role="radio"], [role="tab"]') : null;
     if (!option) return;
@@ -14596,7 +14738,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     engine2.wake();
   };
   const onKey = () => {
-    byKey = true;
+    byKey2 = true;
   };
   const onDragStart = (e) => {
     if (finger !== -1) e.preventDefault();
@@ -14768,6 +14910,7 @@ function startGlass() {
   injectGlassStyles();
   cancelOnCommandPeriod();
   listenInputs();
+  listenFiles();
   listenGroups();
   listenAccordions();
   const root = document.documentElement;
@@ -14806,6 +14949,11 @@ function startGlass() {
   const pulls2 = /* @__PURE__ */ new Set();
   pullsIn(root, pulls2);
   for (const p of pulls2) syncPull(p);
+  const pickers2 = /* @__PURE__ */ new Set();
+  const previews = /* @__PURE__ */ new Set();
+  filesIn(root, pickers2, previews);
+  for (const p of pickers2) syncFiles(p);
+  for (const i of previews) syncPreview(i);
   new MutationObserver((records) => {
     swapMutations(records);
     const reveals = /* @__PURE__ */ new Set();
@@ -14820,6 +14968,8 @@ function startGlass() {
     const reels2 = /* @__PURE__ */ new Set();
     const carousels3 = /* @__PURE__ */ new Set();
     const pulls3 = /* @__PURE__ */ new Set();
+    const pickers3 = /* @__PURE__ */ new Set();
+    const previews2 = /* @__PURE__ */ new Set();
     for (const r of records) {
       if (r.type === "attributes") {
         if (r.target instanceof HTMLCanvasElement) canvases2.add(r.target);
@@ -14827,6 +14977,7 @@ function startGlass() {
           reveals.add(r.target);
           wakeControl(r.target);
           wakeInput(r.target, r.attributeName);
+          wakeFiles(r.target, r.attributeName);
           wakeSlide(r.target);
           wakePopup(r.target);
           wakeAccordion(r.target);
@@ -14850,6 +15001,7 @@ function startGlass() {
         dateReelsIn(n, reels2);
         carouselsIn(n, carousels3);
         pullsIn(n, pulls3);
+        filesIn(n, pickers3, previews2);
       }
       searchAround(r.target, searches3);
       toasterAround(r.target, toasters2);
@@ -14870,11 +15022,13 @@ function startGlass() {
     for (const d of reels2) syncDateReel(d);
     for (const c of carousels3) syncCarousel(c);
     for (const p of pulls3) syncPull(p);
+    for (const p of pickers3) syncFiles(p);
+    for (const i of previews2) syncPreview(i);
   }).observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES]
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES, ...FILES_ATTRIBUTES]
   });
 }
 
@@ -14885,6 +15039,7 @@ export {
   attachLayer,
   attachedLayers,
   beginSweep,
+  fileKey,
   followGlass,
   getGlassEngine,
   glassTempo,

@@ -13,6 +13,7 @@ import gleass/date_reel
 import gleass/dialog
 import gleass/dropdown_menu
 import gleass/field
+import gleass/file_picker
 import gleass/glass
 import gleass/input
 import gleass/menu
@@ -25,7 +26,9 @@ import gleass/select
 import gleass/slide_to_confirm
 import gleass/sweep
 import gleass/switch
+import gleass/tab_panels
 import gleass/tabs
+import gleass/textarea
 import gleass/toast
 import gleeunit
 import lustre/attribute
@@ -1200,4 +1203,267 @@ pub fn slide_pulls_the_page_from_its_side_test() {
   assert from_left == "<div data-glass-sweep-pull=\"left\"></div>"
   // (Empty: the side is the kit's, SWEEP.from.)
   assert kit == "<div data-glass-sweep-pull></div>"
+}
+
+// ── textarea ─────────────────────────────────────────────────────────────────
+
+// The field's glass, around UI SDK's textarea and a native one that keeps the
+// text: the input bridge finds it as it finds an input.
+pub fn textarea_wears_the_field_glass_test() {
+  let html =
+    textarea.new()
+    |> textarea.value("one\ntwo")
+    |> textarea.view([attribute.rows(4), attribute.required(True)])
+    |> element.to_string
+
+  assert string.starts_with(html, "<div ")
+  assert string.contains(html, " data-glass-input")
+  assert string.contains(html, " data-glass-host")
+  assert string.contains(html, "><canvas aria-hidden=\"true\" data-glass-layer")
+  assert string.contains(html, "<ui-textarea")
+  assert string.contains(html, "<textarea ")
+  assert string.contains(html, " rows=\"4\"")
+  assert string.contains(html, " required")
+  assert string.contains(html, ">one\ntwo</textarea>")
+  assert string.contains(html, " resize-y")
+  assert string.contains(html, " rounded-[20px]")
+  assert string.contains(html, " w-72 ")
+}
+
+pub fn growing_textarea_asks_ui_sdk_to_resize_test() {
+  let html =
+    textarea.new()
+    |> textarea.resize(textarea.Grow)
+    |> textarea.class("w-full rounded-xl")
+    |> textarea.view([])
+    |> element.to_string
+
+  assert string.contains(html, "<ui-textarea auto-resize")
+  assert string.contains(html, " resize-none")
+  assert string.contains(html, " max-h-60")
+  assert !string.contains(html, "rounded-[20px]")
+  assert !string.contains(html, " w-72 ")
+}
+
+// ── tab panels ───────────────────────────────────────────────────────────────
+
+fn book(value: option.Option(String)) -> String {
+  let panels =
+    tab_panels.new("Book", [
+      tab_panels.tab("overview", "Overview", [html.text("About it")]),
+      tab_panels.tab("notes", "Notes", [html.text("Mine")]),
+      tab_panels.tab("loans", "Loans", []) |> tab_panels.disabled,
+    ])
+  case value {
+    Some(value) -> tab_panels.value(panels, value)
+    None -> panels
+  }
+  |> tab_panels.view
+  |> element.to_string
+}
+
+// The strip is UI SDK's tablist, the lens its first child; every panel stays
+// in the page, so what was typed in one is there on the way back.
+pub fn tab_panels_link_tabs_and_panels_test() {
+  let html = book(Some("notes"))
+
+  assert string.contains(
+    html,
+    " value=\"notes\"><ui-tabs-list aria-label=\"Book\"",
+  )
+  assert string.contains(html, "<ui-tabs-list aria-label=\"Book\"")
+  assert string.contains(
+    html,
+    " data-glass-host><canvas data-lustre-key=\"lens\" aria-hidden=\"true\" data-glass-lens data-lens-orientation=\"horizontal\" data-lens-value=\"notes\"",
+  )
+  assert string.contains(html, " data-glass-host><canvas ")
+  assert string.contains(html, "\"tab:overview\" value=\"overview\">")
+  assert string.contains(html, "\"tab:loans\" disabled value=\"loans\">")
+  assert string.contains(html, " keep-mounted value=\"overview\">About it<")
+  assert string.contains(html, " keep-mounted value=\"notes\">Mine<")
+  assert !string.contains(html, "dark:bg-white/[0.08] \"")
+  assert string.contains(html, "About it")
+  assert string.contains(html, "Mine")
+  // One highlight, in the chosen tab.
+  assert list.length(string.split(html, "data-glass-highlight")) == 2
+}
+
+pub fn tab_panels_start_at_the_first_enabled_tab_test() {
+  assert string.contains(book(None), " value=\"overview\"><ui-tabs-list ")
+}
+
+pub fn stacked_manual_tab_panels_say_so_test() {
+  let html =
+    tab_panels.new("Settings", [tab_panels.tab("a", "A", [])])
+    |> tab_panels.orientation(tab_panels.Vertical)
+    |> tab_panels.activation(tab_panels.Manual)
+    |> tab_panels.view
+    |> element.to_string
+
+  assert string.contains(html, " orientation=\"vertical\"")
+  assert string.contains(html, " activation=\"manual\"")
+  assert string.contains(html, " data-lens-orientation=\"vertical\"")
+}
+
+// ── solid popups ─────────────────────────────────────────────────────────────
+
+pub fn solid_popup_tells_the_bridge_test() {
+  let solid =
+    html.div(popup.new(popup.Morph) |> popup.solid(True) |> popup.root, [])
+    |> element.to_string
+  let glass =
+    html.div(popup.new(popup.Morph) |> popup.root, []) |> element.to_string
+
+  assert string.contains(solid, " data-glass-popup-solid")
+  assert !string.contains(glass, "data-glass-popup-solid")
+}
+
+pub fn solid_menus_and_selects_are_marked_test() {
+  let menu =
+    menu.new([html.text("Settings")])
+    |> menu.solid(True)
+    |> menu.view([menu.item("a", "A"), menu.sub("More", [menu.item("b", "B")])])
+    |> element.to_string
+  let select =
+    select.new("Role", [select.option("a", "A")])
+    |> select.solid(True)
+    |> select.view
+    |> element.to_string
+  let popover =
+    popover.new("Info")
+    |> popover.solid(True)
+    |> popover.view([])
+    |> element.to_string
+  let dropdown =
+    dropdown_menu.new("More")
+    |> dropdown_menu.solid(True)
+    |> dropdown_menu.view([menu.item("a", "A")])
+    |> element.to_string
+
+  assert string.contains(menu, " data-glass-popup-solid")
+  // The submenu's card draws no glass either.
+  assert string.contains(menu, " data-layer-disabled=\"true\"")
+  assert string.contains(select, " data-glass-popup-solid")
+  assert string.contains(popover, " data-glass-popup-solid")
+  assert string.contains(dropdown, " data-glass-popup-solid")
+}
+
+pub fn solid_card_is_opaque_and_draws_no_glass_test() {
+  let html =
+    card.new()
+    |> card.solid(True)
+    |> card.view([], [html.text("x")])
+    |> element.to_string
+
+  assert string.contains(html, " data-layer-disabled=\"true\"")
+  assert string.contains(html, " bg-white ")
+  assert string.contains(html, " dark:bg-neutral-800 ")
+  assert !string.contains(html, "backdrop-blur")
+}
+
+// ── file picker ──────────────────────────────────────────────────────────────
+
+@external(javascript, "./gleass_test_ffi.mjs", "make_file")
+fn make_file(name: String, mime_type: String, size: Int) -> file_picker.File
+
+// UI SDK's file input, its own native input first (it keeps it hidden), and a
+// glass button as the trigger: what a keyboard and a screen reader reach.
+pub fn file_picker_is_a_file_input_with_a_glass_trigger_test() {
+  let html =
+    file_picker.new("Choose an image")
+    |> file_picker.accept(["image/png", ".jpg"])
+    |> file_picker.max_size(2_000_000)
+    |> file_picker.min_size(1)
+    |> file_picker.required(True)
+    |> file_picker.name("avatar")
+    |> file_picker.view([])
+    |> element.to_string
+
+  assert string.starts_with(html, "<ui-file-input ")
+  assert string.contains(html, " data-glass-files ")
+  assert string.contains(html, " accept=\"image/png,.jpg\"")
+  assert string.contains(html, " max-size=\"2000000\"")
+  assert string.contains(html, " min-size=\"1\"")
+  assert string.contains(html, " required")
+  assert string.contains(html, " name=\"avatar\"")
+  assert !string.contains(html, " multiple")
+  assert string.contains(
+    html,
+    " required><input data-lustre-key=\"input\" type=\"file\"><ui-file-input-trigger data-lustre-key=\"chooser\"><button ",
+  )
+  assert string.contains(html, "<button ")
+  assert string.contains(html, " data-glass-file-trigger")
+  assert string.contains(html, "<canvas aria-hidden=\"true\" data-glass-layer")
+  assert string.contains(html, ">Choose an image</button>")
+  // No files, no list.
+  assert !string.contains(html, "<ul")
+}
+
+pub fn file_picker_lists_the_models_files_test() {
+  let report = make_file("report.pdf", "application/pdf", 2000)
+  let photo = make_file("photo.png", "image/png", 70)
+  let html =
+    file_picker.new("Choose files")
+    |> file_picker.multiple(True)
+    |> file_picker.max_files(3)
+    |> file_picker.previews(True)
+    |> file_picker.files([report, photo])
+    |> file_picker.view([])
+    |> element.to_string
+
+  assert string.contains(html, " multiple")
+  assert string.contains(html, " max-files=\"3\"")
+  assert string.contains(html, ">report.pdf</span>")
+  assert string.contains(html, ">2 kB</span>")
+  assert string.contains(html, ">70 bytes</span>")
+  assert string.contains(html, " aria-label=\"Remove report.pdf\"")
+  assert string.contains(html, " aria-label=\"Remove photo.png\"")
+  // One picture, for the image.
+  assert list.length(string.split(html, "data-glass-file-preview")) == 2
+  // The files' keys, in order, on the picker and on their buttons.
+  let assert [_, after] = string.split(html, " data-glass-files=\"")
+  let assert [keys, ..] = string.split(after, "\"")
+  let assert [first, second] = string.split(keys, " ")
+  assert string.contains(html, " data-glass-file-remove=\"" <> first <> "\"")
+  assert string.contains(html, " data-glass-file-remove=\"" <> second <> "\"")
+  assert first != second
+}
+
+// The same file has the same key on every render.
+pub fn file_keys_last_as_long_as_the_file_test() {
+  let photo = make_file("photo.png", "image/png", 70)
+  let once =
+    file_picker.preview(photo, [attribute.class("size-16")])
+    |> element.to_string
+  let again = file_picker.preview(photo, []) |> element.to_string
+  let key = fn(html) {
+    let assert [_, after] = string.split(html, "data-glass-file-preview=\"")
+    let assert [key, ..] = string.split(after, "\"")
+    key
+  }
+
+  assert string.starts_with(once, "<img ")
+  assert string.starts_with(once, "<img alt ")
+  assert key(once) == key(again)
+  assert file_picker.file_name(photo) == "photo.png"
+  assert file_picker.file_size(photo) == 70
+  assert file_picker.file_type(photo) == "image/png"
+}
+
+pub fn file_picker_drop_zone_is_a_glass_card_test() {
+  let html =
+    file_picker.new("Choose files")
+    |> file_picker.disabled(True)
+    |> file_picker.remove_label(fn(name) { "Remover " <> name })
+    |> file_picker.files([make_file("a.txt", "text/plain", 3)])
+    |> file_picker.drop_zone([html.p([], [html.text("Drop files here")])])
+    |> file_picker.view([])
+    |> element.to_string
+
+  assert string.contains(html, "<ui-file-input-dropzone ")
+  assert string.contains(html, " data-glass-card")
+  assert string.contains(html, "data-[drag-reject]:ring-red-500")
+  assert string.contains(html, "Drop files here</p><ui-file-input-trigger>")
+  assert string.contains(html, " disabled")
+  assert string.contains(html, " aria-label=\"Remover a.txt\"")
 }

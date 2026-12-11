@@ -23,7 +23,8 @@ popover.new("Remind me")
 ```
 
 UI SDK owns the behaviour (the top layer, positioning, focus, Escape, the
-outside press, ARIA). Without WebGL2 it is a plain frosted panel.
+outside press, ARIA). Without WebGL2 it is a plain frosted panel; with
+`solid(True)`, an opaque one.
 
 ## Examples
 
@@ -187,6 +188,18 @@ pub fn on_open_change(
 
 The message sent when it opens or closes (its button, a Close part,
 Escape, a press outside).
+
+#### `solid`
+
+```gleam
+pub fn solid(popover: Popover(msg), solid: Bool) -> Popover(msg)
+```
+
+`True`: no glass, for a visitor who asks for less transparency. The popover
+is an opaque panel in the page's colours that bends and frosts nothing
+behind it, and fades in and out; the button keeps its CSS look. The keys,
+the roles and how it closes stay the same, and it can change while it is
+open without losing the highlighted item or the focus. Default `False`.
 
 #### `view`
 
