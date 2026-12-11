@@ -1,8 +1,8 @@
 # Publishes gleass to Hex (https://hex.pm/packages/gleass) when a version tag
 # is pushed. Set `version` in gleam.toml, commit, then tag that commit:
 #
-#   git tag v1.0.0
-#   git push origin v1.0.0
+#   git tag v1.0.1
+#   git push origin v1.0.1
 #
 # The tag must name gleam.toml's version. First the package is checked: Hex
 # gets the files as they are committed, so the generated ones (glass_core.mjs,
