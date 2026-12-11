@@ -4,14 +4,20 @@ import gleam/string
 import gleass/action_button
 import gleass/badge
 import gleass/button
+import gleass/button_group
 import gleass/card
 import gleass/checkbox
 import gleass/dialog
+import gleass/dropdown_menu
 import gleass/field
 import gleass/glass
 import gleass/input
+import gleass/menu
 import gleass/optics
+import gleass/popover
+import gleass/popup
 import gleass/range_slider
+import gleass/select
 import gleass/slide_to_confirm
 import gleass/switch
 import gleass/tabs
@@ -661,4 +667,286 @@ pub fn pending_slide_is_busy_and_says_why_test() {
   assert string.contains(html, " aria-disabled=\"true\"")
   assert string.contains(html, " aria-valuetext=\"Enviando\"")
   assert string.contains(html, " data-state=\"pending\"")
+}
+
+// The control's canvas and the surface's are paired through the root around
+// them (js/popup.ts): each must be its element's first child, and the root says
+// how the popup opens.
+pub fn popup_parts_are_first_and_paired_by_their_root_test() {
+  let html =
+    dropdown_menu.new("Opções")
+    |> dropdown_menu.view([menu.item("rename", "Renomear")])
+    |> element.to_string
+
+  assert string.starts_with(
+    html,
+    "<ui-menu data-glass-popup-from=\"top\" data-glass-popup-root=\"stretch\">",
+  )
+  assert string.contains(
+    html,
+    " data-glass-host type=\"button\"><canvas aria-hidden=\"true\" data-glass-popup-anchor></canvas>",
+  )
+  assert string.contains(
+    html,
+    " data-glass-popup data-glass-skip side-offset=\"12\"><canvas aria-hidden=\"true\" data-glass-popup-surface></canvas><span aria-hidden=\"true\" data-glass-hold></span><span aria-hidden=\"true\" data-glass-card-shadow></span><div class=\"flex flex-col\" data-glass-list>",
+  )
+  // A neck's label stays whole: it sways with the glass.
+  assert !string.contains(html, "data-glass-char")
+}
+
+pub fn popup_root_says_its_side_width_and_tempo_test() {
+  let html =
+    html.div(
+      popup.new(popup.Morph)
+        |> popup.from(popup.FromBottom)
+        |> popup.match_width(True)
+        |> popup.tempo(glass.Quick)
+        |> popup.root,
+      [],
+    )
+    |> element.to_string
+
+  assert html
+    == "<div data-glass-popup-from=\"bottom\" data-glass-popup-match data-glass-popup-root=\"morph\" data-glass-popup-tempo=\"quick\"></div>"
+}
+
+// A morphing label comes back letter by letter, read aloud as one string.
+pub fn popup_text_spells_its_label_test() {
+  let html = popup.text("Oi") |> element.to_string
+
+  assert html
+    == "<span><span class=\"sr-only\">Oi</span><span aria-hidden=\"true\" style=\"--glass-at:0.0s;\"><span data-glass-char style=\"--glass-c:0;\">O</span><span data-glass-char style=\"--glass-c:1;\">i</span></span></span>"
+}
+
+pub fn dropdown_over_its_control_morphs_and_lies_over_it_test() {
+  let html =
+    dropdown_menu.new("Mais")
+    |> dropdown_menu.over(popup.OverCenter)
+    |> dropdown_menu.view([menu.item("a", "A"), menu.separator()])
+    |> element.to_string
+
+  assert string.contains(html, " data-glass-popup-root=\"morph\"")
+  assert string.contains(html, " side=\"bottom\" side-offset=\"0\"")
+  assert string.contains(html, popup.over_center)
+  assert string.contains(
+    html,
+    "<span data-glass-char style=\"--glass-c:0;\">M</span>",
+  )
+  // Its items arrive one after another; the hairline takes its place too.
+  assert string.contains(
+    html,
+    " style=\"--glass-i:0;\" value=\"a\">A</ui-menu-item>",
+  )
+  assert string.contains(
+    html,
+    "<ui-menu-separator class=\"mx-3.5 my-1 h-px shrink-0 bg-current/15\" data-glass-item style=\"--glass-i:1;\">",
+  )
+}
+
+pub fn select_list_keeps_its_buttons_width_test() {
+  let html =
+    select.new("Função", [
+      select.option("admin", "Administrador"),
+      select.disabled_option("owner", "Dono"),
+    ])
+    |> select.placeholder("Escolha")
+    |> select.name("role")
+    |> select.view
+    |> element.to_string
+
+  assert string.starts_with(
+    html,
+    "<ui-select data-glass-popup-from=\"top\" data-glass-popup-match data-glass-popup-root=\"stretch\" name=\"role\" placeholder=\"Escolha\">",
+  )
+  assert string.contains(
+    html,
+    "<canvas aria-hidden=\"true\" data-glass-popup-anchor></canvas><ui-select-value></ui-select-value>",
+  )
+  assert string.contains(
+    html,
+    " style=\"--glass-i:0;\" value=\"admin\">Administrador</ui-select-item>",
+  )
+  assert string.contains(
+    html,
+    " disabled style=\"--glass-i:1;\" value=\"owner\">Dono</ui-select-item>",
+  )
+}
+
+pub fn popover_unfolds_from_its_button_test() {
+  let html =
+    popover.new("Lembrar")
+    |> popover.view([
+      popover.title([], [html.text("Lembrar")]),
+      popover.close(popover.Solid, [], [html.text("Amanhã")]),
+    ])
+    |> element.to_string
+
+  assert string.starts_with(
+    html,
+    "<ui-popover data-glass-popup-from=\"bottom\" data-glass-popup-root=\"morph\">",
+  )
+  assert string.contains(html, popup.over_center)
+  assert string.contains(html, "<ui-popover-close><button class=")
+  // A press on Close lights the surface where it lands.
+  assert string.contains(
+    html,
+    " data-glass-pick type=\"button\">Amanhã</button></ui-popover-close>",
+  )
+  assert string.contains(
+    html,
+    "<div class=\"flex flex-col gap-3\" data-glass-list><ui-popover-title",
+  )
+}
+
+pub fn popover_placed_by_hand_drops_its_over_classes_test() {
+  let html =
+    popover.new("Lembrar")
+    |> popover.over(popup.OverEdge)
+    |> popover.side(popup.Top)
+    |> popover.side_offset(8)
+    |> popover.view([])
+    |> element.to_string
+
+  assert string.contains(html, " side=\"top\" side-offset=\"8\"")
+  assert !string.contains(html, "--anchor-height")
+}
+
+pub fn menu_grows_and_its_submenu_is_a_card_beside_it_test() {
+  let html =
+    menu.new([html.text("Mais")])
+    |> menu.aria_label("Mais")
+    |> menu.view([
+      menu.checkbox("pinned", "Fixado", checked: True, on_change: fn(_) { Nil }),
+      menu.radios(value: "a", on_change: fn(_) { Nil }, choices: [#("a", "A")]),
+      menu.sub("Mover", [menu.item("archive", "Arquivo")]),
+    ])
+    |> element.to_string
+
+  assert string.starts_with(
+    html,
+    "<ui-menu data-glass-popup-from=\"top\" data-glass-popup-root=\"grow\">",
+  )
+  assert string.contains(html, " side=\"bottom\" side-offset=\"8\"")
+  assert string.contains(html, " align=\"start\"")
+  assert string.contains(html, " aria-label=\"Mais\"")
+  assert string.contains(html, "<ui-menu-checkbox-item checked class=")
+  assert string.contains(
+    html,
+    "<ui-menu-radio-group class=\"flex flex-col\" value=\"a\">",
+  )
+  // The submenu wears the surface's glass, as a card of its own.
+  assert string.contains(
+    html,
+    " data-glass-card data-glass-host data-glass-skip side-offset=\"14\"",
+  )
+  assert string.contains(
+    html,
+    "<canvas aria-hidden=\"true\" data-glass-layer data-layer-blur=\"10.25\"",
+  )
+  // (Not a surface of this popup: it has no popup canvas of its own.)
+  assert list.length(string.split(html, "data-glass-popup-surface")) == 2
+}
+
+pub fn destructive_disabled_item_says_so_test() {
+  let html =
+    menu.new([html.text("Mais")])
+    |> menu.view([
+      menu.item("delete", "Apagar")
+      |> menu.destructive
+      |> menu.disabled
+      |> menu.shortcut("⌫"),
+    ])
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    " destructive disabled value=\"delete\">Apagar<ui-menu-shortcut",
+  )
+}
+
+pub fn button_group_is_one_glass_toolbar_test() {
+  let html =
+    button_group.new()
+    |> button_group.label("Mensagem")
+    |> button_group.view([
+      button_group.item([html.text("Arquivar")]),
+      button_group.separator(),
+      button_group.item([html.text("Denunciar")])
+        |> button_group.item_disabled(True),
+    ])
+    |> element.to_string
+
+  assert string.starts_with(html, "<ui-toolbar aria-label=\"Mensagem\" class=")
+  assert string.contains(html, " bg-white text-neutral-900 ")
+  assert string.contains(
+    html,
+    " data-glass-host><canvas aria-hidden=\"true\" data-glass-layer",
+  )
+  assert string.contains(
+    html,
+    "<ui-toolbar-separator class=\"shrink-0 bg-current opacity-20 mx-0.5 h-4 w-px\">",
+  )
+  // A disabled item stays reachable with the arrow keys.
+  assert string.contains(html, "<ui-toolbar-button disabled><button ")
+}
+
+pub fn group_of_groups_only_spaces_them_test() {
+  let html =
+    button_group.new()
+    |> button_group.view([
+      button_group.group(button_group.new(), [
+        button_group.item([html.text("A")]),
+      ]),
+      button_group.group(button_group.new(), [
+        button_group.item([html.text("B")]),
+      ]),
+    ])
+    |> element.to_string
+
+  assert string.starts_with(
+    html,
+    "<ui-toolbar class=\"inline-flex shrink-0 gap-2 items-center \">",
+  )
+  assert list.length(string.split(html, "<ui-toolbar-group class=")) == 3
+  assert list.length(string.split(html, "data-glass-layer")) == 3
+}
+
+// The word of an icon item is js/group.ts's to show: Lustre never writes it.
+pub fn reveal_item_leaves_its_word_to_the_pointer_test() {
+  let html =
+    button_group.new()
+    |> button_group.view([
+      button_group.item([html.text("←")]) |> button_group.reveal("Voltar"),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, " data-glass-group-reveal ")
+  assert string.contains(html, "--glass-pad:14px;")
+  assert string.contains(html, " aria-label=\"Voltar\"")
+  assert !string.contains(html, "data-glass-shown")
+}
+
+pub fn group_as_anchor_carries_the_popup_glass_test() {
+  let html =
+    button_group.new()
+    |> button_group.popup_anchor
+    |> button_group.view([
+      button_group.item([html.text("…")]) |> button_group.menu_trigger,
+    ])
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    " data-glass-fill data-glass-host><canvas aria-hidden=\"true\" data-glass-popup-anchor></canvas>",
+  )
+  assert !string.contains(html, "data-glass-layer")
+  assert string.contains(html, "<ui-toolbar-button><ui-menu-trigger><button ")
+}
+
+pub fn told_reveal_still_says_whether_it_is_shown_test() {
+  let html =
+    glass.reveal(word: html.text("Voltar"), shown: True, keep: True, icon: [])
+    |> element.to_string
+
+  assert string.contains(html, " data-glass-shown=\"true\"")
 }

@@ -1526,7 +1526,7 @@ function getGlassEngine() {
   if (engine === void 0) engine = createEngine();
   return engine;
 }
-var GLOW, MIRROR, GLOW_SMALL, GLOW_BRIEF, MORPH_GLOW, MORPH_GLOW_SMALL, LIGHT, SPRINGS, PULL, COHESION, BUD, HANDED_ON, tempoNow, tempoListeners, glassTempo, TEMPO_CSS, lerp2, clamp, smooth, mixRgb, rgbCss, isVisibleColor, DESIGN_HEIGHT, DROP_NAMES, VERTEX, MIX, FRAGMENT, engine;
+var GLOW, MIRROR, GLOW_SMALL, GLOW_BRIEF, MORPH_GLOW, MORPH_GLOW_SMALL, LIGHT, SPRINGS, PULL, COHESION, BUD, HANDED_ON, QUICK, tempoNow, tempoListeners, glassTempo, tempoOf, TEMPO_CSS, GOOEY, MORPH, MENU, lerp2, clamp, smooth, mixRgb, rgbCss, isVisibleColor, DESIGN_HEIGHT, DROP_NAMES, VERTEX, MIX, FRAGMENT, engine;
 var init_engine = __esm({
   "vendor/liquid-glass/engine.ts"() {
     "use strict";
@@ -1727,11 +1727,174 @@ var init_engine = __esm({
       softness: 0.26
     };
     HANDED_ON = /* @__PURE__ */ new WeakSet();
+    QUICK = {
+      /** The stretch (Select, Dropdown Menu): 2.12 × as fast opening (in place by 250 ms), 1.12 × closing (gone by 200 ms). */
+      stretch: { open: 2.12, close: 1.12 },
+      /** The morph (Popover, Dropdown Menu `over`): the way down included, in place by 250 ms; back in by 200 ms. */
+      morph: { open: 3.4, close: 2.08 },
+      /** The growing menu (Menu): MENU.open and MENU.close in place of Glass HQ's 0.42 and 0.32. */
+      menu: { open: 0.4, close: 0.27 }
+    };
     tempoNow = "default";
     tempoListeners = /* @__PURE__ */ new Set();
     glassTempo = () => tempoNow;
+    tempoOf = (own) => own ?? tempoNow;
     TEMPO_CSS = `[data-glass-tempo=quick]{--glass-swap-time:.25s;--glass-swap-ease:cubic-bezier(0.23,1,0.32,1);--glass-letter-time:.25s;--glass-letter-ease:cubic-bezier(0.23,1,0.32,1)}
 [data-glass-tempo=default]{--glass-swap-time:.38s;--glass-swap-ease:cubic-bezier(.2,.8,.2,1);--glass-letter-time:.4s;--glass-letter-ease:ease-out}`;
+    GOOEY = {
+      /** How heavy the two halves are. Heavier glass is thrown less by a jolt and swings back slower. */
+      weight: 6,
+      /** The panel opening: speed, and damping (below 1 it overshoots as it lands). */
+      openSpeed: 11,
+      openDamping: 1,
+      /** Closing replays the opening backwards, at closeSpeed / openSpeed × its pace (equal = the same pace). */
+      closeSpeed: 26,
+      /** The panel lets go of the trigger once it is this far open (0–1). */
+      detachAt: 0.1,
+      /** How fast the neck thins once it lets go (lower = a slower snap). */
+      snapSpeed: 5.6,
+      /** Bridge softness in px at full strength, and how far the panel leans back towards the trigger. */
+      neckSoftness: 50,
+      neckPull: 11,
+      /** The jolt when the neck snaps: its strength, how fast it swings, how soon it dies out (higher = sooner). */
+      kick: 6,
+      recoilSpeed: 4,
+      recoilDamping: 1,
+      /** How far each half is thrown by a jolt, and how far the trigger sags while attached (px). */
+      triggerJolt: 0,
+      panelJolt: 0,
+      triggerSag: 6,
+      /** The list: how far open the panel is when the first option appears (0–1), the delay between options and each one's fade (seconds). */
+      itemsAt: 0.85,
+      itemsGap: 0.06,
+      itemsFade: 0.22,
+      /**
+       * Small controls only: a single icon, or a label of about five letters (up to roughly twice as
+       * wide as they are tall). The bridge is as wide as the whole control there, so it gets its own
+       * softness in px (in place of neckSoftness), a fade of that softness towards the control's far
+       * edge (0–1, and how far in it recovers, × the height) and a neck no thinner than this × the
+       * height, at first and once it has gathered. Wider controls keep the values above.
+       */
+      smallNeckSoftness: 14,
+      smallEdgeFade: 1,
+      smallEdgeReach: 0.5,
+      smallNeck: 0.6,
+      smallNeckWide: 1.2
+    };
+    MORPH = {
+      /** The side that grows the most: its speed, and damping (below 1 it lands past the surface and comes back). */
+      openSpeed: 30,
+      openDamping: 1,
+      /** The other side follows on a slower spring with more bounce. */
+      crossSpeed: 16,
+      crossDamping: 0.58,
+      /**
+       * While the first side runs ahead of the other, the glass is this much thinner across (× how
+       * far ahead, 0–1); as the other catches up and passes it, as much wider.
+       */
+      pinch: 0,
+      /** Corners, frost and the content's focus follow at this speed, without a bounce. */
+      calmSpeed: 12,
+      /** Closing replays the opening backwards, at this × its pace. */
+      closePace: 1.7,
+      /** The control's label is gone once the surface is this far out (0–1). */
+      labelOut: 0.02,
+      /** The content fades in with the calm follow, and is fully visible once that is this far (0–1). */
+      contentFade: 0.75,
+      /** How soft the label gets as it goes, and the content as it starts (a blur, CSS px). */
+      labelBlur: 0,
+      contentBlur: 5.5,
+      /** How much of the surface's growth the content takes: 1 = it is as small as the glass is, 0 = full size from the start, only cut to the glass. */
+      zoom: 1,
+      /**
+       * Not gooey: the surface and the control are two shapes laid over each other, with a clean
+       * edge where they meet. `gooey: 1` melts them there instead, by `softness` CSS px.
+       */
+      gooey: 0,
+      softness: 40,
+      /** How the surface starts, in the control's middle: 0 = a circle as tall as the control, 1 = the control's own box. */
+      seed: 1,
+      /** It stays round all the way until the calm follow is this far (0–1); its own corners come after. */
+      cornersFrom: 0.3,
+      /**
+       * Its weight. At the press the control is thrown down (`kick`: how hard; `throw`: how far a
+       * throw of 1 carries it, CSS px) and swings back at `swingSpeed`, dying out by `swingDamping`
+       * (below 1 it swings to and fro). Heavier glass is thrown less and swings slower.
+       */
+      weight: 8,
+      kick: 8,
+      swingSpeed: 17.5,
+      swingDamping: 0.6,
+      throw: 80,
+      /** The surface comes out this long after the press (seconds): the control is thrown first. */
+      openDelay: 0.1,
+      /**
+       * The surface's way into place: as it grows it is carried up to `drop` CSS px above its place
+       * (negative: below), and comes down `dropDelay` seconds after the press on a soft spring
+       * (`dropSpeed`; `dropDamping` 1 = no bounce). 0 px = it grows where it is.
+       */
+      drop: 60,
+      dropDelay: 0.2,
+      dropSpeed: 9,
+      dropDamping: 1,
+      /** Asked to close, the surface stays as it is this long (seconds) before it goes back in. */
+      closeDelay: 0,
+      /**
+       * `closeSoft: 1`: closing is a motion of its own (`0`: the opening played backwards). The
+       * surface goes back into the control on one spring with no bounce (`closeSpeed`), slowing as it
+       * lands, and the control stays still: it is not thrown, does not swell and does not light up. The content
+       * does not wait for the glass: it is gone `closeFade` seconds after the close begins. A choice's
+       * light comes into the control with the surface and narrows to `closeGlowReach` (× the control's
+       * height) as it does, so it does not flood the control. `closeKick`:
+       * with the opening played backwards, how much of the throw the control takes once the surface
+       * is back in (× `kick`; 0 = it stays still).
+       */
+      closeSoft: 1,
+      closeSpeed: 14,
+      closeFade: 0.12,
+      closeGlowReach: 1,
+      closeKick: 1,
+      /** The control's own glass (clear, lit) gives way to the card's between these two points of the calm follow (0–1). */
+      frostFrom: 0,
+      frostTo: 0.05
+    };
+    MENU = {
+      /**
+       * The opening spring's period in seconds (`open`); it lands a little past the menu (`openBounce`:
+       * 0 = not at all, towards 1 = more). 0.94 settles in about 0.59 s, as Popover's shape does.
+       */
+      open: 0.94,
+      openBounce: 0.18,
+      /** Closing: the same, on its own spring. 0.56 settles in about 0.42 s, as Popover's closing does. */
+      close: 0.56,
+      closeBounce: 0.1,
+      /**
+       * The side the menu lies on leads and the other follows, both as exponents: the leading side
+       * goes as 1 − (1 − p)^lead, the other as p^follow (1 and 1: both sides grow evenly).
+       */
+      lead: 1.6,
+      follow: 1.4,
+      /**
+       * On the way the corners stay round: no tighter than `round` × the shape's shorter side, until
+       * the motion is `roundFrom` of the way (0–1), easing to the menu's own corners by `roundUntil`.
+       */
+      round: 0.34,
+      roundFrom: 0.35,
+      roundUntil: 0.8,
+      /** The control's label goes between these two points of the way (0–1), softening by `labelBlur` CSS px. */
+      labelFrom: 0.02,
+      labelTo: 0.3,
+      labelBlur: 3,
+      /** The menu's content shows between these two points, coming out of a blur of `contentBlur` CSS px (0 = none: the cheapest). */
+      contentFrom: 0.4,
+      contentTo: 0.9,
+      /** Closing, the content does not wait for the glass: it is gone this long (seconds) after the close begins. */
+      closeFade: 0.12,
+      contentBlur: 6,
+      /** The control's glass (clear, lit) gives way to the card's between these two points. Done by `labelTo`, so the label is gone before the menu's layer takes the glass over. */
+      frostFrom: 0,
+      frostTo: 0.3
+    };
     lerp2 = (a, b, t) => a + (b - a) * t;
     clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
     smooth = (a, b, v) => {
@@ -3960,210 +4123,6 @@ function fitsIn(node, into) {
   }
 }
 
-// js/input.ts
-var HOST = "[data-glass-input]";
-var ERROR = "[data-glass-error]";
-var INPUT_ATTRIBUTES = ["data-filled", "data-disabled", "data-readonly", "aria-invalid", "hidden"];
-var INPUT_SHAKE = { x: [0, -2, 2, -2, 2, 0], ms: 200, ease: "cubic-bezier(.42,0,1,1)" };
-var INPUT_ERROR = {
-  from: { y: 20, scale: 0.9, blur: 4 },
-  spring: { bounce: 0.2, visualDuration: 0.2 },
-  hideAfter: 2e3,
-  leave: { y: -20, scale: 1.4, blur: 12, ms: 300, ease: "cubic-bezier(0,0,.58,1)" }
-};
-var INPUT_CSS = `[data-glass-pill]{grid-area:1/1;border-radius:9999px;background:#CE2C3C1F;padding:6px 14px;font-size:14px;line-height:20px;letter-spacing:.02em;white-space:nowrap;color:#A12D39;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-:where(.dark,[data-theme=dark]) [data-glass-pill]:where(:not([data-theme=light] *)){background:#FF5C6C29;color:#FFA3AC}`;
-function springCurve({ bounce, visualDuration }) {
-  const omega = 2 * Math.PI / (visualDuration * 1.2);
-  const zeta = Math.min(1, Math.max(0.05, 1 - bounce));
-  const damped = omega * Math.sqrt(Math.max(1e-6, 1 - zeta * zeta));
-  const left = (t) => Math.exp(-zeta * omega * t) * (Math.cos(damped * t) + zeta * omega / damped * Math.sin(damped * t));
-  const seconds = Math.log(1e3 * Math.hypot(1, zeta * omega / damped)) / (zeta * omega);
-  const steps = 48;
-  const points = Array.from({ length: steps + 1 }, (_, i) => (i === steps ? 1 : 1 - left(seconds * i / steps)).toFixed(4));
-  return { ms: Math.round(seconds * 1e3), easing: `linear(${points.join(", ")})` };
-}
-var reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-function now(animation) {
-  const time = document.timeline.currentTime;
-  if (time !== null) animation.startTime = time;
-  return animation;
-}
-var inputOf = (host) => host.querySelector("input");
-var uiInputOf = (host) => host.querySelector("ui-input");
-function syncInput(host) {
-  const input = inputOf(host);
-  if (input && !invalidWas.has(input)) invalidWas.set(input, input.getAttribute("aria-invalid") === "true");
-  if (!host.hasAttribute("data-glass-clearable")) return;
-  const out = host.hasAttribute("data-filled") && !host.hasAttribute("data-disabled") && !host.hasAttribute("data-readonly");
-  toggle(host, "data-glass-out", out ? "" : null);
-  const canvas = host.querySelector(":scope > canvas");
-  if (canvas) toggle(canvas, "data-layer-droplet", out ? "apart" : "merged");
-  const button = host.querySelector(":scope > button[data-glass-drop]");
-  if (button) {
-    toggle(button, "tabindex", out ? "0" : "-1");
-    toggle(button, "aria-hidden", out ? null : "true");
-  }
-}
-function toggle(el, name, value) {
-  if (value === null) el.removeAttribute(name);
-  else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
-}
-function inputsIn(node, hosts, errors) {
-  if (!(node instanceof Element)) return;
-  const host = node.closest(HOST);
-  if (host) hosts.add(host);
-  for (const h of node.querySelectorAll(HOST)) hosts.add(h);
-  if (node.matches(ERROR)) errors.add(node);
-  for (const e of node.querySelectorAll(ERROR)) errors.add(e);
-}
-function wakeInput(el, attribute) {
-  if (el.matches(HOST)) syncInput(el);
-  else if (attribute === "aria-invalid" && el instanceof HTMLInputElement) {
-    const host = el.closest(HOST);
-    const is = el.getAttribute("aria-invalid") === "true";
-    if (host && is && !invalidWas.get(el)) shake(host);
-    invalidWas.set(el, is);
-  } else if (attribute === "hidden" && el.localName === "ui-field-error") {
-    const error = el.parentElement?.closest(ERROR);
-    if (error) carrierChanged(error);
-  }
-}
-var invalidWas = /* @__PURE__ */ new WeakMap();
-var shaking = /* @__PURE__ */ new WeakMap();
-function shake(host) {
-  if (!host.hasAttribute("data-glass-shake") || reduced()) return;
-  const el = host.closest('[data-slot="field"]') ?? host;
-  const running = shaking.get(el);
-  if (running?.playState === "running" && Number(running.currentTime ?? 0) < 60) return;
-  running?.cancel();
-  shaking.set(
-    el,
-    now(
-      el.animate(
-        INPUT_SHAKE.x.map((x) => ({ transform: `translateX(${x}px)`, easing: INPUT_SHAKE.ease })),
-        { duration: INPUT_SHAKE.ms }
-      )
-    )
-  );
-}
-var pillsOf = /* @__PURE__ */ new WeakMap();
-function state(error) {
-  let s = pillsOf.get(error);
-  if (!s) {
-    const carrier = error.querySelector(":scope > ui-field-error");
-    s = { born: -Infinity, pills: [], shown: !!carrier && !carrier.hasAttribute("hidden") };
-    pillsOf.set(error, s);
-  }
-  return s;
-}
-function syncError(error) {
-  const fresh = !pillsOf.has(error);
-  const s = state(error);
-  if (fresh && s.shown && error.getAttribute("data-match") === "true" && performance.now() - s.born > 150) replace(error, true);
-}
-function carrierChanged(error) {
-  const s = state(error);
-  const carrier = error.querySelector(":scope > ui-field-error");
-  const shown = !!carrier && !carrier.hasAttribute("hidden");
-  if (shown === s.shown) return;
-  s.shown = shown;
-  if (!shown) replace(error);
-  else if (performance.now() - s.born > 150) replace(error, true);
-}
-function failed(control) {
-  const field = control.closest('[data-slot="field"]');
-  if (!field) return;
-  for (const error of field.querySelectorAll(ERROR)) {
-    if (error.closest('[data-slot="field"]') !== field) continue;
-    const match = error.getAttribute("data-match");
-    const mine = match === null ? !control.validity.valid : match === "true" || match === "false" ? false : !!control.validity[match];
-    if (mine && performance.now() - state(error).born > 100) replace(error, true);
-  }
-}
-function replace(error, fresh = false) {
-  const s = state(error);
-  for (const p of s.pills) if (!p.leaving) leave(error, p);
-  if (!fresh) return;
-  const holder = error.querySelector(":scope > [data-glass-pills]");
-  const carrier = error.querySelector(":scope > ui-field-error");
-  if (!holder || !carrier) return;
-  s.born = performance.now();
-  const el = document.createElement("span");
-  el.setAttribute("data-glass-pill", "");
-  const own = error.getAttribute("data-pill-class");
-  if (own) el.className = own;
-  el.textContent = carrier.textContent;
-  holder.append(el);
-  const pill = { el, leaving: false, arrival: null, timer: 0 };
-  s.pills.push(pill);
-  const { from, spring } = INPUT_ERROR;
-  const curve = springCurve(spring);
-  pill.arrival = reduced() ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }) : now(
-    el.animate(
-      [
-        { opacity: 0, transform: `translateY(${from.y}px) scale(${from.scale})`, filter: `blur(${from.blur}px)` },
-        { opacity: 1, transform: "translateY(0px) scale(1)", filter: "blur(0px)" }
-      ],
-      { duration: curve.ms, easing: curve.easing }
-    )
-  );
-  const after = Number(error.getAttribute("data-hide-after") ?? INPUT_ERROR.hideAfter);
-  if (after > 0) pill.timer = setTimeout(() => leave(error, pill), after);
-  told(error, s);
-}
-function leave(error, pill) {
-  if (pill.leaving) return;
-  pill.leaving = true;
-  clearTimeout(pill.timer);
-  const { leave: to } = INPUT_ERROR;
-  const coming = pill.arrival;
-  if (coming && coming.playState !== "finished") coming.commitStyles();
-  coming?.cancel();
-  const out = reduced() ? pill.el.animate([{ opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }) : now(
-    pill.el.animate(
-      [{ opacity: 0, transform: `translateY(${to.y}px) scale(${to.scale})`, filter: `blur(${to.blur}px)` }],
-      { duration: to.ms, easing: to.ease, fill: "forwards" }
-    )
-  );
-  out.onfinish = () => {
-    pill.el.remove();
-    const s = state(error);
-    s.pills = s.pills.filter((p) => p !== pill);
-  };
-  told(error, state(error));
-}
-function told(error, s) {
-  const shown = s.pills.some((p) => !p.leaving);
-  if (shown === error.hasAttribute("data-glass-shown")) return;
-  toggle(error, "data-glass-shown", shown ? "" : null);
-  error.dispatchEvent(new CustomEvent("pillchange", { detail: { shown } }));
-}
-var listening = false;
-function listenInputs() {
-  if (listening || typeof document === "undefined") return;
-  listening = true;
-  document.addEventListener("click", (event) => {
-    const button = event.target?.closest?.(`${HOST} > button[data-glass-drop]`);
-    const host = button?.parentElement;
-    if (!host || !host.hasAttribute("data-glass-out")) return;
-    const field = uiInputOf(host);
-    field?.api?.clear({ reason: "clear-press", event });
-    field?.api?.focus();
-  });
-  document.addEventListener(
-    "invalid",
-    (event) => {
-      const control = event.target;
-      if (!(control instanceof HTMLInputElement)) return;
-      const host = control.closest(HOST);
-      if (host) shake(host);
-      failed(control);
-    },
-    true
-  );
-}
-
 // vendor/liquid-glass/dom-snapshot.ts
 var CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
 function radiusOf(style, w, h) {
@@ -5081,7 +5040,7 @@ function attachLayer(canvas, shape, opts) {
   let budSide = 0;
   let budClock = 0;
   const budSprings = [];
-  let closing = 0;
+  let closing2 = 0;
   let settle = 0;
   let nod = 0;
   let nodDue = false;
@@ -5124,7 +5083,7 @@ function attachLayer(canvas, shape, opts) {
           b2.x = drop.x;
           b2.v = 0;
         }
-        closing = drop.x ? 0 : 1;
+        closing2 = drop.x ? 0 : 1;
         bendFrom = hovered ? 1 : 0;
         settle = nod = bend = 0;
         nodDue = false;
@@ -5154,7 +5113,7 @@ function attachLayer(canvas, shape, opts) {
         const out = apart && budClock >= BUD.wait + (i ? BUD.lead + (i - 1) * BUD.stagger : 0);
         if (stepSpring2(budSprings[i] ??= { x: 0, v: 0 }, out ? 1 : 0, out ? SPRINGS.budOut : SPRINGS.budIn, dt) || apart && !out) e = true;
       }
-      closing = clamp(closing + (apart ? -1 : 1) * dt * 12);
+      closing2 = clamp(closing2 + (apart ? -1 : 1) * dt * 12);
       if (nodDue && (apart || drop.x < NOD_AT)) playNod();
       bend = clamp(bend + ((greeting ? 1 : 0) - bend) * Math.min(1, dt * (greeting ? PULSE_BEND.in : PULSE_BEND.out)));
       if (!greeting && bend < 4e-3) bend = 0;
@@ -5298,7 +5257,7 @@ function attachLayer(canvas, shape, opts) {
         ride(i, x - b.x, size, clamp(d));
         if (d <= 1e-3) return [];
         const soft = sh * BUD.softness * smooth(0, 0.15, d) * (1 - smooth(0.8, 1, d));
-        return [{ x, y: b.y + rise / 2, r: b.r * size, k: soft * (1 - 0.6 * closing) }];
+        return [{ x, y: b.y + rise / 2, r: b.r * size, k: soft * (1 - 0.6 * closing2) }];
       });
       return {
         // The canvas is placed against the padding box; the glass is measured on the border box.
@@ -5318,7 +5277,7 @@ function attachLayer(canvas, shape, opts) {
         droplet: !row && t > 1e-3 ? {
           x: dropX * px,
           r: hy * py,
-          k: lerp2(bridge, Math.min(bridge, 4 * dip), closing)
+          k: lerp2(bridge, Math.min(bridge, 4 * dip), closing2)
         } : void 0,
         // Shading bands deeper than a square corner would meet in diagonal seams: the bevel
         // stays within the corner, and the bend keeps the depth it has on a pill.
@@ -5612,6 +5571,252 @@ function attachLayer(canvas, shape, opts) {
   return handle;
 }
 
+// js/group.ts
+var ITEM = "[data-glass-group-reveal]";
+var TOUCH_HOLD = 1200;
+var GROUP_CSS = `${ITEM}{padding-inline:calc(var(--glass-pad,0px) * max(var(--glass-open,0), var(--glass-item-open,0)))}${ITEM}[data-glass-open]{--glass-item-open:1}`;
+var closing = /* @__PURE__ */ new WeakMap();
+function turn(item, open, after = 0) {
+  clearTimeout(closing.get(item));
+  const go = () => {
+    item.toggleAttribute("data-glass-open", open);
+    item.querySelector(":scope [data-glass-reveal]")?.setAttribute("data-glass-shown", String(open));
+    followGlass(item.closest('[role="toolbar"]') ?? item.closest("[data-glass-host]") ?? item);
+  };
+  if (after) closing.set(item, window.setTimeout(go, after));
+  else go();
+}
+function crossed(event) {
+  const item = event.target instanceof Element ? event.target.closest(ITEM) : null;
+  if (!item || event.relatedTarget instanceof Node && item.contains(event.relatedTarget)) return null;
+  return item;
+}
+var listening = false;
+function listenGroups() {
+  if (listening || typeof document === "undefined") return;
+  listening = true;
+  document.addEventListener("pointerover", (event) => {
+    const item = crossed(event);
+    if (item) turn(item, true);
+  });
+  document.addEventListener("pointerout", (event) => {
+    const item = crossed(event);
+    if (item) turn(item, false, event.pointerType === "touch" ? TOUCH_HOLD : 0);
+  });
+  document.addEventListener("focusin", (event) => {
+    const item = event.target instanceof HTMLElement && event.target.matches(ITEM) ? event.target : null;
+    if (item?.matches(":focus-visible")) turn(item, true);
+  });
+  document.addEventListener("focusout", (event) => {
+    const item = event.target instanceof HTMLElement && event.target.matches(ITEM) ? event.target : null;
+    if (item) turn(item, false);
+  });
+}
+
+// js/input.ts
+var HOST = "[data-glass-input]";
+var ERROR = "[data-glass-error]";
+var INPUT_ATTRIBUTES = ["data-filled", "data-disabled", "data-readonly", "aria-invalid", "hidden"];
+var INPUT_SHAKE = { x: [0, -2, 2, -2, 2, 0], ms: 200, ease: "cubic-bezier(.42,0,1,1)" };
+var INPUT_ERROR = {
+  from: { y: 20, scale: 0.9, blur: 4 },
+  spring: { bounce: 0.2, visualDuration: 0.2 },
+  hideAfter: 2e3,
+  leave: { y: -20, scale: 1.4, blur: 12, ms: 300, ease: "cubic-bezier(0,0,.58,1)" }
+};
+var INPUT_CSS = `[data-glass-pill]{grid-area:1/1;border-radius:9999px;background:#CE2C3C1F;padding:6px 14px;font-size:14px;line-height:20px;letter-spacing:.02em;white-space:nowrap;color:#A12D39;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+:where(.dark,[data-theme=dark]) [data-glass-pill]:where(:not([data-theme=light] *)){background:#FF5C6C29;color:#FFA3AC}`;
+function springCurve({ bounce, visualDuration }) {
+  const omega = 2 * Math.PI / (visualDuration * 1.2);
+  const zeta = Math.min(1, Math.max(0.05, 1 - bounce));
+  const damped = omega * Math.sqrt(Math.max(1e-6, 1 - zeta * zeta));
+  const left = (t) => Math.exp(-zeta * omega * t) * (Math.cos(damped * t) + zeta * omega / damped * Math.sin(damped * t));
+  const seconds = Math.log(1e3 * Math.hypot(1, zeta * omega / damped)) / (zeta * omega);
+  const steps = 48;
+  const points = Array.from({ length: steps + 1 }, (_, i) => (i === steps ? 1 : 1 - left(seconds * i / steps)).toFixed(4));
+  return { ms: Math.round(seconds * 1e3), easing: `linear(${points.join(", ")})` };
+}
+var reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function now(animation) {
+  const time = document.timeline.currentTime;
+  if (time !== null) animation.startTime = time;
+  return animation;
+}
+var inputOf = (host) => host.querySelector("input");
+var uiInputOf = (host) => host.querySelector("ui-input");
+function syncInput(host) {
+  const input = inputOf(host);
+  if (input && !invalidWas.has(input)) invalidWas.set(input, input.getAttribute("aria-invalid") === "true");
+  if (!host.hasAttribute("data-glass-clearable")) return;
+  const out = host.hasAttribute("data-filled") && !host.hasAttribute("data-disabled") && !host.hasAttribute("data-readonly");
+  toggle(host, "data-glass-out", out ? "" : null);
+  const canvas = host.querySelector(":scope > canvas");
+  if (canvas) toggle(canvas, "data-layer-droplet", out ? "apart" : "merged");
+  const button = host.querySelector(":scope > button[data-glass-drop]");
+  if (button) {
+    toggle(button, "tabindex", out ? "0" : "-1");
+    toggle(button, "aria-hidden", out ? null : "true");
+  }
+}
+function toggle(el, name, value) {
+  if (value === null) el.removeAttribute(name);
+  else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+function inputsIn(node, hosts, errors) {
+  if (!(node instanceof Element)) return;
+  const host = node.closest(HOST);
+  if (host) hosts.add(host);
+  for (const h of node.querySelectorAll(HOST)) hosts.add(h);
+  if (node.matches(ERROR)) errors.add(node);
+  for (const e of node.querySelectorAll(ERROR)) errors.add(e);
+}
+function wakeInput(el, attribute) {
+  if (el.matches(HOST)) syncInput(el);
+  else if (attribute === "aria-invalid" && el instanceof HTMLInputElement) {
+    const host = el.closest(HOST);
+    const is = el.getAttribute("aria-invalid") === "true";
+    if (host && is && !invalidWas.get(el)) shake(host);
+    invalidWas.set(el, is);
+  } else if (attribute === "hidden" && el.localName === "ui-field-error") {
+    const error = el.parentElement?.closest(ERROR);
+    if (error) carrierChanged(error);
+  }
+}
+var invalidWas = /* @__PURE__ */ new WeakMap();
+var shaking = /* @__PURE__ */ new WeakMap();
+function shake(host) {
+  if (!host.hasAttribute("data-glass-shake") || reduced()) return;
+  const el = host.closest('[data-slot="field"]') ?? host;
+  const running = shaking.get(el);
+  if (running?.playState === "running" && Number(running.currentTime ?? 0) < 60) return;
+  running?.cancel();
+  shaking.set(
+    el,
+    now(
+      el.animate(
+        INPUT_SHAKE.x.map((x) => ({ transform: `translateX(${x}px)`, easing: INPUT_SHAKE.ease })),
+        { duration: INPUT_SHAKE.ms }
+      )
+    )
+  );
+}
+var pillsOf = /* @__PURE__ */ new WeakMap();
+function state(error) {
+  let s = pillsOf.get(error);
+  if (!s) {
+    const carrier = error.querySelector(":scope > ui-field-error");
+    s = { born: -Infinity, pills: [], shown: !!carrier && !carrier.hasAttribute("hidden") };
+    pillsOf.set(error, s);
+  }
+  return s;
+}
+function syncError(error) {
+  const fresh = !pillsOf.has(error);
+  const s = state(error);
+  if (fresh && s.shown && error.getAttribute("data-match") === "true" && performance.now() - s.born > 150) replace(error, true);
+}
+function carrierChanged(error) {
+  const s = state(error);
+  const carrier = error.querySelector(":scope > ui-field-error");
+  const shown = !!carrier && !carrier.hasAttribute("hidden");
+  if (shown === s.shown) return;
+  s.shown = shown;
+  if (!shown) replace(error);
+  else if (performance.now() - s.born > 150) replace(error, true);
+}
+function failed(control) {
+  const field = control.closest('[data-slot="field"]');
+  if (!field) return;
+  for (const error of field.querySelectorAll(ERROR)) {
+    if (error.closest('[data-slot="field"]') !== field) continue;
+    const match = error.getAttribute("data-match");
+    const mine = match === null ? !control.validity.valid : match === "true" || match === "false" ? false : !!control.validity[match];
+    if (mine && performance.now() - state(error).born > 100) replace(error, true);
+  }
+}
+function replace(error, fresh = false) {
+  const s = state(error);
+  for (const p of s.pills) if (!p.leaving) leave(error, p);
+  if (!fresh) return;
+  const holder = error.querySelector(":scope > [data-glass-pills]");
+  const carrier = error.querySelector(":scope > ui-field-error");
+  if (!holder || !carrier) return;
+  s.born = performance.now();
+  const el = document.createElement("span");
+  el.setAttribute("data-glass-pill", "");
+  const own = error.getAttribute("data-pill-class");
+  if (own) el.className = own;
+  el.textContent = carrier.textContent;
+  holder.append(el);
+  const pill = { el, leaving: false, arrival: null, timer: 0 };
+  s.pills.push(pill);
+  const { from, spring } = INPUT_ERROR;
+  const curve = springCurve(spring);
+  pill.arrival = reduced() ? el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" }) : now(
+    el.animate(
+      [
+        { opacity: 0, transform: `translateY(${from.y}px) scale(${from.scale})`, filter: `blur(${from.blur}px)` },
+        { opacity: 1, transform: "translateY(0px) scale(1)", filter: "blur(0px)" }
+      ],
+      { duration: curve.ms, easing: curve.easing }
+    )
+  );
+  const after = Number(error.getAttribute("data-hide-after") ?? INPUT_ERROR.hideAfter);
+  if (after > 0) pill.timer = setTimeout(() => leave(error, pill), after);
+  told(error, s);
+}
+function leave(error, pill) {
+  if (pill.leaving) return;
+  pill.leaving = true;
+  clearTimeout(pill.timer);
+  const { leave: to } = INPUT_ERROR;
+  const coming = pill.arrival;
+  if (coming && coming.playState !== "finished") coming.commitStyles();
+  coming?.cancel();
+  const out = reduced() ? pill.el.animate([{ opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" }) : now(
+    pill.el.animate(
+      [{ opacity: 0, transform: `translateY(${to.y}px) scale(${to.scale})`, filter: `blur(${to.blur}px)` }],
+      { duration: to.ms, easing: to.ease, fill: "forwards" }
+    )
+  );
+  out.onfinish = () => {
+    pill.el.remove();
+    const s = state(error);
+    s.pills = s.pills.filter((p) => p !== pill);
+  };
+  told(error, state(error));
+}
+function told(error, s) {
+  const shown = s.pills.some((p) => !p.leaving);
+  if (shown === error.hasAttribute("data-glass-shown")) return;
+  toggle(error, "data-glass-shown", shown ? "" : null);
+  error.dispatchEvent(new CustomEvent("pillchange", { detail: { shown } }));
+}
+var listening2 = false;
+function listenInputs() {
+  if (listening2 || typeof document === "undefined") return;
+  listening2 = true;
+  document.addEventListener("click", (event) => {
+    const button = event.target?.closest?.(`${HOST} > button[data-glass-drop]`);
+    const host = button?.parentElement;
+    if (!host || !host.hasAttribute("data-glass-out")) return;
+    const field = uiInputOf(host);
+    field?.api?.clear({ reason: "clear-press", event });
+    field?.api?.focus();
+  });
+  document.addEventListener(
+    "invalid",
+    (event) => {
+      const control = event.target;
+      if (!(control instanceof HTMLInputElement)) return;
+      const host = control.closest(HOST);
+      if (host) shake(host);
+      failed(control);
+    },
+    true
+  );
+}
+
 // js/layers.ts
 var SELECTOR = "canvas[data-glass-layer]";
 var SHAPE = ["material", "backdrop", "live", "slack", "except", "trigger", "disabled", "swell", "pull"].map((n) => `data-layer-${n}`);
@@ -5721,6 +5926,1327 @@ function attachedLayers() {
   return attached2.size;
 }
 
+// js/popup-morph.ts
+init_engine();
+var DESIGN_HEIGHT2 = 120;
+var TINT = 0.6;
+var CARD = { tint: 0.6, darkTint: 0.6, dark: [0, 0, 0], blur: 10.25, frostMix: 0.89, frostEdge: 1.15, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 };
+var FILLED = 0.92;
+var LINE = { alpha: 0.08, darkAlpha: 0.79, width: 0.3 };
+var SURFACE_CARD = {
+  tint: CARD.tint,
+  blur: CARD.blur,
+  optics: {
+    borderColor: "#000000",
+    borderAlpha: LINE.alpha,
+    borderWidth: LINE.width,
+    frostMix: CARD.frostMix,
+    frostEdge: CARD.frostEdge,
+    saturation: CARD.saturation,
+    bendDepth: CARD.bendDepth,
+    bendCurve: CARD.bendCurve,
+    dark: { tintColor: "#000000", borderColor: "#ffffff", borderAlpha: LINE.darkAlpha }
+  }
+};
+var TRIGGER_PAD = 16;
+var SEAM_OVERLAP = 1;
+var PAD = 28;
+var PAD_BOTTOM = 56;
+var TUNE2 = GOOEY;
+var ITEMS = ":is([role=option],[role=menuitem],[data-glass-item])";
+var PICKS = ":is([role=option],[role=menuitem],[data-glass-item],[data-glass-pick])";
+var LIST = ":is([role=listbox],[role=menu],[data-glass-list])";
+var LIST_OUT = 0.07;
+var RIDE = ["--glass-ride-x", "--glass-ride-y", "--glass-zoom", "--glass-clip", "--glass-soft"];
+var ATTACH = { omega: 28, zeta: 1 };
+var LET_GO = { omega: 16, zeta: 1 };
+var NEAR_EDGE = 0.3;
+var PRESS_SCALE2 = 1.08;
+var HOVER_SCALE2 = 1.04;
+var HOVER_GROW2 = 0.08;
+var MAX_GROW_PX2 = 6;
+var SETTLE2 = 0.16;
+var SETTLE_GLOW = 0.7;
+var CONTENT_GLOW = { lift: 0.55, bloom: 7, alpha: 0.65 };
+var LETTER = { duration: 0.4, gap: 0.01, blur: 10 };
+var MAX_STRETCH = 1.06;
+var SOFT_MIN = 2;
+var softBlur = (soft, digits) => soft * (window.devicePixelRatio || 1) >= SOFT_MIN ? `blur(${soft.toFixed(digits)}px)` : "";
+function fitIn(g, ox, oy, w, h) {
+  const r = Math.min(g.r, g.hx, g.hy);
+  const inside = (k) => {
+    const dx = Math.abs(ox * k) + w * k;
+    const dy = Math.abs(oy * k) + h * k;
+    if (dx > g.hx + 0.5 || dy > g.hy + 0.5) return false;
+    const qx = dx - (g.hx - r);
+    const qy = dy - (g.hy - r);
+    return qx <= 0 || qy <= 0 || qx * qx + qy * qy <= (r + 0.5) * (r + 0.5);
+  };
+  if (inside(1)) return 1;
+  let lo = 0.2;
+  let hi = 1;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (inside(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+var POPUP_CSS = `
+${TEMPO_CSS}
+${[...RIDE, "--glass-list-lit"].map((name) => `@property ${name}{syntax:'*';inherits:false}`).join("\n")}
+[data-glass-popup]{isolation:isolate;overflow:visible!important;background:transparent}
+[data-glass-popup][data-glass-off]{background:rgb(255 255 255 / .86);border:1px solid rgb(0 0 0 / .1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+:is(.dark,[data-theme=dark]) [data-glass-popup][data-glass-off]{background:rgb(23 23 23 / .86);border-color:rgb(255 255 255 / .14)}
+[data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:var(--glass-out,0)}
+[data-glass-popup]:not([data-glass-off]) :is([role=option],[role=menuitem],[data-glass-item]){--glass-in:clamp(0,calc((var(--glass-items,0) - var(--glass-i,0) * var(--glass-gap)) / var(--glass-fade)),1);opacity:calc(var(--glass-base,1) * var(--glass-in));translate:0 calc((1 - var(--glass-in)) * 6px)}
+[data-glass-popup] :is([role=option],[role=menuitem],[data-glass-item])[data-disabled]{--glass-base:.4}
+[data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]){overflow:hidden}
+[data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]){transition:opacity .16s ease}
+[data-glass-popup][data-glass-off]:is([data-starting-style],[data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:0}
+[data-glass-anchor]>:not(canvas){translate:0 var(--glass-sway-y,0px);scale:var(--glass-sway-sx,1) var(--glass-sway-sy,1);filter:var(--glass-lit,none)}
+[data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
+[data-glass-anchor][data-glass-morphing]>:not(canvas){filter:var(--glass-lit,) blur(var(--glass-label-blur,0px)) opacity(var(--glass-label,1))}
+[data-glass-hold]{position:absolute;width:0;height:0;opacity:1;pointer-events:none}
+[data-glass-card-shadow]{position:absolute;inset:0;z-index:-2;border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 20px 48px oklch(0 0 0 / .105),0 3px 10px oklch(0 0 0 / .045)}
+[data-glass-popup][data-glass-tone=dark]>[data-glass-card-shadow]{box-shadow:0 22px 55px oklch(0 0 0 / .34)}
+[data-glass-popup][data-glass-off]>[data-glass-card-shadow]{opacity:1!important}
+[data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg){animation:glass-char var(--glass-letter-time,${LETTER.duration}s) var(--glass-letter-ease,ease-out) both;animation-delay:calc(var(--glass-at,0s) + var(--glass-c,0) * ${LETTER.gap}s)}
+[data-glass-anchor][data-glass-morphing] :is([data-glass-char],svg){opacity:0}
+@keyframes glass-char{from{opacity:0;filter:blur(${LETTER.blur}px) brightness(0)}to{opacity:1;filter:blur(0) brightness(1)}}
+@keyframes glass-char-fade{from{opacity:0}}
+@keyframes glass-hold{to{opacity:0}}
+[data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:glass-hold 60s linear forwards}
+@media (prefers-reduced-motion:reduce){
+[data-glass-anchor]:not([data-glass-label=in]) :is([data-glass-char],svg){opacity:1!important;animation:none!important}
+[data-glass-anchor][data-glass-label=in] :is([data-glass-char],svg){animation:glass-char-fade .15s ease-out both!important}
+[data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:none}
+}
+`;
+var newPage = () => ({ canvas: document.createElement("canvas"), ctx: null, key: "", at: 0, stale: true, fill: "", size: "", left: 0, top: 0, sx: 0, sy: 0, pinned: [], rigid: false, scrolled: false, timer: 0 });
+function createMorph(matchWidth, opening, from) {
+  let tempo;
+  const quick = () => tempoOf(tempo) === "quick";
+  const morphs = opening === "morph";
+  const grows = opening === "grow";
+  const way = from === "bottom" ? -1 : 1;
+  let engine2 = null;
+  let host = null;
+  let content = null;
+  let holdEl = null;
+  let triggerView = null;
+  let panelView = null;
+  const open = { x: 0, v: 0 };
+  const bridge = { x: 0, v: 0 };
+  const recoil = { x: 0, v: 0 };
+  const cross = { x: 0, v: 0 };
+  const calm = { x: 0, v: 0 };
+  let waited = 0;
+  const drop = { x: 0, v: 0 };
+  let lingered = 0;
+  let landed = false;
+  const swPress = { x: 0, v: 0 };
+  const swX = { x: 0, v: 0 };
+  const swY = { x: 0, v: 0 };
+  const swScale = { x: 1, v: 0 };
+  const glow = { x: 0, v: 0 };
+  const glowSpread = { x: 0, v: 0 };
+  const glowAt = { x: 0, y: 0 };
+  let glowHold = 0;
+  let glowWide = false;
+  let glowList = false;
+  let label = "";
+  const setLabel = (next) => {
+    if (label === next) return;
+    label = next;
+    if (!host) return;
+    if (next) host.dataset.glassLabel = next;
+    else delete host.dataset.glassLabel;
+  };
+  let glowSmall = 0;
+  const smallness = (width, height) => 1 - smooth(2, 2.4, width / Math.max(height, 1));
+  const glowTune = () => {
+    const wideSet = morphs ? MORPH_GLOW : GLOW;
+    const smallSet = morphs ? MORPH_GLOW_SMALL : GLOW_SMALL;
+    if (glowSmall <= 0) return wideSet;
+    if (glowSmall >= 1) return smallSet;
+    const mixed = { ...wideSet };
+    for (const key of Object.keys(mixed)) mixed[key] = lerp2(wideSet[key], smallSet[key], glowSmall);
+    return mixed;
+  };
+  let glowLevel = 0;
+  let hovered = false;
+  let pressed = false;
+  let byKey = false;
+  let wasOpen = false;
+  let settle = 0;
+  let wasShut = true;
+  let moving = false;
+  let joined = false;
+  let wasJoined = false;
+  let pushed = false;
+  let snapped = false;
+  let rec = [];
+  let recT = 0;
+  let rewind = null;
+  let panelDrawn = false;
+  let ready = false;
+  let dir = 1;
+  let surface = [1, 1, 1];
+  let tint = [1, 1, 1];
+  let cover = TINT;
+  let cardCover = CARD.tint;
+  let cardTint = [1, 1, 1];
+  let lightTone = true;
+  let panelRadius = 24;
+  const isOpen = () => !!content && content.hasAttribute("data-open") && !content.hasAttribute("data-ending-style");
+  const release = () => holdEl?.getAnimations().forEach((a) => a.finish());
+  let reveal = 0;
+  let out = 0;
+  let lastPlace = -1;
+  let placed = -1;
+  const stepItems = (goal, dt, still2, fixed) => {
+    if (!content) return false;
+    if (grows) {
+      const follows = still2 ? goal : smooth(MENU.contentFrom, Math.max(MENU.contentTo, MENU.contentFrom + 0.01), clamp(open.x));
+      out = !still2 && !goal ? Math.min(follows, Math.max(0, out - dt / Math.max(MENU.closeFade, 0.01))) : follows;
+      reveal = out > 0 ? 99 : 0;
+    } else if (morphs) {
+      const follows = still2 ? goal : smooth(0, Math.max(MORPH.contentFade, 0.01), clamp(calm.x));
+      out = !still2 && !goal && MORPH.closeSoft > 0.5 ? Math.min(follows, Math.max(0, out - dt / Math.max(MORPH.closeFade, 0.01))) : follows;
+      reveal = out > 0 ? 99 : 0;
+    } else if (fixed !== void 0) {
+      reveal = fixed;
+      out = Math.max(0, out - dt / LIST_OUT);
+    } else if (still2) {
+      reveal = goal ? 99 : 0;
+      out = goal;
+    } else if (goal) {
+      out = 1;
+      if (open.x > TUNE2.itemsAt) reveal = Math.min(reveal + dt, 99);
+    } else {
+      out = Math.max(0, out - dt / LIST_OUT);
+      if (!out) reveal = 0;
+    }
+    const st = content.style;
+    const put = (name, value) => {
+      if (st.getPropertyValue(name) !== value) st.setProperty(name, value);
+    };
+    const items = content.querySelectorAll(ITEMS);
+    const count = items.length;
+    if (reveal === 0) lastPlace = -1;
+    else if (lastPlace < 0 || count !== placed) {
+      lastPlace = 0;
+      placed = count;
+      for (const el of items) lastPlace = Math.max(lastPlace, parseFloat(el.style.getPropertyValue("--glass-i") || getComputedStyle(el).getPropertyValue("--glass-i")) || 0);
+    }
+    const fade2 = Math.max(TUNE2.itemsFade, 0.01);
+    put("--glass-items", (lastPlace < 0 ? reveal : Math.min(reveal, Math.max(lastPlace, count) * TUNE2.itemsGap + fade2)).toFixed(3));
+    put("--glass-out", out.toFixed(3));
+    put("--glass-gap", String(TUNE2.itemsGap));
+    put("--glass-fade", String(fade2));
+    const arriving = !morphs && !grows && (!!goal || fixed !== void 0) && reveal < count * TUNE2.itemsGap + TUNE2.itemsFade;
+    if (arriving !== "glassArriving" in content.dataset) {
+      if (arriving) content.dataset.glassArriving = "";
+      else delete content.dataset.glassArriving;
+    }
+    return morphs || grows ? false : goal ? arriving : out > 0;
+  };
+  const written = /* @__PURE__ */ new WeakMap();
+  const write2 = (el, name, value) => {
+    let last = written.get(el);
+    if (!last) written.set(el, last = {});
+    if (last[name] === value) return;
+    last[name] = value;
+    el.style.setProperty(name, value);
+  };
+  let listEl = null;
+  const listOf = () => listEl?.isConnected && content?.contains(listEl) ? listEl : listEl = content?.querySelector(LIST) ?? null;
+  const panelRect = () => {
+    const c = content?.getBoundingClientRect();
+    return c && c.width > 2 && c.height > 2 ? c : null;
+  };
+  let rebounding = false;
+  const rebound = () => {
+    if (!morphs || !host || MORPH.closeSoft > 0.5) return;
+    const c = panelRect();
+    const a = host.getBoundingClientRect();
+    const from2 = c ? c.top + c.height / 2 - (a.top + a.height / 2) : 0;
+    recoil.x = 0;
+    recoil.v = (from2 < -4 ? 1 : -1) * MORPH.kick * MORPH.closeKick / Math.max(MORPH.weight, 0.1);
+    rebounding = recoil.v !== 0;
+  };
+  const dirty = () => {
+    if (triggerView) triggerView.dirty = true;
+    if (panelView) panelView.dirty = true;
+    engine2?.wake();
+  };
+  const light = (x, y, gain = 1, inList = false, wide = !inList && !isOpen()) => {
+    if (!host || grows && inList) return;
+    if (grows) wide = false;
+    const r = host.getBoundingClientRect();
+    if (glow.x < 0.08) glowSpread.x = glowSpread.v = 0;
+    const reach = inList ? Infinity : 0.5;
+    glowAt.x = x === void 0 ? 0 : clamp(x - (r.left + r.width / 2), -r.width * reach, r.width * reach);
+    glowAt.y = y === void 0 ? 0 : clamp(y - (r.top + r.height / 2), -r.height * reach, r.height * reach);
+    glowSmall = smallness(host.offsetWidth, host.offsetHeight);
+    const tune = glowTune();
+    glowLevel = Math.min(Math.max(glow.x, 0) + gain * (inList ? tune.select : 1), tune.stack);
+    glowWide = wide;
+    glowList = inList;
+    glowHold = tune.hold;
+  };
+  const stepGlow = (dt) => {
+    const opening2 = glowWide && isOpen();
+    const tune = glowTune();
+    const on = opening2 ? open.x < tune.coverUntil : pressed || triggerView?.held === true || glowHold > 0;
+    glowHold = Math.max(0, glowHold - dt);
+    const a = stepSpring2(glow, on ? glowLevel : 0, { omega: on ? tune.riseSpeed : opening2 ? tune.coverFadeSpeed : tune.fadeSpeed, zeta: 1 }, dt);
+    const b = stepSpring2(glowSpread, on || glow.x > 4e-3 ? 1 : 0, { omega: tune.spreadSpeed, zeta: 1 }, dt);
+    return glowHold > 0 || a || b && glow.x > 4e-3;
+  };
+  const maxScale = () => 1 + 2 * MAX_GROW_PX2 / Math.max(host?.offsetWidth ?? 1, 1);
+  const stepSwell = (dt, still2) => {
+    if (!host) return false;
+    const shut = !isOpen() && open.x < 4e-3;
+    if (still2) {
+      swPress.x = swX.x = swY.x = swPress.v = swX.v = swY.v = swScale.v = 0;
+      swScale.x = 1;
+      glow.x = glow.v = glowSpread.x = glowSpread.v = glowHold = 0;
+      if (triggerView) triggerView.grow = 1;
+      settle = 0;
+      wasShut = shut;
+      setLabel("");
+      return false;
+    }
+    if (shut && !wasShut) {
+      if (!(morphs && MORPH.closeSoft > 0.5)) settle = SETTLE2;
+      if (morphs && MORPH.closeSoft <= 0.5 && glow.x < SETTLE_GLOW) light(void 0, void 0, SETTLE_GLOW - Math.max(glow.x, 0), false, false);
+      if (morphs) setLabel("in");
+    }
+    if (!shut) setLabel("");
+    wasShut = shut;
+    const greeting = settle > 0;
+    settle = Math.max(0, settle - dt);
+    const hov = (hovered || greeting) && shut ? 1 : 0;
+    if (triggerView) triggerView.pull = shut;
+    const down = (pressed || triggerView?.held === true) && shut;
+    const target = down ? Math.min(PRESS_SCALE2, maxScale()) : hov ? Math.min(HOVER_SCALE2, maxScale()) : 1;
+    const a = stepSpring2(swPress, down ? 1 : 0, SPRINGS.press, dt);
+    const b = stepSpring2(swX, hov, SPRINGS.hoverX, dt);
+    const c = stepSpring2(swY, hov, SPRINGS.hoverY, dt);
+    const d = stepSpring2(swScale, target, SPRINGS.press, dt);
+    if (triggerView) triggerView.grow = swScale.x;
+    const e = stepGlow(dt);
+    return a || b || c || d || e || greeting;
+  };
+  const surfaceGlass = () => ({
+    frost: cardCover,
+    blur: CARD.blur,
+    bendCurve: CARD.bendCurve,
+    bendDepth: CARD.bendDepth,
+    borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
+    borderWidth: LINE.width,
+    color: cardTint,
+    saturation: CARD.saturation,
+    borderShade: lightTone ? 0 : 1
+  });
+  const measure2 = () => {
+    if (!host) return null;
+    const r = host.getBoundingClientRect();
+    const sc = Math.max(0.5, Number(swScale.x.toFixed(4)));
+    const stretch = { x: triggerView?.pulled?.sx ?? 1, y: triggerView?.pulled?.sy ?? 1 };
+    const a = sc === 1 && stretch.x === 1 && stretch.y === 1 ? r : new DOMRect(r.left + (r.width - host.offsetWidth) / 2, r.top + (r.height - host.offsetHeight) / 2, host.offsetWidth, host.offsetHeight);
+    if (a.width < 2 || a.height < 2) return null;
+    glowSmall = smallness(a.width, a.height);
+    const sk = lerp2(1, Math.min(PRESS_SCALE2, maxScale()), clamp(swPress.x, -0.12, 1.15));
+    const grow = a.height * HOVER_GROW2;
+    const c = panelRect();
+    const b = clamp(bridge.x, 0, 1.1);
+    const thrown = Math.round(recoil.x * 128) / 128;
+    const rc = morphs ? 0 : thrown;
+    if (c) dir = c.top < a.top ? -1 : 1;
+    const hold = c ? b * smooth(0, 0.6, clamp(open.x)) : 0;
+    const body = {
+      cx: a.left + a.width / 2,
+      // (A morphing control is thrown down by its own weight at the press, before its surface comes out.)
+      cy: a.top + a.height / 2 + dir * (TUNE2.triggerSag * hold - TUNE2.triggerJolt * rc) + (morphs ? way * MORPH.throw * thrown : 0),
+      hx: (a.width / 2 * sk + grow * swX.x) * stretch.x - 1.5 * hold + 3.2 * rc,
+      hy: (a.height / 2 * sk + grow * swY.x) * stretch.y + hold - 2 * rc
+    };
+    let blob;
+    let out2 = 0;
+    joined = false;
+    if (c && !morphs && !grows) {
+      const y = clamp(open.x, -0.04, 1.08);
+      const t2 = clamp(y);
+      const edge2 = dir < 0 ? a.top : a.bottom;
+      const panelNear = dir < 0 ? c.bottom : c.top;
+      const panelFar = dir < 0 ? c.top : c.bottom;
+      const jolt = dir * TUNE2.panelJolt * rc * smooth(0, 0.35, t2);
+      const near = lerp2(edge2 - dir * 6, panelNear - dir * TUNE2.neckPull * b, smooth(0, NEAR_EDGE, t2)) + jolt;
+      const far = lerp2(edge2 - dir, panelFar, y) + jolt * 0.5;
+      const hx = lerp2(a.width * 0.3, c.width / 2, y) * (1 - 0.012 * rc);
+      const hy = Math.max(Math.abs(far - near) / 2, 0.5);
+      out2 = smooth(0, 48, dir * (far - edge2));
+      const small = 1 - smooth(2, 2.4, a.width / a.height);
+      const k = Math.max(lerp2(TUNE2.neckSoftness, TUNE2.smallNeckSoftness, small) * b * smooth(0, 90, dir * (far - edge2)), 0.05);
+      joined = k > 2 * Math.max(dir * (near - (body.cy + dir * body.hy)), 0);
+      blob = {
+        x: lerp2(body.cx, c.left + c.width / 2, t2) - body.cx,
+        y: (near + far) / 2 - body.cy,
+        hx,
+        hy,
+        // Still attached, the panel is rounder: surface tension lets go as the neck does.
+        r: Math.min(lerp2(panelRadius, panelRadius * 1.8, b), hx, hy),
+        k,
+        // The bridge spans the whole trigger at first and gathers into a neck at its middle. On a
+        // small control a neck that narrow would stand out as a ridge: there it is no thinner
+        // than the control's height allows, and the softness fades towards its far edge.
+        neck: { x: 0, w: Math.max(a.width * lerp2(0.2, 0.6, clamp(b)), small * a.height * lerp2(TUNE2.smallNeck, TUNE2.smallNeckWide, clamp(b))) },
+        fade: { amount: clamp(TUNE2.smallEdgeFade) * small, reach: TUNE2.smallEdgeReach },
+        // One surface from start to finish: the card's glass, melted into the control's at the neck.
+        material: surfaceGlass()
+      };
+    }
+    let morph;
+    if (c && morphs && content) {
+      const tall = Math.abs(c.height - a.height) >= Math.abs(c.width - a.width);
+      const lead = open.x;
+      const follow = cross.x;
+      const lean = clamp(1 - MORPH.pinch * (lead - follow), 0.5, 1.3);
+      const hx = Math.max(lerp2(lerp2(Math.min(body.hx, body.hy), body.hx, clamp(MORPH.seed)), c.width / 2, tall ? follow : lead) * (tall ? lean : 1), 1);
+      const hy = Math.max(lerp2(body.hy, c.height / 2, tall ? lead : follow) * (tall ? 1 : lean), 1);
+      const cx = lerp2(body.cx, c.left + c.width / 2, tall ? follow : lead);
+      const cy = lerp2(body.cy, c.top + c.height / 2, tall ? lead : follow) - way * MORPH.drop * (clamp(lead) - Math.min(drop.x, clamp(lead)));
+      const r2 = Math.min(lerp2(Math.min(hx, hy), panelRadius, smooth(Math.min(MORPH.cornersFrom, 0.99), 1, clamp(calm.x))), hx, hy);
+      const list = listOf();
+      out2 = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy));
+      blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r: r2, k: MORPH.gooey > 0.5 ? Math.max(MORPH.softness, 0.05) : 0.05, material: surfaceGlass() };
+      const fx = hx / (c.width / 2);
+      const fy = hy / (c.height / 2);
+      const even = Math.sqrt(fx * fy);
+      morph = {
+        cx,
+        cy,
+        hx,
+        hy,
+        r: r2,
+        // The content is as large as the glass is far along (MORPH.zoom of that: 0 keeps it full size),
+        // side by side: it takes the swing of each, as far as its text can stretch without showing it.
+        zoomX: lerp2(1, clamp(even * clamp(fx / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
+        zoomY: lerp2(1, clamp(even * clamp(fy / even, 1 / MAX_STRETCH, MAX_STRETCH), 0.1, 1.5), clamp(MORPH.zoom)),
+        list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight }
+      };
+    }
+    let grown;
+    if (c && grows && content) {
+      const p = open.x;
+      const apartY = c.top >= a.bottom - 0.5 || c.bottom <= a.top + 0.5;
+      const apartX = c.left >= a.right - 0.5 || c.right <= a.left + 0.5;
+      const offX = Math.abs(c.left + c.width / 2 - body.cx) / Math.max(c.width, 1);
+      const offY = Math.abs(c.top + c.height / 2 - body.cy) / Math.max(c.height, 1);
+      const alongY = apartY === apartX ? offY >= offX : apartY;
+      const ease = (leads) => p >= 1 ? p : leads ? 1 - (1 - Math.max(p, 0)) ** MENU.lead : Math.max(p, 0) ** MENU.follow;
+      const px = ease(!alongY);
+      const py = ease(alongY);
+      const hx = Math.max(lerp2(body.hx, c.width / 2, px), 0.5);
+      const hy = Math.max(lerp2(body.hy, c.height / 2, py), 0.5);
+      const cx = lerp2(body.cx, c.left + c.width / 2, px);
+      const cy = lerp2(body.cy, c.top + c.height / 2, py);
+      const half = Math.min(hx, hy);
+      const far = clamp(p);
+      const own = lerp2(Math.min(body.hx, body.hy), Math.min(panelRadius, half), far);
+      const round = Math.min(half, Math.max(own, 2 * MENU.round * half));
+      const r2 = Math.min(half, lerp2(own, round, 1 - smooth(MENU.roundFrom, Math.max(MENU.roundUntil, MENU.roundFrom + 0.01), far)));
+      const list = listOf();
+      out2 = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy));
+      blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r: r2, k: 0.05, material: surfaceGlass() };
+      grown = { cx, cy, hx, hy, r: r2, list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight } };
+    }
+    const t = clamp(open.x);
+    const card = !c ? 0 : grows ? smooth(MENU.frostFrom, Math.max(MENU.frostTo, MENU.frostFrom + 0.01), t) : morphs ? smooth(MORPH.frostFrom, Math.max(MORPH.frostTo, MORPH.frostFrom + 0.01), clamp(calm.x)) : (1 - smooth(0, 0.35, clamp(b))) * smooth(0.35, 0.8, t);
+    const sway = { y: body.cy - (a.top + a.height / 2), sx: 1 + (3.2 * rc - 1.5 * hold) / (a.width / 2), sy: 1 + (hold - 2 * rc) / (a.height / 2) };
+    const ride = c ? 0.75 * dir * TUNE2.panelJolt * rc * smooth(0, 0.35, clamp(open.x)) : 0;
+    const tune = glowTune();
+    const wide = glowWide && blob && tune.cover > 0 ? smooth(0, 1, t) : 0;
+    const spreading = clamp(glowSpread.x);
+    const carried = morphs && glowList && MORPH.closeSoft > 0.5 && !isOpen();
+    const home = carried ? 1 - smooth(0, 1, t) : 0;
+    const reach = a.height * sc * (glowList ? tune.selectReach + tune.selectSpread * spreading : tune.reach + tune.spread * spreading);
+    const lit = glow.x > 4e-3 ? {
+      x: lerp2(lerp2(glowAt.x, 0, home), blob?.x ?? 0, wide),
+      y: lerp2(lerp2(glowAt.y - sway.y, 0, home), blob?.y ?? 0, wide),
+      r: lerp2(lerp2(reach, Math.min(reach, a.height * sc * MORPH.closeGlowReach), home), Math.max(reach, 2 * tune.cover * Math.hypot(blob?.hx ?? 0, blob?.hy ?? 0)), wide),
+      amount: Math.max(0, glow.x) * tune.amount * (glowList && !carried ? smooth(Math.min(tune.selectLeave, 0.99), 1, t) : 1),
+      blob: glowWide || glowList ? 1 : 0,
+      spill: tune.halo
+    } : void 0;
+    const edge = { hostLeft: host.clientLeft, hostTop: host.clientTop, left: content?.clientLeft ?? 0, top: content?.clientTop ?? 0 };
+    const onPanel = !!morph && panelDrawn && (t >= 4e-3 || isOpen());
+    const dpr = window.devicePixelRatio || 1;
+    const snap = (v) => Math.round(v * dpr) / dpr;
+    const seam = { left: snap(a.left), top: snap(a.top), right: snap(a.right), bottom: snap(a.bottom) };
+    const whole = !!grown && card >= 0.999 && t >= MENU.labelTo;
+    return { a, c, sc, stretch, seam, body, blob, t, card, out: out2, sway, ride, lit, edge, morph, grow: grown, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined };
+  };
+  let measured = null;
+  let fresh = false;
+  const shape = () => {
+    if (!fresh) {
+      fresh = true;
+      measured = measure2();
+      queueMicrotask(() => fresh = false);
+    }
+    return measured;
+  };
+  const carry = (s) => {
+    const set = (el, name, value, rest) => {
+      if (!el) return;
+      if (value === rest) el.style.removeProperty(name);
+      else if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+    };
+    const list = listOf();
+    set(host, "--glass-sway-y", `${s.sway.y.toFixed(2)}px`, "0.00px");
+    set(host, "--glass-sway-sx", s.sway.sx.toFixed(4), "1.0000");
+    set(host, "--glass-sway-sy", s.sway.sy.toFixed(4), "1.0000");
+    if (grows) {
+      const away = s.grow ? smooth(MENU.labelFrom, Math.max(MENU.labelTo, MENU.labelFrom + 0.01), s.t) : 0;
+      if (host && away > 0 !== "glassMorphing" in host.dataset) {
+        if (away > 0) host.dataset.glassMorphing = "";
+        else delete host.dataset.glassMorphing;
+      }
+      set(host, "--glass-label", (1 - away).toFixed(3), "1.000");
+      set(host, "--glass-label-blur", `${(MENU.labelBlur * away).toFixed(2)}px`, "0.00px");
+      const g = s.grow;
+      const l2 = g?.list;
+      const inset2 = g && l2 ? [g.cy - g.hy - l2.T, l2.L + l2.W - (g.cx + g.hx), l2.T + l2.H - (g.cy + g.hy), g.cx - g.hx - l2.L] : null;
+      const cut = !!g && !!inset2 && out > 0 && inset2.some((v) => v > 0.5);
+      set(list, "--glass-clip", cut ? `inset(${inset2.map((v) => `${v.toFixed(1)}px`).join(" ")} round ${g.r.toFixed(1)}px)` : "", "");
+      const soft2 = out > 0 && out < 1 ? MENU.contentBlur * (1 - out) : 0;
+      set(list, "--glass-soft", softBlur(soft2, 1), "");
+      return;
+    }
+    if (!morphs) return set(list, "--glass-ride-y", `${s.ride.toFixed(2)}px`, "0.00px");
+    const gone = smooth(0, MORPH.labelOut, s.t);
+    if (host && gone > 0 !== "glassMorphing" in host.dataset) {
+      if (gone > 0) host.dataset.glassMorphing = "";
+      else delete host.dataset.glassMorphing;
+    }
+    set(host, "--glass-label", (1 - gone).toFixed(3), "1.000");
+    set(host, "--glass-label-blur", `${(MORPH.labelBlur * gone).toFixed(2)}px`, "0.00px");
+    const m = s.morph;
+    const l = m?.list;
+    const litAt = (x2, y2) => {
+      if (!s.lit) return "";
+      const d = Math.hypot(x2 - s.lit.x, y2 - s.lit.y) / Math.max(s.lit.r, 1);
+      const a = s.lit.amount * Math.exp(-d * d);
+      if (a < 0.02) return "";
+      return `brightness(${(1 + a * CONTENT_GLOW.lift).toFixed(3)}) drop-shadow(0 0 ${(CONTENT_GLOW.bloom * Math.min(a, 1)).toFixed(1)}px rgb(255 255 255 / ${(CONTENT_GLOW.alpha * Math.min(a / 2, 1)).toFixed(3)}))`;
+    };
+    set(host, "--glass-lit", litAt(0, 0), "");
+    set(list, "--glass-list-lit", m && s.lit?.blob ? litAt(m.cx - s.body.cx, m.cy - s.body.cy) : "", "");
+    if (!m || !l || !s.c || Math.abs(open.x - 1) < 1e-3 && Math.abs(cross.x - 1) < 1e-3 && calm.x > 0.999 && drop.x > 0.9995) {
+      for (const name of RIDE) set(list, name, "", "");
+      return;
+    }
+    const fit = fitIn(m, (l.L + l.W / 2 - (s.c.left + s.c.width / 2)) * m.zoomX, (l.T + l.H / 2 - (s.c.top + s.c.height / 2)) * m.zoomY, l.W / 2 * m.zoomX, l.H / 2 * m.zoomY);
+    const kx = m.zoomX * fit;
+    const ky = m.zoomY * fit;
+    const lx = l.L + l.W / 2;
+    const ly = l.T + l.H / 2;
+    const x = m.cx + (lx - (s.c.left + s.c.width / 2)) * kx;
+    const y = m.cy + (ly - (s.c.top + s.c.height / 2)) * ky;
+    const inset = [l.H / 2 + (m.cy - m.hy - y) / ky, l.W / 2 - (m.cx + m.hx - x) / kx, l.H / 2 - (m.cy + m.hy - y) / ky, l.W / 2 + (m.cx - m.hx - x) / kx];
+    const soft = MORPH.contentBlur * (1 - smooth(0, 1, clamp(calm.x)));
+    set(list, "--glass-ride-x", `${(x - lx).toFixed(2)}px`, "");
+    set(list, "--glass-ride-y", `${(y - ly).toFixed(2)}px`, "");
+    set(list, "--glass-zoom", `${kx.toFixed(4)} ${ky.toFixed(4)}`, "");
+    set(list, "--glass-clip", `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(" ")} round ${(m.r / kx).toFixed(1)}px / ${(m.r / ky).toFixed(1)}px)`, "");
+    set(list, "--glass-soft", softBlur(soft, 2), "");
+  };
+  const lensFor = (box, s, page, repaint, card = 0) => {
+    const unit = s.a.height * s.sc / DESIGN_HEIGHT2;
+    return {
+      width: box.W,
+      height: box.H,
+      unit,
+      cx: s.body.cx - box.L,
+      cy: s.body.cy - box.T,
+      hx: s.body.hx,
+      hy: s.body.hy,
+      radius: 999,
+      bodyX: 0,
+      blob: s.blob,
+      bevel: DESIGN_HEIGHT2 * 0.42,
+      // The engine scales the shadow with `strength`, so both leave together as the card arrives.
+      shadow: 0.12 * lerp2(0.55, 1, s.t),
+      shadowSoftness: 34 * lerp2(0.6, 1, s.t),
+      shadowOffset: 22 * lerp2(0.5, 1, s.t),
+      strength: 1 - card,
+      // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
+      tune: { bendCurve: lerp2(1.6, CARD.bendCurve, card), bendDepth: lerp2(1, CARD.bendDepth, card), saturation: lerp2(1, CARD.saturation, card), frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
+      border: card > 0 ? lightTone ? [0, 0, 0] : [1, 1, 1] : void 0,
+      borderAlpha: card > 0 ? card * (lightTone ? LINE.alpha : LINE.darkAlpha) : void 0,
+      borderWidth: card > 0 ? LINE.width : void 0,
+      surface,
+      edgeClear: 0.2,
+      cursorLight: card < 0.5,
+      // The light may spill past the surface's edge, never past the control's.
+      glow: s.lit && (s.blob && !s.parted && s.lit.blob ? { ...s.lit, halo: { around: "blob", amount: s.out * s.lit.spill } } : s.lit),
+      refraction: {
+        paint: (back) => {
+          const fill = rgbCss(surface);
+          const recoloured = fill !== page.fill;
+          page.fill = fill;
+          back.fillStyle = fill;
+          back.fillRect(0, 0, box.W, box.H);
+          const target = back.canvas;
+          const key = `${target.width}:${target.height}:${box.L}:${box.T}:${Math.round(scrollX)}:${Math.round(scrollY)}`;
+          const now2 = performance.now();
+          if (!page.ctx) page.ctx = page.canvas.getContext("2d");
+          const region = { left: box.L, top: box.T, right: box.L + box.W, bottom: box.T + box.H };
+          const rides = page.rigid && page.size === `${target.width}:${target.height}` && Math.abs(box.L - page.left + scrollX - page.sx) < 0.05 && Math.abs(box.T - page.top + scrollY - page.sy) < 0.05 && !page.pinned.some((el) => {
+            const b = el.getBoundingClientRect();
+            return b.width > 0 && b.height > 0 && b.right > region.left && b.left < region.right && b.bottom > region.top && b.top < region.bottom;
+          });
+          const aged = now2 - page.at > 120;
+          const carried = rides && page.scrolled;
+          page.scrolled = false;
+          const again = !!page.ctx && (page.stale || key !== page.key && !rides || !moving && aged && !carried);
+          clearTimeout(page.timer);
+          page.timer = 0;
+          if (carried && aged && !again && !moving) {
+            whenSettled(
+              (timer) => page.timer = timer,
+              () => {
+                page.stale = true;
+                if (triggerView) triggerView.repaint = true;
+                if (panelView) panelView.repaint = true;
+                engine2?.wake();
+              }
+            );
+          }
+          if (page.ctx && again) {
+            page.stale = false;
+            page.key = key;
+            page.at = now2;
+            page.size = `${target.width}:${target.height}`;
+            page.left = box.L;
+            page.top = box.T;
+            page.sx = scrollX;
+            page.sy = scrollY;
+            if (page.canvas.width !== target.width || page.canvas.height !== target.height) {
+              page.canvas.width = target.width;
+              page.canvas.height = target.height;
+            }
+            page.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            page.ctx.clearRect(0, 0, target.width, target.height);
+            page.ctx.setTransform(back.getTransform());
+            const found = { pinned: [], touched: false, loose: false };
+            drawDom(page.ctx, document.body, {
+              origin: { left: box.L, top: box.T },
+              region,
+              skip: (el) => el === host || el === content || el.hasAttribute("data-glass-skip"),
+              onStale: () => {
+                page.stale = true;
+                repaint();
+              },
+              found
+            });
+            page.pinned = found.pinned;
+            page.rigid = !found.loose && !found.touched;
+          }
+          back.save();
+          back.setTransform(1, 0, 0, 1, 0, 0);
+          back.drawImage(page.canvas, 0, 0);
+          back.restore();
+          return again || recoloured;
+        },
+        refract: 44,
+        magnify: 0,
+        dispersion: lerp2(0.12, 0, card),
+        blurCenter: 0.35,
+        blurEdge: 2.2,
+        frost: lerp2(cover, cardCover, card),
+        blur: CARD.blur * card,
+        blurMix: CARD.frostMix
+      },
+      screenX: s.body.cx,
+      screenY: s.body.cy
+    };
+  };
+  const mirrorOf = (box, height) => ({
+    height,
+    paint: (around, reach) => {
+      drawAround(around, document.body, { left: box.L, top: box.T, width: box.W, height: box.H }, reach, {
+        skip: (el) => el === host || el === content || el.hasAttribute("data-glass-skip"),
+        onStale: dirty
+      });
+    }
+  });
+  const single = (s, box) => s.grow && s.blob ? {
+    cx: s.grow.cx - box.L,
+    cy: s.grow.cy - box.T,
+    hx: s.grow.hx,
+    hy: s.grow.hy,
+    radius: s.grow.r,
+    blob: void 0,
+    // (Kept inside the glass: a growing surface has no halo.)
+    glow: s.lit && { ...s.lit, x: s.lit.x - s.blob.x, y: s.lit.y - s.blob.y, halo: void 0 },
+    // Where this lens is on screen: the engine's light of a press (LIGHT) is measured from here.
+    screenX: s.grow.cx,
+    screenY: s.grow.cy
+  } : null;
+  const readColours = () => {
+    if (!host || !engine2) return;
+    const s = engine2.resolveColor(surfaceColorOf(host.parentElement));
+    surface = [s[0], s[1], s[2]];
+    let light2 = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5;
+    tint = light2 ? [1, 1, 1] : [0, 0, 0];
+    cover = TINT;
+    cardCover = light2 ? CARD.tint : CARD.darkTint;
+    cardTint = light2 ? [1, 1, 1] : CARD.dark;
+    if ("glassFill" in host.dataset) {
+      const had = "glassReady" in host.dataset;
+      if (had) delete host.dataset.glassReady;
+      const fill = engine2.resolveColor(getComputedStyle(host).backgroundColor);
+      if (had) host.dataset.glassReady = "";
+      if (fill[3] > 0.02) {
+        tint = [fill[0], fill[1], fill[2]];
+        cover = 1;
+        cardCover = FILLED;
+        cardTint = tint;
+        light2 = 0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2] > 0.5;
+      }
+    }
+    lightTone = light2;
+    const tone = light2 ? "light" : "dark";
+    if (host.dataset.glassTone !== tone) host.dataset.glassTone = tone;
+    if (content) {
+      if (content.dataset.glassTone !== tone) content.dataset.glassTone = tone;
+      panelRadius = parseFloat(getComputedStyle(content).borderTopLeftRadius) || 24;
+      const width = `${host.offsetWidth}px`;
+      if (matchWidth && content.style.width !== width) content.style.width = width;
+    }
+  };
+  const setTrigger = (canvas) => {
+    const el = canvas?.parentElement;
+    const ctx = canvas?.getContext("2d");
+    engine2 = getGlassEngine();
+    if (!canvas || !el || !ctx || !engine2) return () => {
+    };
+    const e = engine2;
+    host = el;
+    el.dataset.glassAnchor = "";
+    if (tempo) el.dataset.glassTempo = tempo;
+    const page = newPage();
+    const pages = [page];
+    const advance = (dt, still2) => {
+      const goal = isOpen() ? 1 : 0;
+      const live = !!panelRect();
+      if (still2) {
+        open.x = cross.x = calm.x = drop.x = goal;
+        open.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
+        rebounding = false;
+        stepItems(goal, dt, true);
+        rec = [];
+        rewind = null;
+        if (!goal) release();
+        return moving = false;
+      }
+      if (goal && open.x === 0 && !pushed) {
+        if (!pressed && !glowHold && glow.x < 0.08) light(void 0, void 0, 1, false, true);
+        for (const p of [...pages, panelPage]) if (p) p.stale = true;
+        rec = [];
+        recT = 0;
+      }
+      if (grows) {
+        pushed = !!goal;
+        if (goal && !live) return moving = true;
+        const spring = goal ? { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.open : MENU.open, 0.05), zeta: 1 - clamp(MENU.openBounce, 0, 0.95) } : { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.close : MENU.close, 0.05), zeta: 1 - clamp(MENU.closeBounce, 0, 0.95) };
+        moving = stepSpring2(open, goal, spring, dt);
+        stepItems(goal, dt, false);
+        if (!goal && open.x <= 0.012 && Math.abs(open.v) <= 0.15) {
+          open.x = open.v = 0;
+          if (!landed) {
+            landed = true;
+            stepItems(0, dt, true);
+            release();
+            dirty();
+          }
+          moving = false;
+        } else landed = false;
+        return moving;
+      }
+      if (quick()) {
+        const pace = morphs ? QUICK.morph : QUICK.stretch;
+        dt *= goal ? pace.open : pace.close;
+      }
+      if (goal) lingered = 0, rebounding = false;
+      else if (morphs && rewind === null && open.x > 4e-3 && lingered < MORPH.closeDelay) {
+        lingered += dt;
+        return moving = true;
+      }
+      const soft = morphs && MORPH.closeSoft > 0.5;
+      if (!goal && rewind === null && rec.length > 1 && open.x > 4e-3 && !soft) {
+        const shown = (content?.querySelectorAll(ITEMS).length ?? 0) * TUNE2.itemsGap + TUNE2.itemsFade;
+        let i = rec.length - 1;
+        const rested = (f) => morphs ? Math.abs(f.open - 1) < 0.012 && Math.abs(f.cross - 1) < 0.012 && f.calm > 0.95 && Math.abs(f.rc) < 0.01 && f.drop > 0.995 : f.open >= 0.995 && f.bridge <= 0.02 && f.reveal >= shown;
+        while (i > 0 && rested(rec[i])) i--;
+        rewind = rec[Math.min(i + 1, rec.length - 1)].t;
+      }
+      if (goal && rewind !== null) {
+        const at = rewind;
+        rec = rec.filter((f) => f.t <= at);
+        recT = at;
+        rewind = null;
+        open.v = cross.v = calm.v = bridge.v = recoil.v = 0;
+        pushed = open.x > 0.02;
+      }
+      if (rewind !== null) {
+        rewind -= dt * (morphs ? MORPH.closePace : TUNE2.closeSpeed / Math.max(TUNE2.openSpeed, 0.1));
+        if (rewind <= 0) {
+          rewind = null;
+          rec = [];
+          open.x = open.v = cross.x = cross.v = calm.x = calm.v = drop.x = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
+          pushed = snapped = wasJoined = false;
+          stepItems(0, dt, true);
+          rebound();
+          release();
+          dirty();
+          return moving = rebounding;
+        }
+        let j = rec.length - 2;
+        while (j > 0 && rec[j].t > rewind) j--;
+        const f0 = rec[j];
+        const f1 = rec[j + 1];
+        const u = clamp((rewind - f0.t) / Math.max(f1.t - f0.t, 1e-4));
+        open.x = lerp2(f0.open, f1.open, u);
+        bridge.x = lerp2(f0.bridge, f1.bridge, u);
+        recoil.x = lerp2(f0.rc, f1.rc, u);
+        cross.x = lerp2(f0.cross, f1.cross, u);
+        calm.x = lerp2(f0.calm, f1.calm, u);
+        drop.x = lerp2(f0.drop, f1.drop, u);
+        drop.v = 0;
+        open.v = cross.v = calm.v = bridge.v = recoil.v = 0;
+        snapped = f0.snapped;
+        wasJoined = joined;
+        stepItems(0, dt, false, lerp2(f0.reveal, f1.reveal, u));
+        return moving = true;
+      }
+      if (morphs) {
+        const back = { omega: soft ? MORPH.closeSpeed : MORPH.openSpeed * 1.5, zeta: 1 };
+        const heavy = Math.max(MORPH.weight, 0.1);
+        if (goal && !pushed) {
+          pushed = true;
+          if (open.x > 0.02) waited = Math.max(MORPH.openDelay, MORPH.dropDelay);
+          else {
+            waited = 0;
+            recoil.v += MORPH.kick / heavy;
+          }
+        }
+        if (!goal) pushed = false;
+        const held = goal === 1 && waited < MORPH.openDelay;
+        if (goal) waited += dt;
+        const m12 = held || stepSpring2(open, goal, goal ? { omega: MORPH.openSpeed, zeta: MORPH.openDamping } : back, dt);
+        const m22 = held || stepSpring2(cross, goal, goal ? { omega: MORPH.crossSpeed, zeta: MORPH.crossDamping } : back, dt);
+        const m32 = held || stepSpring2(calm, goal, goal ? { omega: MORPH.calmSpeed, zeta: 1 } : back, dt);
+        const falls = goal === 1 && waited >= MORPH.dropDelay;
+        const m5 = goal === 1 && !falls || stepSpring2(drop, falls ? 1 : goal, goal ? { omega: MORPH.dropSpeed, zeta: Math.min(MORPH.dropDamping, 1) } : back, dt);
+        let m42 = stepSpring2(recoil, 0, goal || rebounding ? { omega: MORPH.swingSpeed / Math.sqrt(heavy), zeta: Math.min(MORPH.swingDamping, 0.999) } : back, dt);
+        if (m42 && Math.abs(recoil.x) < 6e-3 && Math.abs(recoil.v) < 0.02) {
+          recoil.x = recoil.v = 0;
+          m42 = false;
+        }
+        stepItems(goal, dt, false);
+        if (!goal && Math.max(open.x, cross.x, calm.x) < 4e-3) {
+          if (open.x || cross.x || calm.x) {
+            rebound();
+            m42 = rebounding;
+          }
+          open.x = open.v = cross.x = cross.v = calm.x = calm.v = drop.x = drop.v = 0;
+          if (!m42) {
+            recoil.x = recoil.v = 0;
+            rebounding = false;
+          }
+          if (rebounding || !landed) {
+            release();
+            dirty();
+          }
+          landed = !rebounding;
+          return moving = rebounding;
+        }
+        landed = false;
+        moving = m12 || m22 || m32 || m42 || m5;
+        if (goal && moving && rec.length < 1500) {
+          recT += dt;
+          rec.push({ t: recT, open: open.x, bridge: 0, rc: recoil.x, reveal, snapped: false, cross: cross.x, calm: calm.x, drop: drop.x });
+        }
+        return moving;
+      }
+      const weight = Math.max(TUNE2.weight, 0.1);
+      const kick = TUNE2.kick / weight;
+      const m1 = stepSpring2(open, goal, goal ? { omega: TUNE2.openSpeed, zeta: TUNE2.openDamping } : { omega: TUNE2.closeSpeed, zeta: 0.7 }, dt);
+      const attached4 = live && (goal ? open.x < TUNE2.detachAt : true);
+      const m2 = stepSpring2(bridge, attached4 ? 1 : 0, attached4 || !goal ? ATTACH : snapped ? LET_GO : { omega: TUNE2.snapSpeed, zeta: 1 }, dt);
+      if (goal && !pushed && open.x > 0.02) {
+        pushed = true;
+        recoil.v += kick * 0.5;
+      }
+      if (!goal) pushed = snapped = false;
+      if (wasJoined && !joined && goal && !snapped) {
+        snapped = true;
+        recoil.v += kick;
+      }
+      if (!wasJoined && joined && !goal) recoil.v += kick * 0.5;
+      wasJoined = joined;
+      let m3 = stepSpring2(recoil, 0, { omega: TUNE2.recoilSpeed / Math.sqrt(weight), zeta: Math.min(TUNE2.recoilDamping, 0.999) }, dt);
+      if (m3 && Math.abs(recoil.x) < 6e-3 && Math.abs(recoil.v) < 0.02) {
+        recoil.x = recoil.v = 0;
+        m3 = false;
+      }
+      const m4 = stepItems(goal, dt, false);
+      if (!goal && open.x < 4e-3) release();
+      moving = m1 || m2 || m3 || m4;
+      if (goal && moving && rec.length < 1500) {
+        recT += dt;
+        rec.push({ t: recT, open: open.x, bridge: bridge.x, rc: recoil.x, reveal, snapped, cross: 0, calm: 0, drop: 0 });
+      }
+      return moving;
+    };
+    const view = {
+      canvas,
+      ctx,
+      dirty: true,
+      visible: false,
+      // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
+      choices: grows,
+      // Shut, the control is a button, pulled after the pointer that holds it (see stepSwell).
+      pull: true,
+      grow: 1,
+      // The one place the springs advance; the popup's view reports the same answer.
+      step: (dt, still2) => {
+        const now2 = isOpen();
+        const snap = still2 || now2 !== wasOpen && byKey;
+        wasOpen = now2;
+        const morphing = advance(dt, snap);
+        return stepSwell(dt, snap) || morphing;
+      },
+      lens: (refresh) => {
+        if (refresh) readColours();
+        const s = shape();
+        if (!s) return null;
+        carry(s);
+        if (s.onPanel || s.grow && s.parted && panelDrawn) return null;
+        const { a } = s;
+        const thrownUp = morphs ? Math.ceil(Math.abs(MORPH.throw) * MORPH.kick / (Math.sqrt(Math.max(MORPH.weight, 0.1)) * Math.max(MORPH.swingSpeed, 1))) : 0;
+        const longX = Math.ceil(Math.max(0, s.stretch.x - 1) * a.width * 0.5);
+        const longY = Math.ceil(Math.max(0, s.stretch.y - 1) * a.height * 0.5);
+        const box = {
+          L: Math.floor(a.left - TRIGGER_PAD - longX),
+          T: Math.floor(a.top - TRIGGER_PAD - thrownUp - longY),
+          W: Math.ceil(a.width + 2 * (TRIGGER_PAD + longX)) + 1,
+          H: Math.ceil(a.height * 1.8 + 2 * (TRIGGER_PAD + longY) + thrownUp) + 1
+        };
+        const kx = s.sc * s.stretch.x;
+        const ky = s.sc * s.stretch.y;
+        write2(canvas, "transform-origin", `${a.left + a.width / 2 - box.L}px ${a.top + a.height / 2 - box.T}px`);
+        write2(canvas, "scale", kx === 1 && ky === 1 ? "" : kx === ky ? (1 / kx).toFixed(6) : `${(1 / kx).toFixed(6)} ${(1 / ky).toFixed(6)}`);
+        const o = SEAM_OVERLAP;
+        write2(
+          canvas,
+          "clip-path",
+          s.c && panelDrawn && !s.parted ? `inset(${s.seam.top - box.T - o}px ${box.L + box.W - s.seam.right - o}px ${box.T + box.H - s.seam.bottom - o}px ${s.seam.left - box.L - o}px)` : ""
+        );
+        return {
+          ...lensFor(box, s, page, dirty, s.grow ? s.card : 0),
+          // What the control's rim mirrors while it is clear glass: the page around it. (Painted in its own fill it mirrors nothing, and neither does the surface: it is unlit.)
+          reflection: mirrorOf(box, a.height),
+          blob: s.parted ? void 0 : s.blob,
+          ...single(s, box),
+          left: box.L - a.left - s.edge.hostLeft,
+          top: box.T - a.top - s.edge.hostTop
+        };
+      },
+      drawn: () => {
+        if (ready) return;
+        ready = true;
+        el.dataset.glassReady = "";
+      },
+      lost: () => {
+        ready = false;
+        delete el.dataset.glassReady;
+        view.grow = 1;
+        delete el.dataset.glassMorphing;
+        if (content) content.dataset.glassOff = "";
+        release();
+      }
+    };
+    triggerView = view;
+    const off = () => el.matches(":disabled, [aria-disabled='true']");
+    const onDown = (ev) => {
+      if (off() || ev.button > 0 || HANDED_ON.has(ev)) return;
+      pressed = true;
+      light(ev.clientX, ev.clientY);
+      dirty();
+    };
+    const onUp = () => {
+      pressed = false;
+      dirty();
+    };
+    let waiting2 = null;
+    const onGate = (ev) => {
+      if (HANDED_ON.has(ev) || ev.button !== 0 || ev.pointerType === "touch" || !(ev.target instanceof Element)) return;
+      const control = ev.target.closest("[aria-haspopup]");
+      if (!control || !el.contains(control) || control.matches(":disabled, [data-disabled], [aria-disabled='true']")) return;
+      if (control.getAttribute("aria-expanded") === "true" || isOpen()) return;
+      ev.stopPropagation();
+      waiting2 = { id: ev.pointerId, control };
+      onDown(ev);
+    };
+    const onRelease = (ev) => {
+      const held = waiting2;
+      if (!held || ev.pointerId !== held.id) return;
+      waiting2 = null;
+      pressed = false;
+      dirty();
+      if (ev.type !== "pointerup" || !(ev.target instanceof Node) || !held.control.contains(ev.target)) return;
+      const press = new PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+        pointerId: ev.pointerId,
+        pointerType: ev.pointerType,
+        isPrimary: ev.isPrimary,
+        button: 0,
+        buttons: 1,
+        // (As a mouse reports a press: one with no pressure reads as an assistive tool's.)
+        pressure: 0.5,
+        width: ev.width,
+        height: ev.height,
+        clientX: ev.clientX,
+        clientY: ev.clientY,
+        screenX: ev.screenX,
+        screenY: ev.screenY,
+        ctrlKey: ev.ctrlKey,
+        shiftKey: ev.shiftKey,
+        altKey: ev.altKey,
+        metaKey: ev.metaKey
+      });
+      HANDED_ON.add(press);
+      held.control.dispatchEvent(press);
+      dirty();
+    };
+    const onEnter = (ev) => {
+      if (ev.pointerType !== "mouse" || off()) return;
+      hovered = true;
+      dirty();
+    };
+    const onLeave = () => {
+      pressed = hovered = false;
+      dirty();
+    };
+    const onKey = () => {
+      byKey = true;
+    };
+    const onPointer = () => {
+      byKey = false;
+    };
+    addEventListener("keydown", onKey, { capture: true });
+    addEventListener("pointerdown", onPointer, { capture: true });
+    el.addEventListener("pointerdown", onGate, { capture: true });
+    addEventListener("pointerup", onRelease, { capture: true });
+    addEventListener("pointercancel", onRelease, { capture: true });
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
+    const io = new IntersectionObserver(([entry]) => {
+      view.visible = entry.isIntersecting;
+      dirty();
+    });
+    io.observe(el);
+    const ro2 = new ResizeObserver(dirty);
+    ro2.observe(el);
+    const onScroll = (ev) => {
+      if (!(ev.target instanceof Element)) {
+        for (const p of [...pages, panelPage]) if (p) p.scrolled = true;
+      }
+      if (triggerView) triggerView.repaint = true;
+      if (panelView) panelView.repaint = true;
+      e.wake();
+    };
+    addEventListener("scroll", onScroll, { passive: true, capture: true });
+    e.add(view);
+    return () => {
+      removeEventListener("keydown", onKey, { capture: true });
+      removeEventListener("pointerdown", onPointer, { capture: true });
+      el.removeEventListener("pointerdown", onGate, { capture: true });
+      removeEventListener("pointerup", onRelease, { capture: true });
+      removeEventListener("pointercancel", onRelease, { capture: true });
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
+      for (const name of ["--glass-sway-y", "--glass-sway-sx", "--glass-sway-sy", "--glass-label", "--glass-label-blur", "--glass-lit"]) el.style.removeProperty(name);
+      delete el.dataset.glassAnchor;
+      delete el.dataset.glassMorphing;
+      setLabel("");
+      pressed = hovered = false;
+      e.remove(view);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      io.disconnect();
+      ro2.disconnect();
+      removeEventListener("scroll", onScroll, { capture: true });
+      for (const p of pages) clearTimeout(p.timer);
+      delete el.dataset.glassReady;
+      delete el.dataset.glassTone;
+      triggerView = null;
+      host = null;
+    };
+  };
+  let panelPage = null;
+  const setPanel = (canvas, hold, cardShadow) => {
+    const el = canvas?.parentElement;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !el || !ctx) return () => {
+    };
+    const e = getGlassEngine();
+    if (!e) {
+      el.dataset.glassOff = "";
+      return () => {
+      };
+    }
+    engine2 = e;
+    content = el;
+    holdEl = hold;
+    const page = panelPage = newPage();
+    const view = {
+      canvas,
+      ctx,
+      dirty: true,
+      // An open surface is drawn from its first frame: the observer below answers a frame late,
+      // and a morphing surface is the only canvas its control has by then.
+      visible: el.hasAttribute("data-open"),
+      // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
+      choices: grows,
+      step: () => moving,
+      lens: (refresh) => {
+        if (refresh) readColours();
+        const s = shape();
+        if (!s?.c || s.t < 4e-3 && !isOpen()) {
+          panelDrawn = false;
+          return null;
+        }
+        const { a, c } = s;
+        const L = Math.floor(Math.min(a.left, c.left) - PAD);
+        const carried = morphs ? way * MORPH.drop : 0;
+        const T = Math.floor(Math.min(a.top, c.top) - PAD - Math.max(carried, 0));
+        const box = { L, T, W: Math.ceil(Math.max(a.right, c.right) + PAD - L), H: Math.ceil(Math.max(a.bottom, c.bottom) + PAD_BOTTOM + Math.max(-carried, 0) - T) };
+        const x0 = s.seam.left - L;
+        const y0 = s.seam.top - T;
+        write2(canvas, "clip-path", s.parted || s.morph ? "" : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`);
+        if (cardShadow && s.blob) {
+          const bx = s.body.cx + s.blob.x;
+          const by = s.body.cy + s.blob.y;
+          write2(
+            cardShadow,
+            "inset",
+            `${(by - s.blob.hy - c.top - s.edge.top).toFixed(1)}px ${(c.right - bx - s.blob.hx - s.edge.left).toFixed(1)}px ${(c.bottom - by - s.blob.hy - s.edge.top).toFixed(1)}px ${(bx - s.blob.hx - c.left - s.edge.left).toFixed(1)}px`
+          );
+          write2(cardShadow, "border-radius", `${s.blob.r.toFixed(1)}px`);
+          write2(cardShadow, "opacity", s.out.toFixed(3));
+        }
+        const alone = s.parted && s.blob && !s.grow ? {
+          cx: s.body.cx + s.blob.x - box.L,
+          cy: s.body.cy + s.blob.y - box.T,
+          hx: s.blob.hx,
+          hy: s.blob.hy,
+          radius: s.blob.r,
+          blob: void 0,
+          // The same light, seen from the surface's own centre.
+          // (A light kept to the control never reaches it.)
+          glow: s.lit && s.lit.blob ? { ...s.lit, x: s.lit.x - s.blob.x, y: s.lit.y - s.blob.y, halo: { around: "body", amount: s.out * s.lit.spill } } : void 0,
+          // Where this lens is on screen: the engine's light of a press (LIGHT) is measured from here.
+          screenX: s.body.cx + s.blob.x,
+          screenY: s.body.cy + s.blob.y
+        } : {};
+        const lightOf2 = !s.parted && !s.morph && triggerView ? triggerView : void 0;
+        if (s.grow) return { ...lensFor(box, s, page, dirty, s.card), ...single(s, box), reflection: s.parted ? void 0 : mirrorOf(box, a.height), lightOf: lightOf2, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top };
+        return { ...lensFor(box, s, page, dirty, s.parted ? 1 : s.morph ? s.card : 0), ...alone, lightOf: lightOf2, left: L - c.left - s.edge.left, top: T - c.top - s.edge.top };
+      },
+      drawn: () => {
+        if (panelDrawn) return;
+        panelDrawn = true;
+        if (triggerView) triggerView.dirty = true;
+      },
+      lost: () => {
+        el.dataset.glassOff = "";
+      }
+    };
+    panelView = view;
+    const chosen = (item) => !!item && !item.matches("[data-disabled], [aria-disabled='true']");
+    const onPick = (ev) => {
+      if (ev.button > 0 || !(ev.target instanceof Element) || !chosen(ev.target.closest(PICKS))) return;
+      light(ev.clientX, ev.clientY, 1, true);
+      dirty();
+    };
+    const onKey = (ev) => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      const item = document.activeElement?.closest(PICKS) ?? el.querySelector(`${ITEMS}[data-highlighted]`);
+      if (!chosen(item) || !el.contains(item)) return;
+      const r = item.getBoundingClientRect();
+      light(r.left + r.width / 2, r.top + r.height / 2, 1, true);
+      dirty();
+    };
+    el.addEventListener("pointerdown", onPick);
+    el.addEventListener("keydown", onKey);
+    const own = /--glass-(?:items|out|gap|fade|ride-x|ride-y|zoom|clip|soft)\s*:[^;]*;?\s*/g;
+    const mo = new MutationObserver((records) => {
+      const now2 = (el.getAttribute("style") ?? "").replace(own, "");
+      if (records.every((r) => r.attributeName === "style")) {
+        if (records.some((r) => (r.oldValue ?? "").replace(own, "") !== now2)) {
+          if (triggerView) triggerView.repaint = true;
+          view.repaint = true;
+          e.wake();
+        }
+        return;
+      }
+      if (isOpen()) view.visible = true;
+      dirty();
+    });
+    mo.observe(el, { attributes: true, attributeOldValue: true, attributeFilter: ["data-open", "data-closed", "data-ending-style", "data-side", "style"] });
+    const ro2 = new ResizeObserver(dirty);
+    ro2.observe(el);
+    const io = new IntersectionObserver(([entry]) => {
+      view.visible = entry.isIntersecting;
+      dirty();
+    });
+    io.observe(el);
+    e.add(view);
+    dirty();
+    return () => {
+      e.remove(view);
+      el.removeEventListener("pointerdown", onPick);
+      el.removeEventListener("keydown", onKey);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      mo.disconnect();
+      ro2.disconnect();
+      io.disconnect();
+      delete el.dataset.glassTone;
+      panelView = null;
+      clearTimeout(page.timer);
+      panelPage = null;
+      panelDrawn = false;
+      content = null;
+      holdEl = null;
+      dirty();
+    };
+  };
+  const setTempo = (next) => {
+    tempo = next;
+    if (!host) return;
+    if (next) host.dataset.glassTempo = next;
+    else delete host.dataset.glassTempo;
+  };
+  return { setTrigger, setPanel, setTempo };
+}
+
+// js/popup.ts
+var ROOT = "[data-glass-popup-root]";
+var ANCHOR = "canvas[data-glass-popup-anchor]";
+var SURFACE = "canvas[data-glass-popup-surface]";
+var POPUP_ATTRIBUTES = ["data-glass-popup-root", "data-glass-popup-from", "data-glass-popup-match", "data-glass-popup-tempo"];
+var POPUP_CSS2 = `${POPUP_CSS}
+:is(${ANCHOR},${SURFACE}){position:absolute;z-index:-1;max-width:none;pointer-events:none;width:0;height:0}`;
+var popups = /* @__PURE__ */ new Map();
+var owners = /* @__PURE__ */ new Map();
+var OPENINGS = ["stretch", "morph", "grow"];
+function configOf(root) {
+  const named = root.getAttribute("data-glass-popup-root");
+  const opening = OPENINGS.includes(named) ? named : "stretch";
+  const from = root.getAttribute("data-glass-popup-from") === "bottom" ? "bottom" : "top";
+  const match = root.hasAttribute("data-glass-popup-match");
+  return { opening, from, match, key: `${opening} ${from} ${match}` };
+}
+function tempoOf2(root) {
+  const tempo = root.getAttribute("data-glass-popup-tempo");
+  return tempo === "quick" || tempo === "default" ? tempo : void 0;
+}
+function popupOf(root) {
+  const known = popups.get(root);
+  if (known) return known;
+  const { opening, from, match, key } = configOf(root);
+  const morph = createMorph(match, opening, from);
+  morph.setTempo(tempoOf2(root));
+  const popup = { root, key, morph };
+  popups.set(root, popup);
+  return popup;
+}
+function attach3(popup, canvas, anchor) {
+  let undo;
+  if (anchor) undo = popup.morph.setTrigger(canvas);
+  else {
+    const content = canvas.parentElement;
+    const hold = content?.querySelector(":scope > [data-glass-hold]") ?? null;
+    const shadow = content?.querySelector(":scope > [data-glass-card-shadow]") ?? null;
+    undo = popup.morph.setPanel(canvas, hold, shadow);
+  }
+  const part2 = { canvas, undo };
+  if (anchor) popup.anchor = part2;
+  else popup.surface = part2;
+  owners.set(canvas, popup);
+}
+function detach3(popup, canvas) {
+  const anchor = popup.anchor?.canvas === canvas;
+  const part2 = anchor ? popup.anchor : popup.surface?.canvas === canvas ? popup.surface : void 0;
+  owners.delete(canvas);
+  if (!part2) return;
+  part2.undo();
+  if (anchor) popup.anchor = void 0;
+  else popup.surface = void 0;
+  if (!popup.anchor && !popup.surface && popups.get(popup.root) === popup) popups.delete(popup.root);
+}
+function syncPopupCanvas(canvas) {
+  const anchor = canvas.matches(ANCHOR);
+  if (!anchor && !canvas.matches(SURFACE)) return;
+  const root = canvas.isConnected ? canvas.closest(ROOT) : null;
+  const was = owners.get(canvas);
+  if (was && was.root === root && (anchor ? was.anchor : was.surface)?.canvas === canvas) return;
+  if (was) detach3(was, canvas);
+  if (!root) return;
+  const popup = popupOf(root);
+  const taken = anchor ? popup.anchor : popup.surface;
+  if (taken) detach3(popup, taken.canvas);
+  attach3(popup, canvas, anchor);
+}
+function wakePopup(el) {
+  if (!(el instanceof HTMLElement)) return;
+  const popup = popups.get(el);
+  if (!popup) return;
+  if (!el.matches(ROOT) || configOf(el).key !== popup.key) {
+    const canvases = [popup.anchor?.canvas, popup.surface?.canvas];
+    for (const c of canvases) if (c) detach3(popup, c);
+    popups.delete(el);
+    for (const c of canvases) if (c) syncPopupCanvas(c);
+    return;
+  }
+  popup.morph.setTempo(tempoOf2(el));
+}
+function popupsIn(node, into) {
+  if (!(node instanceof Element)) return;
+  if (node instanceof HTMLCanvasElement) {
+    if (node.matches(`${ANCHOR},${SURFACE}`)) into.add(node);
+    return;
+  }
+  for (const c of node.querySelectorAll(`${ANCHOR},${SURFACE}`)) into.add(c);
+}
+
 // js/reveal.ts
 var REVEAL = "[data-glass-reveal]";
 var REVEAL_ATTRIBUTES = ["data-glass-reveal", "data-glass-shown"];
@@ -5764,7 +7290,7 @@ function measure(root, w) {
     write(root, w);
   }
 }
-function attach3(root) {
+function attach4(root) {
   const keep = root.getAttribute("data-glass-reveal") === "keep";
   const w = { keep, ro: new ResizeObserver(() => measure(root, w)) };
   watched.set(root, w);
@@ -5775,7 +7301,7 @@ function attach3(root) {
   if (a) w.ro.observe(a);
   if (b) w.ro.observe(b);
 }
-function detach3(root) {
+function detach4(root) {
   const w = watched.get(root);
   if (!w) return;
   watched.delete(root);
@@ -5783,11 +7309,11 @@ function detach3(root) {
 }
 function syncReveal(root) {
   const w = watched.get(root);
-  if (!root.isConnected || !root.matches(REVEAL)) return detach3(root);
-  if (!w) return attach3(root);
+  if (!root.isConnected || !root.matches(REVEAL)) return detach4(root);
+  if (!w) return attach4(root);
   if (w.keep !== (root.getAttribute("data-glass-reveal") === "keep")) {
-    detach3(root);
-    return attach3(root);
+    detach4(root);
+    return attach4(root);
   }
   write(root, w);
 }
@@ -5827,7 +7353,7 @@ var SHIMMER = { seconds: 2, spread: 2, reach: 75 };
 var SPIN_AT = 0.6;
 var SPIN = { omega: 18, zeta: 1 };
 var DISSOLVE = { omega: 40, zeta: 1 };
-var MORPH = { omega: 20, zeta: 1 };
+var MORPH2 = { omega: 20, zeta: 1 };
 var SWAP = { omega: 30, zeta: 1 };
 var SWAP_SCALE = 0.25;
 var SWAP_BLUR = 4;
@@ -6186,11 +7712,11 @@ function attachSlide(root, canvas, live, controller) {
       live.current.run();
     }
     const target = arrived ? 1 : 0;
-    let closing = false;
+    let closing2 = false;
     if (still2) {
       collapse.x = target;
       collapse.v = 0;
-    } else closing = stepSpring2(collapse, target, DRAW, dt);
+    } else closing2 = stepSpring2(collapse, target, DRAW, dt);
     let freed = false;
     if (reopening && collapse.x <= REOPEN) {
       reopening = locked = false;
@@ -6217,7 +7743,7 @@ function attachSlide(root, canvas, live, controller) {
     } else {
       const a = stepSpring2(spin, spinGoal, spinGoal ? SPIN : DISSOLVE, dt);
       const b = stepSpring2(dissolve, dissolveGoal, DISSOLVE, dt);
-      const c = stepSpring2(morph, morphGoal, MORPH, dt);
+      const c = stepSpring2(morph, morphGoal, MORPH2, dt);
       const e = stepSpring2(swap, dissolveGoal, ink ? DISSOLVE : SWAP, dt);
       const f = stepSpring2(popX, 0, SPRINGS.hoverX, dt);
       const g = stepSpring2(popY, 0, SPRINGS.hoverY, dt);
@@ -6226,7 +7752,7 @@ function attachSlide(root, canvas, live, controller) {
     write2();
     syncShimmer();
     const glinting = shimmering && lensOn && press.x > 0.05;
-    return moving || closing || marking || freed || glinting || input === "hold" && !still2;
+    return moving || closing2 || marking || freed || glinting || input === "hold" && !still2;
   };
   let raf = 0;
   let last = 0;
@@ -6483,7 +8009,7 @@ function attachSlide(root, canvas, live, controller) {
 }
 
 // js/slide.ts
-var ROOT = "[data-glass-slide-root]";
+var ROOT2 = "[data-glass-slide-root]";
 var SLIDE_ATTRIBUTES = [
   "data-state",
   "data-disabled",
@@ -6524,7 +8050,7 @@ function writeStatus(root, slide) {
   span.textContent = text3;
   holder.replaceChildren(span);
 }
-function attach4(root) {
+function attach5(root) {
   const canvas = root.querySelector(":scope > canvas");
   if (!canvas) return;
   const slide = {
@@ -6553,13 +8079,13 @@ function attach4(root) {
 }
 function syncSlide(root) {
   const slide = slides.get(root);
-  if (!root.isConnected || !root.matches(ROOT)) {
+  if (!root.isConnected || !root.matches(ROOT2)) {
     if (!slide) return;
     slide.dispose?.();
     slides.delete(root);
     return;
   }
-  if (!slide) return attach4(root);
+  if (!slide) return attach5(root);
   const was = slide.live.state;
   read(root, slide);
   writeStatus(root, slide);
@@ -6569,9 +8095,9 @@ function syncSlide(root) {
 function slidesIn(node, into) {
   const el = node instanceof Element ? node : node.parentElement;
   if (!el) return;
-  const around = el.closest(ROOT);
+  const around = el.closest(ROOT2);
   if (around) into.add(around);
-  for (const root of el.querySelectorAll(ROOT)) into.add(root);
+  for (const root of el.querySelectorAll(ROOT2)) into.add(root);
   for (const root of slides.keys()) if (!root.isConnected) into.add(root);
 }
 function wakeSlide(el) {
@@ -7339,7 +8865,7 @@ var number3 = (c, name, fallback) => {
   const n = v === null || v.trim() === "" ? NaN : Number(v);
   return Number.isFinite(n) ? n : fallback;
 };
-function attach5(c, host, kind) {
+function attach6(c, host, kind) {
   const st = c.style;
   st.position = "absolute";
   if (kind === "lens") st.zIndex = "30";
@@ -7370,7 +8896,7 @@ function attach5(c, host, kind) {
   }
   attached3.set(c, a);
 }
-function detach4(c) {
+function detach5(c) {
   const a = attached3.get(c);
   if (!a) return;
   attached3.delete(c);
@@ -7380,11 +8906,11 @@ function syncView(c) {
   const a = attached3.get(c);
   const kind = c.isConnected ? kindOf2(c) : null;
   const host = c.parentElement;
-  if (!kind || !host) return detach4(c);
-  if (!a) return attach5(c, host, kind);
+  if (!kind || !host) return detach5(c);
+  if (!a) return attach6(c, host, kind);
   if (a.host !== host || a.key !== keyOf(c, kind)) {
-    detach4(c);
-    return attach5(c, host, kind);
+    detach5(c);
+    return attach6(c, host, kind);
   }
   const value = c.getAttribute(LENS_VALUE);
   if (value !== a.value) {
@@ -7404,6 +8930,7 @@ function syncCanvas(c) {
   sync(c);
   syncView(c);
   syncControl(c);
+  syncPopupCanvas(c);
 }
 var CARD_CSS = "[data-glass-card]{--glass-card-tint:85%;--glass-card-tint-dark:62%;--glass-card-blur:3px}[data-glass-card][data-glass-dialog]{--glass-card-tint:60%;--glass-card-tint-dark:60%;--glass-card-blur:10.25px}[data-glass-dim]{--glass-dialog-dim:30%}";
 function cancelOnCommandPeriod() {
@@ -7430,6 +8957,8 @@ ${CONTROL_CSS}
 ${FIT_CSS}
 ${INPUT_CSS}
 ${SLIDE_CSS}
+${POPUP_CSS2}
+${GROUP_CSS}
 ${SWAP_CSS}
 ${CARD_CSS}
 `;
@@ -7441,6 +8970,7 @@ function startGlass() {
   injectGlassStyles();
   cancelOnCommandPeriod();
   listenInputs();
+  listenGroups();
   const root = document.documentElement;
   scanSwaps(root);
   for (const r of root.querySelectorAll(REVEAL)) syncReveal(r);
@@ -7456,6 +8986,7 @@ function startGlass() {
   layersIn(root, canvases);
   viewsIn(root, canvases);
   controlsIn(root, canvases);
+  popupsIn(root, canvases);
   for (const c of canvases) syncCanvas(c);
   for (const s of slides2) syncSlide(s);
   new MutationObserver((records) => {
@@ -7474,6 +9005,7 @@ function startGlass() {
           wakeControl(r.target);
           wakeInput(r.target, r.attributeName);
           wakeSlide(r.target);
+          wakePopup(r.target);
         }
         continue;
       }
@@ -7482,6 +9014,7 @@ function startGlass() {
         layersIn(n, canvases2);
         viewsIn(n, canvases2);
         controlsIn(n, canvases2);
+        popupsIn(n, canvases2);
       }
       for (const n of r.addedNodes) inputsIn(n, hosts2, errors2);
       slidesIn(r.target, slides3);
@@ -7497,7 +9030,7 @@ function startGlass() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES]
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES]
   });
 }
 

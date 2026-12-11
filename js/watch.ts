@@ -1,13 +1,15 @@
-// One observer for the whole page: glass layers, badges, lenses, controls, fields, slides, swaps and reveals come and go with whatever
+// One observer for the whole page: glass layers, badges, lenses, controls, fields, slides, popups, swaps and reveals come and go with whatever
 // renders them (Lustre, plain HTML), and this brings each up to date, in the order that keeps a
 // frame right: swaps first (a still face must not start its animation), then reveals (their
 // widths), then the glass (which measures its host).
 
 import { CONTROL_ATTRIBUTES, CONTROL_CSS, controlsIn, syncControl, wakeControl } from './controls'
 import { FIT_CSS, fitsIn, syncFit } from './fit'
+import { GROUP_CSS, listenGroups } from './group'
 import { INPUT_ATTRIBUTES, INPUT_CSS, inputsIn, listenInputs, syncError, syncInput, wakeInput } from './input'
 import { GLASS_CSS } from './glass-layer'
 import { LAYER_ATTRIBUTES, LAYER_CSS, layersIn, syncLayer } from './layers'
+import { POPUP_ATTRIBUTES, POPUP_CSS, popupsIn, syncPopupCanvas, wakePopup } from './popup'
 import { REVEAL, REVEAL_ATTRIBUTES, revealsIn, syncReveal } from './reveal'
 import { SLIDE_ATTRIBUTES, SLIDE_CSS, slidesIn, syncSlide, wakeSlide } from './slide'
 import { SWAP_CSS, scanSwaps, swapMutations } from './swap'
@@ -15,11 +17,12 @@ import { VIEW_ATTRIBUTES, VIEW_CSS, syncView, viewsIn } from './views'
 
 let started = false
 
-/** A canvas of glass: a GlassLayer's, a badge's, a lens's or a control's (each ignores the others'). */
+/** A canvas of glass: a GlassLayer's, a badge's, a lens's, a control's or a popup's (each ignores the others'). */
 function syncCanvas(c: HTMLCanvasElement) {
   syncLayer(c)
   syncView(c)
   syncControl(c)
+  syncPopupCanvas(c)
 }
 
 /**
@@ -56,7 +59,7 @@ export function injectGlassStyles() {
   if (typeof document === 'undefined' || document.querySelector('style[data-gleass]')) return
   const style = document.createElement('style')
   style.setAttribute('data-gleass', '')
-  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
+  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
   document.head.prepend(style)
 }
 
@@ -70,6 +73,7 @@ export function startGlass() {
   injectGlassStyles()
   cancelOnCommandPeriod()
   listenInputs()
+  listenGroups()
   const root = document.documentElement
   scanSwaps(root)
   for (const r of root.querySelectorAll<HTMLElement>(REVEAL)) syncReveal(r)
@@ -85,6 +89,7 @@ export function startGlass() {
   layersIn(root, canvases)
   viewsIn(root, canvases)
   controlsIn(root, canvases)
+  popupsIn(root, canvases)
   for (const c of canvases) syncCanvas(c)
   for (const s of slides) syncSlide(s)
   new MutationObserver((records) => {
@@ -103,6 +108,7 @@ export function startGlass() {
           wakeControl(r.target)
           wakeInput(r.target, r.attributeName)
           wakeSlide(r.target)
+          wakePopup(r.target)
         }
         continue
       }
@@ -111,6 +117,7 @@ export function startGlass() {
         layersIn(n, canvases)
         viewsIn(n, canvases)
         controlsIn(n, canvases)
+        popupsIn(n, canvases)
       }
       for (const n of r.addedNodes) inputsIn(n, hosts, errors)
       slidesIn(r.target, slides)
@@ -128,6 +135,6 @@ export function startGlass() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES],
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES],
   })
 }

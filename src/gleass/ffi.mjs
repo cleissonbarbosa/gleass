@@ -9,6 +9,10 @@ import "@ui-sdk/web/checkbox"
 import "@ui-sdk/web/slider"
 import "@ui-sdk/web/field"
 import "@ui-sdk/web/input"
+import "@ui-sdk/web/select"
+import "@ui-sdk/web/menu"
+import "@ui-sdk/web/popover"
+import "@ui-sdk/web/toolbar"
 import { followGlass, lightGlass, setGlassTempo, startGlass } from "./glass_core.mjs"
 
 export function register() {

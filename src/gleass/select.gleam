@@ -1,0 +1,244 @@
+//// A select whose list is one body of liquid glass with its trigger
+//// (GlassSelect): it swells out of the whole button, holds on by a neck that
+//// thins and snaps, and closes by the same motion played backwards.
+////
+//// ```gleam
+//// select.new("Role", [select.option("admin", "Admin"), select.option("editor", "Editor")])
+//// |> select.placeholder("Pick a role")
+//// |> select.value(model.role)
+//// |> select.on_change(UserPickedRole)
+//// |> select.view
+//// ```
+////
+//// UI SDK owns the behaviour (keyboard, typeahead, focus, the top layer,
+//// positioning, ARIA); the glass is the kit's. Without WebGL2 it is a plain
+//// frosted list.
+
+import gleam/dynamic/decode
+import gleam/int
+import gleam/json
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleass/glass
+import gleass/popup
+import lustre/attribute.{attribute}
+import lustre/element.{type Element}
+import lustre/element/html
+import lustre/element/svg
+import lustre/event
+
+/// One choice of the list: its value and what it says.
+pub opaque type Choice {
+  Choice(value: String, label: String, disabled: Bool)
+}
+
+/// A choice.
+pub fn option(value: String, label: String) -> Choice {
+  Choice(value:, label:, disabled: False)
+}
+
+/// A choice that can't be chosen: the keyboard and the pointer skip it.
+pub fn disabled_option(value: String, label: String) -> Choice {
+  Choice(value:, label:, disabled: True)
+}
+
+pub opaque type Select(msg) {
+  Select(
+    label: String,
+    options: List(Choice),
+    value: Option(Option(String)),
+    default_value: Option(String),
+    on_change: Option(fn(Option(String)) -> msg),
+    placeholder: Option(String),
+    disabled: Bool,
+    name: Option(String),
+    tempo: Option(glass.Tempo),
+    class: String,
+  )
+}
+
+/// A select named `label`, choosing among `options`.
+pub fn new(label: String, options: List(Choice)) -> Select(msg) {
+  Select(
+    label:,
+    options:,
+    value: None,
+    default_value: None,
+    on_change: None,
+    placeholder: None,
+    disabled: False,
+    name: None,
+    tempo: None,
+    class: "",
+  )
+}
+
+/// The chosen value, from your model (`None`: nothing yet): keep it in step
+/// with `on_change`.
+pub fn value(select: Select(msg), value: Option(String)) -> Select(msg) {
+  Select(..select, value: Some(value))
+}
+
+/// The value chosen at first, when you don't set `value`.
+pub fn default_value(select: Select(msg), value: String) -> Select(msg) {
+  Select(..select, default_value: Some(value))
+}
+
+/// The message sent when another value is chosen.
+pub fn on_change(
+  select: Select(msg),
+  on_change: fn(Option(String)) -> msg,
+) -> Select(msg) {
+  Select(..select, on_change: Some(on_change))
+}
+
+/// What the button says while nothing is chosen.
+pub fn placeholder(select: Select(msg), placeholder: String) -> Select(msg) {
+  Select(..select, placeholder: Some(placeholder))
+}
+
+/// Disables it like a native select: it can't be focused or changed, and
+/// its value isn't submitted.
+pub fn disabled(select: Select(msg), disabled: Bool) -> Select(msg) {
+  Select(..select, disabled:)
+}
+
+/// The name the value submits under, in a form.
+pub fn name(select: Select(msg), name: String) -> Select(msg) {
+  Select(..select, name: Some(name))
+}
+
+/// `Quick`: it opens in 250 ms and shuts in 200, the same motion played
+/// faster. Left out: the page's tempo.
+pub fn tempo(select: Select(msg), tempo: glass.Tempo) -> Select(msg) {
+  Select(..select, tempo: Some(tempo))
+}
+
+/// Classes for the select's column (its label and its button: `w-64` unless
+/// you say otherwise).
+pub fn class(select: Select(msg), class: String) -> Select(msg) {
+  Select(..select, class:)
+}
+
+/// The select: its label, its button and its list.
+pub fn view(select: Select(msg)) -> Element(msg) {
+  let glass_popup = popup.new(popup.Stretch) |> popup.match_width(True)
+  let glass_popup = case select.tempo {
+    Some(tempo) -> popup.tempo(glass_popup, tempo)
+    None -> glass_popup
+  }
+  element.element(
+    "ui-select",
+    list.flatten([
+      popup.root(glass_popup),
+      case select.value {
+        Some(Some(value)) -> [attribute.property("value", json.string(value))]
+        Some(None) -> [attribute.property("value", json.null())]
+        None -> []
+      },
+      case select.default_value {
+        Some(value) -> [attribute("default-value", value)]
+        None -> []
+      },
+      case select.on_change {
+        Some(on_change) -> [
+          event.on(
+            "valuechange",
+            decode.at(["detail", "value"], decode.optional(decode.string))
+              |> decode.map(on_change),
+          ),
+        ]
+        None -> []
+      },
+      case select.placeholder {
+        Some(placeholder) -> [attribute("placeholder", placeholder)]
+        None -> []
+      },
+      case select.disabled {
+        True -> [attribute("disabled", "")]
+        False -> []
+      },
+      case select.name {
+        Some(name) -> [attribute.name(name)]
+        None -> []
+      },
+    ]),
+    [
+      html.div([attribute.class("flex w-64 flex-col gap-2 " <> select.class)], [
+        element.element(
+          "ui-select-label",
+          [
+            attribute.class(
+              "text-sm font-medium text-neutral-900 dark:text-white",
+            ),
+          ],
+          [html.text(select.label)],
+        ),
+        element.element("ui-select-trigger", [], [
+          html.button(
+            [
+              attribute.type_("button"),
+              glass.host(),
+              attribute.class(
+                "flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900",
+              ),
+            ],
+            [
+              popup.anchor(),
+              element.element("ui-select-value", [], []),
+              svg.svg(
+                [
+                  attribute.aria_hidden(True),
+                  attribute("viewBox", "0 0 24 24"),
+                  attribute("fill", "none"),
+                  attribute("stroke", "currentColor"),
+                  attribute("stroke-width", "2"),
+                  attribute("stroke-linecap", "round"),
+                  attribute("stroke-linejoin", "round"),
+                  attribute.class("size-4 shrink-0 opacity-60"),
+                ],
+                [svg.path([attribute("d", "m6 9 6 6 6-6")])],
+              ),
+            ],
+          ),
+        ]),
+      ]),
+      element.element(
+        "ui-select-content",
+        list.append(popup.content(), [
+          attribute("side-offset", "12"),
+          attribute.class(
+            "rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900",
+          ),
+        ]),
+        list.append(popup.surface(), [
+          element.element(
+            "ui-select-list",
+            [
+              attribute.class(
+                "max-h-72 overflow-y-auto rounded-[18px] outline-none",
+              ),
+            ],
+            list.index_map(select.options, fn(choice, i) {
+              element.element(
+                "ui-select-item",
+                [
+                  attribute("value", choice.value),
+                  attribute.style("--glass-i", int.to_string(i)),
+                  attribute.class(
+                    "relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12",
+                  ),
+                  ..case choice.disabled {
+                    True -> [attribute("disabled", "")]
+                    False -> []
+                  }
+                ],
+                [html.text(choice.label)],
+              )
+            }),
+          ),
+        ]),
+      ),
+    ],
+  )
+}

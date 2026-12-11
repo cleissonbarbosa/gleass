@@ -226,7 +226,8 @@ pub fn tempo(tempo: Tempo) -> Attribute(msg) {
   attribute("data-glass-tempo", tempo_name(tempo))
 }
 
-fn tempo_name(tempo: Tempo) -> String {
+@internal
+pub fn tempo_name(tempo: Tempo) -> String {
   case tempo {
     Default -> "default"
     Quick -> "quick"
@@ -326,12 +327,33 @@ pub fn reveal(
   keep keep: Bool,
   icon icon: List(Element(msg)),
 ) -> Element(msg) {
-  let state = [
-    attribute("data-glass-shown", case shown {
-      True -> "true"
-      False -> "false"
-    }),
-  ]
+  reveal_with(word, Some(shown), keep, icon)
+}
+
+/// A reveal whose `data-glass-shown` is someone else's to write (a button
+/// group's item: js/group.ts opens it under the pointer). Until then it is
+/// shut.
+@internal
+pub fn reveal_owned(
+  word word: Element(msg),
+  keep keep: Bool,
+  icon icon: List(Element(msg)),
+) -> Element(msg) {
+  reveal_with(word, None, keep, icon)
+}
+
+fn reveal_with(
+  word: Element(msg),
+  told: Option(Bool),
+  keep: Bool,
+  icon: List(Element(msg)),
+) -> Element(msg) {
+  let shown = option.unwrap(told, False)
+  let state = case told {
+    Some(True) -> [attribute("data-glass-shown", "true")]
+    Some(False) -> [attribute("data-glass-shown", "false")]
+    None -> []
+  }
   case keep {
     True ->
       html.span(

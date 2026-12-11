@@ -12,22 +12,36 @@
 //
 // Phase 2, the light components: Card and Badge on a busy backdrop, Tabs with
 // their sliding lens (side by side and stacked), and a Dialog and an alert.
+//
+// Phase 3, the controls: Switch, Checkbox, RangeSlider, Input (and its field's
+// errors), ActionButton and SlideToConfirm.
+//
+// Phase 4, the popups: a Select, two DropdownMenus (on a neck, and over their
+// control), a Popover, a Menu its button grows into (checkbox, radios, a
+// submenu), and ButtonGroups (nested, an icon that shows its word, and one that
+// a menu swells out of).
 
 import gleam/float
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{type Option, None, Some}
 import gleass
 import gleass/action_button
 import gleass/badge
 import gleass/button
+import gleass/button_group
 import gleass/card
 import gleass/checkbox
 import gleass/dialog
+import gleass/dropdown_menu
 import gleass/field
 import gleass/glass
 import gleass/input
+import gleass/menu
+import gleass/popover
+import gleass/popup
 import gleass/range_slider
+import gleass/select
 import gleass/slide_to_confirm
 import gleass/switch
 import gleass/tabs
@@ -70,6 +84,12 @@ type Model {
     send: slide_to_confirm.State,
     wipe: slide_to_confirm.State,
     wipe_failed: Bool,
+    role: Option(String),
+    chose: String,
+    pinned: Bool,
+    density: String,
+    reminded: String,
+    pressed: String,
   )
 }
 
@@ -98,6 +118,12 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       send: slide_to_confirm.Idle,
       wipe: slide_to_confirm.Idle,
       wipe_failed: False,
+      role: None,
+      chose: "nada",
+      pinned: False,
+      density: "comfortable",
+      reminded: "nada",
+      pressed: "nada",
     ),
     effect.none(),
   )
@@ -131,6 +157,12 @@ type Msg {
   SendReset
   UserConfirmedWipe
   WipeFailed
+  UserPickedRole(Option(String))
+  UserChose(String)
+  UserPinned(Bool)
+  UserPickedDensity(String)
+  UserReminded(String)
+  UserPressedItem(String)
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
@@ -198,6 +230,12 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, wipe: slide_to_confirm.Idle, wipe_failed: True),
       effect.none(),
     )
+    UserPickedRole(role) -> #(Model(..model, role:), effect.none())
+    UserChose(chose) -> #(Model(..model, chose:), effect.none())
+    UserPinned(pinned) -> #(Model(..model, pinned:), effect.none())
+    UserPickedDensity(density) -> #(Model(..model, density:), effect.none())
+    UserReminded(reminded) -> #(Model(..model, reminded:), effect.none())
+    UserPressedItem(pressed) -> #(Model(..model, pressed:), effect.none())
     UserToggledTempo -> {
       let quick = !model.quick
       #(
@@ -235,6 +273,8 @@ fn view(model: Model) -> Element(Msg) {
         surfaces_stage(model),
         heading("Fase 3 · Controles"),
         controls_stage(model),
+        heading("Fase 4 · Popups"),
+        popups_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -683,6 +723,209 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
         ),
       ],
     ),
+  ])
+}
+
+/// Phase 4: every popup of the kit, and the button groups (one of them the
+/// anchor a menu swells out of).
+fn popups_stage(model: Model) -> Element(Msg) {
+  let actions = [
+    menu.item("rename", "Renomear"),
+    menu.item("duplicate", "Duplicar") |> menu.shortcut("⌘D"),
+    menu.separator(),
+    menu.item("delete", "Apagar") |> menu.destructive,
+  ]
+  html.section([attribute.class("flex flex-col items-center gap-8")], [
+    html.div(
+      [attribute.class("flex flex-wrap items-end justify-center gap-6")],
+      [
+        html.div([attribute.id("demo-select")], [
+          select.new("Função", [
+            select.option("admin", "Administrador"),
+            select.option("editor", "Editor"),
+            select.option("viewer", "Leitor"),
+            select.disabled_option("owner", "Dono"),
+          ])
+          |> select.placeholder("Escolha uma função")
+          |> select.value(model.role)
+          |> select.on_change(UserPickedRole)
+          |> select.view,
+        ]),
+        html.div([attribute.id("demo-dropdown")], [
+          dropdown_menu.new("Opções")
+          |> dropdown_menu.on_action(UserChose)
+          |> dropdown_menu.view(actions),
+        ]),
+        html.div([attribute.id("demo-dropdown-over")], [
+          dropdown_menu.new("Ordenar")
+          |> dropdown_menu.over(popup.OverCenter)
+          |> dropdown_menu.on_action(UserChose)
+          |> dropdown_menu.view([
+            menu.item("name", "Por nome"),
+            menu.item("date", "Por data"),
+            menu.item("size", "Por tamanho"),
+          ]),
+        ]),
+      ],
+    ),
+    html.div(
+      [attribute.class("flex flex-wrap items-center justify-center gap-6")],
+      [
+        html.div([attribute.id("demo-popover")], [
+          popover.new("Lembrar-me")
+          |> popover.view([
+            popover.title([], [html.text("Lembrar-me")]),
+            popover.description([], [
+              html.text("Quando devo trazer isto de volta?"),
+            ]),
+            popover.close(popover.Quiet, [event.on_click(UserReminded("1h"))], [
+              html.text("Em uma hora"),
+            ]),
+            popover.close(
+              popover.Solid,
+              [event.on_click(UserReminded("amanhã"))],
+              [html.text("Amanhã cedo")],
+            ),
+          ]),
+        ]),
+        html.div([attribute.id("demo-menu")], [
+          menu.new([ellipsis_icon()])
+          |> menu.aria_label("Mais")
+          |> menu.trigger_class("w-12 px-0")
+          |> menu.align(popup.End)
+          |> menu.on_action(UserChose)
+          |> menu.view([
+            menu.item("save", "Salvar na biblioteca") |> menu.shortcut("⌘S"),
+            menu.checkbox(
+              "pinned",
+              "Fixado",
+              checked: model.pinned,
+              on_change: UserPinned,
+            ),
+            menu.group("Densidade", [
+              menu.radios(
+                value: model.density,
+                on_change: UserPickedDensity,
+                choices: [
+                  #("compact", "Compacta"),
+                  #("comfortable", "Confortável"),
+                ],
+              ),
+            ]),
+            menu.separator(),
+            menu.sub("Mover para", [
+              menu.item("archive", "Arquivo"),
+              menu.item("trash", "Lixeira"),
+            ]),
+            menu.item("remove", "Apagar") |> menu.destructive,
+          ]),
+        ]),
+      ],
+    ),
+    html.div(
+      [attribute.class("flex flex-wrap items-center justify-center gap-6")],
+      [
+        html.div([attribute.id("demo-group")], [
+          button_group.new()
+          |> button_group.label("Mensagem")
+          |> button_group.view([
+            button_group.group(button_group.new(), [
+              button_group.item([back_icon()])
+              |> button_group.reveal("Voltar")
+              |> button_group.on_press(UserPressedItem("voltar")),
+            ]),
+            button_group.group(button_group.new(), [
+              button_group.item([html.text("Arquivar")])
+                |> button_group.on_press(UserPressedItem("arquivar")),
+              button_group.item([html.text("Denunciar")])
+                |> button_group.on_press(UserPressedItem("denunciar")),
+              button_group.separator(),
+              button_group.item([minus_icon()])
+                |> button_group.item_label("Silenciar")
+                |> button_group.on_press(UserPressedItem("silenciar")),
+            ]),
+          ]),
+        ]),
+        html.div([attribute.id("demo-group-menu")], [
+          dropdown_menu.new("Mais")
+          |> dropdown_menu.on_action(UserChose)
+          |> dropdown_menu.view_on(
+            button_group.new()
+              |> button_group.label("Lembrete")
+              |> button_group.popup_anchor
+              |> button_group.view([
+                button_group.item([html.text("Adiar")])
+                  |> button_group.on_press(UserPressedItem("adiar")),
+                button_group.item([ellipsis_icon()])
+                  |> button_group.item_label("Mais")
+                  |> button_group.menu_trigger,
+              ]),
+            actions,
+          ),
+        ]),
+        html.div([attribute.id("demo-group-stack")], [
+          button_group.new()
+          |> button_group.vertical(True)
+          |> button_group.material(glass.Clear)
+          |> button_group.label("Zoom")
+          |> button_group.view([
+            button_group.item([html.text("+")])
+              |> button_group.item_label("Aproximar")
+              |> button_group.on_press(UserPressedItem("aproximar")),
+            button_group.separator(),
+            button_group.item([minus_icon()])
+              |> button_group.item_label("Afastar")
+              |> button_group.on_press(UserPressedItem("afastar")),
+          ]),
+        ]),
+      ],
+    ),
+    html.p(
+      [attribute.id("popups-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "função: "
+          <> option.unwrap(model.role, "nenhuma")
+          <> " · menu: "
+          <> model.chose
+          <> " · fixado: "
+          <> bool_text(model.pinned)
+          <> " · densidade: "
+          <> model.density
+          <> " · lembrete: "
+          <> model.reminded
+          <> " · grupo: "
+          <> model.pressed,
+        ),
+      ],
+    ),
+  ])
+}
+
+fn ellipsis_icon() -> Element(msg) {
+  icon([
+    svg.circle([
+      attribute("cx", "5"),
+      attribute("cy", "12"),
+      attribute("r", "1"),
+    ]),
+    svg.circle([
+      attribute("cx", "12"),
+      attribute("cy", "12"),
+      attribute("r", "1"),
+    ]),
+    svg.circle([
+      attribute("cx", "19"),
+      attribute("cy", "12"),
+      attribute("r", "1"),
+    ]),
+  ])
+}
+
+fn back_icon() -> Element(msg) {
+  icon([
+    svg.path([attribute("d", "M19 12H5")]),
+    svg.path([attribute("d", "m12 19-7-7 7-7")]),
   ])
 }
 
