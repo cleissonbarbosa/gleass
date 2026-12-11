@@ -1,0 +1,22 @@
+{
+  "name": "gleass",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:core": "esbuild js/index.ts --bundle --format=esm --target=es2022 --outfile=src/gleass/glass_core.mjs --log-level=warning",
+    "dev": "npm run build:core && vite examples/gallery",
+    "build": "npm run build:core && vite build examples/gallery"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/web": "0.1.0-beta.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vite-gleam": "^1.7.1"
+  }
+}
