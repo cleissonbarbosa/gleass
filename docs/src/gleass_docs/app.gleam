@@ -4,9 +4,10 @@
 
 import gleam/int
 import gleam/list
-import gleam/option.{type Option, None}
+import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/action_button
+import gleass/file_picker.{type File, type Rejection}
 import gleass/glass
 import gleass/slide_to_confirm
 import gleass/sweep
@@ -60,6 +61,14 @@ pub type Model {
     turned: Int,
     sign: action_button.State,
     unlock: slide_to_confirm.State,
+    solid: Bool,
+    note: String,
+    note_sent: String,
+    item_tab: String,
+    item_note: String,
+    avatar: List(File),
+    avatar_error: Option(String),
+    attachments: List(File),
   )
 }
 
@@ -119,6 +128,14 @@ pub type Msg {
   UserConfirmedUnlock
   UnlockFinished
   PageUnlocked
+  UserToggledSolid(Bool)
+  UserTypedNote(String)
+  UserSentNote
+  UserPickedItemTab(String)
+  UserTypedItemNote(String)
+  UserChoseAvatar(List(File))
+  PickerRejectedAvatar(List(Rejection))
+  UserAttached(List(File))
 }
 
 /// Where the reader starts, and whether the page starts dark (the script in
@@ -171,6 +188,14 @@ pub fn init(flags: #(Route, Bool)) -> #(Model, Effect(Msg)) {
       turned: 0,
       sign: action_button.Idle,
       unlock: slide_to_confirm.Idle,
+      solid: False,
+      note: "",
+      note_sent: "nothing yet",
+      item_tab: "overview",
+      item_note: "",
+      avatar: [],
+      avatar_error: None,
+      attachments: [],
     ),
     on_hash_change(),
   )
@@ -336,6 +361,35 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       Model(..model, unlock: slide_to_confirm.Success, turned: model.turned + 1),
       effect.none(),
     )
+    UserToggledSolid(solid) -> #(Model(..model, solid:), effect.none())
+    UserTypedNote(note) -> #(Model(..model, note:), effect.none())
+    UserSentNote -> #(
+      Model(..model, note_sent: model.note, note: ""),
+      effect.none(),
+    )
+    UserPickedItemTab(item_tab) -> #(Model(..model, item_tab:), effect.none())
+    UserTypedItemNote(item_note) -> #(Model(..model, item_note:), effect.none())
+    // A new image clears the error; the picker's own checks bring it back.
+    UserChoseAvatar(avatar) -> #(
+      Model(..model, avatar:, avatar_error: None),
+      effect.none(),
+    )
+    PickerRejectedAvatar(rejected) -> #(
+      Model(..model, avatar_error: Some(rejection_message(rejected))),
+      effect.none(),
+    )
+    UserAttached(attachments) -> #(Model(..model, attachments:), effect.none())
+  }
+}
+
+/// What to say about a file the picker turned down.
+fn rejection_message(rejected: List(Rejection)) -> String {
+  case rejected {
+    [file_picker.Rejection(file:, reasons: [file_picker.TooLarge, ..])] ->
+      file_picker.file_name(file) <> " is larger than 2 MB."
+    [file_picker.Rejection(file:, ..)] ->
+      file_picker.file_name(file) <> " is not a PNG or a JPEG."
+    _ -> "Choose one image."
   }
 }
 

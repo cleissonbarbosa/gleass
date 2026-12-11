@@ -173,10 +173,11 @@ pub fn input_class(input: Input(msg), class: String) -> Input(msg) {
   Input(..input, input_class: string.trim(input.input_class <> " " <> class))
 }
 
-// Search's field glass: Button's glass with a frosted face that takes a
-// quarter of the kit's light, a hairline of dark on its very edge, vivid
-// colour through it and Card's shadow.
-const field_optics = [
+/// Search's field glass: Button's glass with a frosted face that takes a
+/// quarter of the kit's light, a hairline of dark on its very edge, vivid
+/// colour through it and Card's shadow. A text area wears it too.
+@internal
+pub const field_optics = [
   optics.OutlineColor("#000000"),
   optics.OutlineAlpha(0.13),
   optics.OutlineWidth(0.85),
@@ -402,9 +403,10 @@ fn cross() -> Element(msg) {
   )
 }
 
-// The look before the glass draws (first paint, and the permanent look without
-// WebGL2). Text follows the glass's own tone once it draws.
-fn fallback(material: glass.Material) -> String {
+/// The look before the glass draws (first paint, and the permanent look
+/// without WebGL2). Text follows the glass's own tone once it draws.
+@internal
+pub fn fallback(material: glass.Material) -> String {
   case material {
     glass.Clear ->
       "border border-black/10 bg-white/70 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
@@ -412,9 +414,10 @@ fn fallback(material: glass.Material) -> String {
   }
 }
 
-// A width of yours: a class that starts with `w-` or `max-w-full` (`!` first
-// counts too).
-fn has_width(class: String) -> Bool {
+/// A width of yours: a class that starts with `w-` or `max-w-full` (`!` first
+/// counts too).
+@internal
+pub fn has_width(class: String) -> Bool {
   string.split(class, " ")
   |> list.any(fn(word) {
     let word = case word {

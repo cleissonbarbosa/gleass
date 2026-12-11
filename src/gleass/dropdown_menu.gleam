@@ -46,6 +46,7 @@ pub opaque type DropdownMenu(msg) {
     on_action: Option(fn(String) -> msg),
     open: Option(Bool),
     on_open_change: Option(fn(Bool) -> msg),
+    solid: Bool,
   )
 }
 
@@ -65,6 +66,7 @@ pub fn new(label: String) -> DropdownMenu(msg) {
     on_action: None,
     open: None,
     on_open_change: None,
+    solid: False,
   )
 }
 
@@ -138,6 +140,16 @@ pub fn on_open_change(
   DropdownMenu(..menu, on_open_change: Some(on_open_change))
 }
 
+/// `True`: no glass, for a visitor who asks for less transparency. The list
+/// is an opaque panel in the page's colours that bends and frosts nothing
+/// behind it, and fades in and out; the button keeps its CSS look. The keys,
+/// the roles and how it closes stay the same, and it can change while the
+/// list is open without losing the highlighted item or the focus. Default
+/// `False`.
+pub fn solid(menu: DropdownMenu(msg), solid: Bool) -> DropdownMenu(msg) {
+  DropdownMenu(..menu, solid:)
+}
+
 const trigger =
   "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-black/10 bg-white/60 px-5 text-sm font-semibold whitespace-nowrap text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900 [&_svg]:size-4 [&_svg]:shrink-0"
 
@@ -184,7 +196,10 @@ pub fn view_on(
     Some(_) -> popup.Morph
     None -> popup.Stretch
   }
-  let glass_popup = popup.new(opening) |> popup.from(dropdown.from)
+  let glass_popup =
+    popup.new(opening)
+    |> popup.from(dropdown.from)
+    |> popup.solid(dropdown.solid)
   let glass_popup = case dropdown.tempo {
     Some(tempo) -> popup.tempo(glass_popup, tempo)
     None -> glass_popup
@@ -233,7 +248,7 @@ pub fn view_on(
           html.div(
             [attribute("data-glass-list", ""), attribute.class("flex flex-col")],
             // Each item's place in the queue.
-            menu.render(items, True),
+            menu.render(items, True, dropdown.solid),
           ),
         ]),
       ),

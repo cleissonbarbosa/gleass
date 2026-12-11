@@ -1,4 +1,4 @@
-// One observer for the whole page: glass layers, badges, lenses, controls, fields, slides, popups, accordions, searches, toasters, date reels, carousels, slides that pull the page, swaps and reveals come and go with whatever
+// One observer for the whole page: glass layers, badges, lenses, controls, fields, file pickers, slides, popups, accordions, searches, toasters, date reels, carousels, slides that pull the page, swaps and reveals come and go with whatever
 // renders them (Lustre, plain HTML), and this brings each up to date, in the order that keeps a
 // frame right: swaps first (a still face must not start its animation), then reveals (their
 // widths), then the glass (which measures its host).
@@ -7,6 +7,7 @@ import { ACCORDION_ATTRIBUTES, ACCORDION_CSS, accordionsIn, listenAccordions, sy
 import { CAROUSEL_ATTRIBUTES, CAROUSEL_CSS, carouselAround, carouselsIn, syncCarousel } from './carousel'
 import { DATE_REEL_ATTRIBUTES, DATE_REEL_CSS, dateReelAround, dateReelsIn, syncDateReel } from './date-reel'
 import { CONTROL_ATTRIBUTES, CONTROL_CSS, controlsIn, syncControl, wakeControl } from './controls'
+import { FILES_ATTRIBUTES, filesIn, listenFiles, syncFiles, syncPreview, wakeFiles } from './files'
 import { FIT_CSS, fitsIn, syncFit } from './fit'
 import { GROUP_CSS, listenGroups } from './group'
 import { INPUT_ATTRIBUTES, INPUT_CSS, inputsIn, listenInputs, syncError, syncInput, wakeInput } from './input'
@@ -79,6 +80,7 @@ export function startGlass() {
   injectGlassStyles()
   cancelOnCommandPeriod()
   listenInputs()
+  listenFiles()
   listenGroups()
   listenAccordions()
   const root = document.documentElement
@@ -117,6 +119,11 @@ export function startGlass() {
   const pulls = new Set<HTMLElement>()
   pullsIn(root, pulls)
   for (const p of pulls) syncPull(p)
+  const pickers = new Set<HTMLElement>()
+  const previews = new Set<HTMLImageElement>()
+  filesIn(root, pickers, previews)
+  for (const p of pickers) syncFiles(p)
+  for (const i of previews) syncPreview(i)
   new MutationObserver((records) => {
     swapMutations(records)
     const reveals = new Set<HTMLElement>()
@@ -131,6 +138,8 @@ export function startGlass() {
     const reels = new Set<HTMLElement>()
     const carousels = new Set<HTMLElement>()
     const pulls = new Set<HTMLElement>()
+    const pickers = new Set<HTMLElement>()
+    const previews = new Set<HTMLImageElement>()
     for (const r of records) {
       if (r.type === 'attributes') {
         if (r.target instanceof HTMLCanvasElement) canvases.add(r.target)
@@ -138,6 +147,7 @@ export function startGlass() {
           reveals.add(r.target)
           wakeControl(r.target)
           wakeInput(r.target, r.attributeName)
+          wakeFiles(r.target, r.attributeName)
           wakeSlide(r.target)
           wakePopup(r.target)
           wakeAccordion(r.target)
@@ -161,6 +171,7 @@ export function startGlass() {
         dateReelsIn(n, reels)
         carouselsIn(n, carousels)
         pullsIn(n, pulls)
+        filesIn(n, pickers, previews)
       }
       searchAround(r.target, searches)
       toasterAround(r.target, toasters)
@@ -184,10 +195,12 @@ export function startGlass() {
     for (const d of reels) syncDateReel(d)
     for (const c of carousels) syncCarousel(c)
     for (const p of pulls) syncPull(p)
+    for (const p of pickers) syncFiles(p)
+    for (const i of previews) syncPreview(i)
   }).observe(root, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES],
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES, ...FILES_ATTRIBUTES],
   })
 }

@@ -7,6 +7,10 @@
 //     ui-input > input
 //     span (spacer), button[data-glass-drop]  the droplet and its cross
 //
+//   div[data-glass-input]                     gleass/textarea's host: the same shake and errors,
+//     canvas                                  no droplet
+//     ui-textarea > textarea
+//
 // The droplet pinches off while there is text to clear, as UI SDK's own state says, and the host
 // carries `data-glass-out` meanwhile: the spacer and the cross follow it in CSS.
 //
@@ -72,7 +76,11 @@ function now(animation: Animation) {
   return animation
 }
 
-const inputOf = (host: Element) => host.querySelector<HTMLInputElement>('input')
+/** A field's own control: a text field's input, or a text area. */
+type Control = HTMLInputElement | HTMLTextAreaElement
+const isControl = (el: unknown): el is Control => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+
+const inputOf = (host: Element) => host.querySelector<Control>('input, textarea')
 const uiInputOf = (host: Element) =>
   host.querySelector('ui-input') as (HTMLElement & { api?: { clear(o?: object): boolean; focus(): void } }) | null
 
@@ -114,7 +122,7 @@ export function inputsIn(node: Node, hosts: Set<HTMLElement>, errors: Set<HTMLEl
 /** An attribute changed on `el`: UI SDK's state of a field, an input's validity, an error's. */
 export function wakeInput(el: Element, attribute: string | null) {
   if (el.matches(HOST)) syncInput(el as HTMLElement)
-  else if (attribute === 'aria-invalid' && el instanceof HTMLInputElement) {
+  else if (attribute === 'aria-invalid' && isControl(el)) {
     const host = el.closest<HTMLElement>(HOST)
     const is = el.getAttribute('aria-invalid') === 'true'
     if (host && is && !invalidWas.get(el)) shake(host)
@@ -193,7 +201,7 @@ function carrierChanged(error: HTMLElement) {
 // A failed submit (the control's `invalid`) brings the pill in at once, on the same frame as the
 // field's shake, when this message is the one for what is wrong (its `match`, read off the
 // control's own validity); also when the pill showed already, or had gone.
-function failed(control: HTMLInputElement) {
+function failed(control: Control) {
   const field = control.closest('[data-slot="field"]')
   if (!field) return
   for (const error of field.querySelectorAll<HTMLElement>(ERROR)) {
@@ -298,7 +306,7 @@ export function listenInputs() {
     'invalid',
     (event) => {
       const control = event.target
-      if (!(control instanceof HTMLInputElement)) return
+      if (!isControl(control)) return
       const host = control.closest<HTMLElement>(HOST)
       if (host) shake(host)
       failed(control)

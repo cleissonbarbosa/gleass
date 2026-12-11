@@ -32,6 +32,7 @@ pub opaque type Card {
     base_dark_tint: Float,
     base_blur: Float,
     live: Bool,
+    solid: Bool,
     optics: List(Optic),
     class: String,
   )
@@ -47,6 +48,7 @@ pub fn new() -> Card {
     base_dark_tint: default_dark_tint,
     base_blur: default_blur,
     live: False,
+    solid: False,
     optics: [],
     class: "",
   )
@@ -88,6 +90,14 @@ pub fn defaults(
 /// It then draws while on screen.
 pub fn live(card: Card, live: Bool) -> Card {
   Card(..card, live:)
+}
+
+/// `True`: no glass. An opaque card in the page's colours (white, or near
+/// black on a dark page) for a visitor who asks for less transparency: it
+/// bends and frosts nothing behind it. Tinted glass keeps its own `bg-*`.
+/// Default `False`.
+pub fn solid(card: Card, solid: Bool) -> Card {
+  Card(..card, solid:)
 }
 
 /// Fine-tuning of the glass, over the card's own (see `gleass/optics`). A line
@@ -184,6 +194,7 @@ fn layer(card: Card) -> glass.Layer {
   |> glass.tint(option.unwrap(card.tint, card.base_tint))
   |> glass.blur(option.unwrap(card.blur, card.base_blur))
   |> glass.live(card.live)
+  |> glass.disabled(card.solid)
   |> glass.swell(False)
   |> glass.optics(
     with_dark(card_optics, card.optics, [
@@ -263,12 +274,21 @@ fn host(card: Card) -> List(Attribute(msg)) {
     glass.host(),
     attribute("data-glass-card", ""),
     attribute.class(
-      [corners, fallback(card.material), card.class]
+      [corners, face(card), card.class]
       |> list.filter(fn(part) { part != "" })
       |> string.join(" "),
     ),
     ..look
   ]
+}
+
+// A solid card's look, for good; or the look before the glass draws.
+fn face(card: Card) -> String {
+  case card.solid, card.material {
+    True, glass.Clear ->
+      "border border-black/10 bg-white text-neutral-900 dark:border-white/15 dark:bg-neutral-800 dark:text-white"
+    _, material -> fallback(material)
+  }
 }
 
 /// The look before the glass draws (first paint, and the permanent look

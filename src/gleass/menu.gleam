@@ -24,7 +24,7 @@
 //// `button_group.menu_trigger` item): the whole group's glass grows into the
 //// menu. UI SDK owns the behaviour (keyboard, typeahead, focus, submenus, the
 //// top layer, positioning, ARIA); the glass is the kit's. Without WebGL2 it is
-//// a plain frosted list.
+//// a plain frosted list; with `solid(True)`, an opaque one.
 
 import gleam/dynamic/decode
 import gleam/int
@@ -187,15 +187,20 @@ pub const surface =
   "min-w-44 rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
 
 /// The items, each in its place in the queue when `queue` (they come in one
-/// after another: GlassDropdownMenu's).
+/// after another: GlassDropdownMenu's). `solid`: their submenus are opaque
+/// cards, as the menu is.
 @internal
-pub fn render(items: List(Item(msg)), queue: Bool) -> List(Element(msg)) {
+pub fn render(
+  items: List(Item(msg)),
+  queue: Bool,
+  solid: Bool,
+) -> List(Element(msg)) {
   list.index_map(items, fn(item, i) {
     let place = case queue {
       True -> [attribute.style("--glass-i", int.to_string(i))]
       False -> []
     }
-    render_one(item, place, queue)
+    render_one(item, place, queue, solid)
   })
 }
 
@@ -203,6 +208,7 @@ fn render_one(
   item: Item(msg),
   place: List(Attribute(msg)),
   queue: Bool,
+  solid: Bool,
 ) -> Element(msg) {
   case item {
     Action(
@@ -321,7 +327,7 @@ fn render_one(
             ],
             [html.text(label)],
           ),
-          ..list.map(items, render_one(_, [], False))
+          ..list.map(items, render_one(_, [], False, solid))
         ],
       )
     Separator ->
@@ -355,6 +361,7 @@ fn render_one(
         // The glass of the menu it lies beside, not a card's own. (Never a
         // scroll box: the glass is drawn a little past the card's own box.)
         popup.surface_card()
+          |> card.solid(solid)
           |> card.class(
             surface
             <> " overflow-visible! origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[ending-style]:duration-100 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 motion-reduce:scale-100! data-[glass-tone=dark]:[&_[data-destructive]]:text-red-400",
@@ -370,7 +377,12 @@ fn render_one(
               attribute("side-offset", "14"),
               attribute("align-offset", "-6"),
             ],
-            [html.div([attribute.class("flex flex-col")], render(items, False))],
+            [
+              html.div(
+                [attribute.class("flex flex-col")],
+                render(items, False, solid),
+              ),
+            ],
           ),
       ])
   }
@@ -432,6 +444,7 @@ pub opaque type Menu(msg) {
     on_action: Option(fn(String) -> msg),
     open: Option(Bool),
     on_open_change: Option(fn(Bool) -> msg),
+    solid: Bool,
   )
 }
 
@@ -450,6 +463,7 @@ pub fn new(label: List(Element(msg))) -> Menu(msg) {
     on_action: None,
     open: None,
     on_open_change: None,
+    solid: False,
   )
 }
 
@@ -511,6 +525,16 @@ pub fn on_open_change(
   Menu(..menu, on_open_change: Some(on_open_change))
 }
 
+/// `True`: no glass, for a visitor who asks for less transparency. The menu
+/// and every submenu are opaque panels in the page's colours that bend and
+/// frost nothing behind them, and fade in and out; the button keeps its CSS
+/// look. The keys, the roles and how it closes stay the same, and it can
+/// change while the menu is open without losing the highlighted item or the
+/// focus. Default `False`.
+pub fn solid(menu: Menu(msg), solid: Bool) -> Menu(msg) {
+  Menu(..menu, solid:)
+}
+
 /// The classes of a glass button that opens a popup (Select's button).
 @internal
 pub const trigger =
@@ -556,6 +580,7 @@ pub fn view_on(
     Some(tempo) -> popup.new(popup.Grow) |> popup.tempo(tempo)
     None -> popup.new(popup.Grow)
   }
+  let glass_popup = popup.solid(glass_popup, menu.solid)
   element.element(
     "ui-menu",
     list.flatten([
@@ -579,7 +604,7 @@ pub fn view_on(
           // (A submenu inside is a surface of its own, not this menu's.)
           html.div(
             [attribute("data-glass-list", ""), attribute.class("flex flex-col")],
-            render(items, False),
+            render(items, False, menu.solid),
           ),
         ]),
       ),

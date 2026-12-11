@@ -45,14 +45,14 @@ const AI_GUIDE = 'ai'
 const NAV = [
   ['Foundations', ['gleass', 'glass', 'optics']],
   ['Actions', ['button', 'action_button', 'button_group', 'slide_to_confirm']],
-  ['Inputs', ['switch', 'checkbox', 'range_slider', 'input', 'field', 'select', 'date_reel']],
-  ['Surfaces', ['card', 'badge', 'tabs', 'accordion', 'carousel']],
+  ['Inputs', ['switch', 'checkbox', 'range_slider', 'input', 'textarea', 'field', 'file_picker', 'select', 'date_reel']],
+  ['Surfaces', ['card', 'badge', 'tabs', 'tab_panels', 'accordion', 'carousel']],
   ['Overlays', ['dialog', 'popover', 'dropdown_menu', 'menu', 'popup', 'toast']],
   ['Page', ['search', 'sweep']],
 ]
 
 /** Titles that the module's name doesn't spell. */
-const TITLES = { gleass: 'Setup', glass: 'Glass layer', date_reel: 'Date reel', range_slider: 'Range slider' }
+const TITLES = { gleass: 'Setup', glass: 'Glass layer', date_reel: 'Date reel', range_slider: 'Range slider', tab_panels: 'Tab panels', file_picker: 'File picker' }
 
 const STAGES = { backdrop: 'Backdrop', plain: 'Plain', dark: 'Dark', bare: 'Bare' }
 

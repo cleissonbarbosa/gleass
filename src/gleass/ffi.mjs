@@ -9,6 +9,9 @@ import "@ui-sdk/web/checkbox"
 import "@ui-sdk/web/slider"
 import "@ui-sdk/web/field"
 import "@ui-sdk/web/input"
+import "@ui-sdk/web/textarea"
+import { formatFileSize } from "@ui-sdk/web/file-input"
+import "@ui-sdk/web/tabs"
 import "@ui-sdk/web/select"
 import "@ui-sdk/web/menu"
 import "@ui-sdk/web/popover"
@@ -20,7 +23,7 @@ import "@ui-sdk/web/date-input"
 import "@ui-sdk/web/time-input"
 import "@ui-sdk/web/carousel"
 import { toast } from "@ui-sdk/web"
-import { beginSweep, followGlass, landSweep, letGoSweep, lightGlass, setGlassTempo, startGlass, useToaster, warmSweepAt } from "./glass_core.mjs"
+import { beginSweep, fileKey, followGlass, landSweep, letGoSweep, lightGlass, setGlassTempo, startGlass, useToaster, warmSweepAt } from "./glass_core.mjs"
 
 export function register() {
   // The toasters on the page show the queue `toast()` adds to: hand it to the glass.
@@ -98,4 +101,35 @@ export function let_go_sweep(name) {
 
 export function warm_sweep(selector, from) {
   warmSweepAt(selector, from)
+}
+
+// ── files (gleass/file_picker) ──────────────────────────────────────────────
+
+export function is_file(value) {
+  return typeof File !== "undefined" && value instanceof File
+}
+
+export function identity(value) {
+  return value
+}
+
+export function file_name(file) {
+  return file.name
+}
+
+export function file_size(file) {
+  return file.size
+}
+
+export function file_type(file) {
+  return file.type
+}
+
+export function file_size_label(file) {
+  return formatFileSize(file.size)
+}
+
+/** The key the page knows this file by, the same for as long as the file lives. */
+export function file_key(file) {
+  return fileKey(file)
 }

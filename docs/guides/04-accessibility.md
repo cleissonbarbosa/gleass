@@ -16,9 +16,10 @@ What only your app knows, you say:
 
 - **Icon-only controls need a name.** Give an icon button an `aria_label`, a
   button group's icon item an `item_label`, a menu's trigger an `aria_label`.
-- **Every control has a label.** Switches, checkboxes, sliders, selects and
-  tabs take theirs in `new`. A field ties its label, description and errors to
-  its input.
+- **Every control has a label.** Switches, checkboxes, sliders, selects,
+  tabs and tab panels take theirs in `new`. A field ties its label,
+  description and errors to its input, its text area or its file picker's
+  button.
 - **Messages your app shows go through the components.** An input's error is
   read out with the input, and a toast is announced.
 
@@ -33,6 +34,25 @@ With `prefers-reduced-motion: reduce`:
 - the page sweep doesn't play: the page just changes.
 
 Nothing else needs to be done in your app.
+
+## Less transparency
+
+Glass is see-through by design: over a busy page, a popup's text can be hard
+to read. A select, a menu, a dropdown menu and a popover each take
+`solid(True)`, which makes them opaque panels in the page's own colours that
+bend nothing behind them. Their keys, roles and dismissal are the same, and the
+mode can change while one is open: the highlighted item and the focus stay
+where they were. Tie it to a setting of your app, or to what the reader's
+system asks for:
+
+```gleam
+menu.new([html.text("Settings")])
+|> menu.solid(model.prefers_less_transparency)
+|> menu.view(items)
+```
+
+(`@media (prefers-reduced-transparency: reduce)` says what the system asks
+for, where the browser supports it.)
 
 ## Without WebGL2
 

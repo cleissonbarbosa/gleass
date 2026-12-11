@@ -92,14 +92,17 @@ Each module's documentation shows its use.
 | `gleass/card` | A card the page frosts behind | GlassCard |
 | `gleass/badge` | A small tinted drop with text flowing through it | GlassBadge |
 | `gleass/tabs` | A segmented control whose selection is a lens | GlassTabs, GlassLens |
+| `gleass/tab_panels` | Tabs under the same lens, each showing its panel (WAI-ARIA tabs) | GlassTabs, GlassLens |
 | `gleass/dialog` | A pane over the dimmed page, and the alert dialog | GlassDialog |
 | `gleass/switch` | An on/off switch whose knob is a lens | Switch |
 | `gleass/checkbox` | A checkbox under a cap of glass | Checkbox |
 | `gleass/range_slider` | A slider whose thumb is a lens | RangeSlider |
 | `gleass/input`, `gleass/field` | A text field whose clear button is a droplet, with its label, description and errors | GlassInput |
+| `gleass/textarea` | A text area for more than one line, in the field's glass | GlassInput |
+| `gleass/file_picker` | A glass button that opens the file chooser, a drop zone, and the chosen files | (UI SDK's File Input) |
 | `gleass/action_button` | A button for one async action, its arrow a separate droplet | GlassActionButton |
 | `gleass/slide_to_confirm` | A track to slide across to confirm | GlassSlideToConfirm |
-| `gleass/popup` | The gooey popup the next four are made of | GlassPopup |
+| `gleass/popup` | The gooey popup the next four are made of; `solid(True)` makes any of them opaque | GlassPopup |
 | `gleass/select` | A select whose list swells out of its button | GlassSelect |
 | `gleass/dropdown_menu` | A menu of actions on its control | GlassDropdownMenu |
 | `gleass/popover` | A surface its button unfolds into | GlassPopover |

@@ -30,6 +30,11 @@
 //// it lands; `data-glass-pick` gives that light to any other control inside.
 //// Without WebGL2 the surface is a plain frosted panel and the control keeps
 //// its CSS look.
+////
+//// `solid(True)` leaves the glass out altogether, for an app whose visitor
+//// asks for less transparency: the surface is opaque, in the page's colours,
+//// and nothing behind it is bent or frosted. It can change while the popup is
+//// open: the popup stays open, on the same item, with the focus where it was.
 
 import gleam/float
 import gleam/int
@@ -124,12 +129,13 @@ pub opaque type Popup {
     from: From,
     match_width: Bool,
     tempo: Option(glass.Tempo),
+    solid: Bool,
   )
 }
 
 /// A popup that opens this way, coming in from the top.
 pub fn new(opening: Opening) -> Popup {
-  Popup(opening:, from: FromTop, match_width: False, tempo: None)
+  Popup(opening:, from: FromTop, match_width: False, tempo: None, solid: False)
 }
 
 /// Which way a morphing surface comes into place.
@@ -148,10 +154,18 @@ pub fn tempo(popup: Popup, tempo: glass.Tempo) -> Popup {
   Popup(..popup, tempo: Some(tempo))
 }
 
+/// `True`: no glass. The surface is an opaque panel in the page's colours
+/// (white, or near black on a dark page) that bends and frosts nothing behind
+/// it, and the control keeps its CSS look; the popup opens and closes with a
+/// short fade. Roles, keys and dismissal stay as they are. Default `False`.
+pub fn solid(popup: Popup, solid: Bool) -> Popup {
+  Popup(..popup, solid:)
+}
+
 /// What the popup's root (the element around its control and its content:
 /// `ui-select`, `ui-menu`, `ui-popover`) carries: the control and the surface
-/// inside it are one popup. Changing the opening, the side or the width makes
-/// the popup again; the tempo changes at once.
+/// inside it are one popup. Changing the opening, the side, the width or
+/// `solid` makes the popup again; the tempo changes at once.
 pub fn root(popup: Popup) -> List(Attribute(msg)) {
   list.flatten([
     [
@@ -174,6 +188,10 @@ pub fn root(popup: Popup) -> List(Attribute(msg)) {
         attribute("data-glass-popup-tempo", glass.tempo_name(tempo)),
       ]
       None -> []
+    },
+    case popup.solid {
+      True -> [attribute("data-glass-popup-solid", "")]
+      False -> []
     },
   ])
 }

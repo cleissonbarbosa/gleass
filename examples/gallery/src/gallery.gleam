@@ -45,6 +45,7 @@ import gleass/date_reel
 import gleass/dialog
 import gleass/dropdown_menu
 import gleass/field
+import gleass/file_picker.{type File}
 import gleass/glass
 import gleass/input
 import gleass/menu
@@ -56,7 +57,9 @@ import gleass/select
 import gleass/slide_to_confirm
 import gleass/sweep
 import gleass/switch
+import gleass/tab_panels
 import gleass/tabs
+import gleass/textarea
 import gleass/toast
 import lustre
 import lustre/attribute.{attribute}
@@ -118,6 +121,14 @@ type Model {
     sign: action_button.State,
     turned: Int,
     unlock: slide_to_confirm.State,
+    solid: Bool,
+    note: String,
+    note_sent: String,
+    item_tab: String,
+    item_note: String,
+    avatar: List(File),
+    avatar_error: String,
+    attachments: List(File),
   )
 }
 
@@ -167,6 +178,14 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       sign: action_button.Idle,
       turned: 0,
       unlock: slide_to_confirm.Idle,
+      solid: False,
+      note: "",
+      note_sent: "nada",
+      item_tab: "overview",
+      item_note: "",
+      avatar: [],
+      avatar_error: "nenhum",
+      attachments: [],
     ),
     effect.none(),
   )
@@ -227,10 +246,35 @@ type Msg {
   UnlockFinished
   PageUnlocked
   SlidesSettled(Int)
+  UserToggledSolid(Bool)
+  UserTypedNote(String)
+  UserSentNote
+  UserPickedItemTab(String)
+  UserTypedItemNote(String)
+  UserChoseAvatar(List(File))
+  PickerRejectedAvatar(List(file_picker.Rejection))
+  UserAttached(List(File))
 }
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
+    UserToggledSolid(solid) -> #(Model(..model, solid:), effect.none())
+    UserTypedNote(note) -> #(Model(..model, note:), effect.none())
+    UserSentNote -> #(
+      Model(..model, note_sent: model.note, note: ""),
+      effect.none(),
+    )
+    UserPickedItemTab(item_tab) -> #(Model(..model, item_tab:), effect.none())
+    UserTypedItemNote(item_note) -> #(Model(..model, item_note:), effect.none())
+    UserChoseAvatar(avatar) -> #(
+      Model(..model, avatar:, avatar_error: "nenhum"),
+      effect.none(),
+    )
+    PickerRejectedAvatar(rejected) -> #(
+      Model(..model, avatar_error: rejection_text(rejected)),
+      effect.none(),
+    )
+    UserAttached(attachments) -> #(Model(..model, attachments:), effect.none())
     UserPressedGlass -> #(
       Model(..model, presses: model.presses + 1, last: "vidro claro"),
       effect.none(),
@@ -458,6 +502,8 @@ fn view(model: Model) -> Element(Msg) {
         reel_stage(model),
         carousel_stage(model),
         sweep_stage(model),
+        heading("Fase 6 · Textarea, Tab panels e File picker"),
+        forms_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -1003,6 +1049,37 @@ fn popups_stage(model: Model) -> Element(Msg) {
             menu.item("remove", "Apagar") |> menu.destructive,
           ]),
         ]),
+        html.div([attribute.id("demo-menu-solid")], [
+          menu.new([html.text("Ajustes")])
+          |> menu.solid(model.solid)
+          |> menu.on_action(UserChose)
+          |> menu.view([
+            menu.checkbox(
+              "solid",
+              "Menus opacos",
+              checked: model.solid,
+              on_change: UserToggledSolid,
+            ),
+            menu.separator(),
+            menu.item("account", "Conta"),
+            menu.item("privacy", "Privacidade"),
+            menu.sub("Aparência", [
+              menu.item("light", "Clara"),
+              menu.item("dark", "Escura"),
+            ]),
+          ]),
+        ]),
+        html.div([attribute.id("demo-select-solid")], [
+          select.new("Função opaca", [
+            select.option("admin", "Administrador"),
+            select.option("editor", "Editor"),
+          ])
+          |> select.solid(True)
+          |> select.placeholder("Escolha")
+          |> select.value(model.role)
+          |> select.on_change(UserPickedRole)
+          |> select.view,
+        ]),
       ],
     ),
     html.div(
@@ -1078,7 +1155,9 @@ fn popups_stage(model: Model) -> Element(Msg) {
           <> " · lembrete: "
           <> model.reminded
           <> " · grupo: "
-          <> model.pressed,
+          <> model.pressed
+          <> " · opaco: "
+          <> bool_text(model.solid),
         ),
       ],
     ),
@@ -1810,4 +1889,172 @@ fn sweep_stage(model: Model) -> Element(Msg) {
         ]),
     ],
   )
+}
+
+// ── Fase 6 ───────────────────────────────────────────────────────────────────
+
+fn rejection_text(rejected: List(file_picker.Rejection)) -> String {
+  rejected
+  |> list.map(fn(rejection) {
+    file_picker.file_name(rejection.file)
+    <> " ("
+    <> rejection.reasons
+    |> list.map(fn(reason) {
+      case reason {
+        file_picker.NotAccepted -> "tipo"
+        file_picker.TooLarge -> "grande"
+        file_picker.TooSmall -> "pequeno"
+        file_picker.TooMany -> "demais"
+        file_picker.Other(other) -> other
+      }
+    })
+    |> string.join(", ")
+    <> ")"
+  })
+  |> string.join("; ")
+}
+
+fn forms_stage(model: Model) -> Element(Msg) {
+  html.section([attribute.class("flex flex-col items-center gap-8")], [
+    html.form(
+      [
+        attribute.id("note-form"),
+        attribute.class("flex w-full max-w-md flex-col items-start gap-3"),
+        event.on_submit(fn(_) { UserSentNote }),
+      ],
+      [
+        field.view([attribute.class("flex w-full flex-col gap-1.5")], [
+          field.label([attribute.class("px-1 text-[13px] font-medium")], [
+            html.text("O que pode melhorar?"),
+          ]),
+          textarea.new()
+            |> textarea.value(model.note)
+            |> textarea.on_change(UserTypedNote)
+            |> textarea.class("w-full")
+            |> textarea.view([
+              attribute.id("glass-textarea"),
+              attribute.rows(3),
+              attribute.required(True),
+              attribute("minlength", "10"),
+            ]),
+          input.error(input.ValueMissing, "Escreva uma nota."),
+          input.error(input.TooShort, "Mais algumas palavras."),
+        ]),
+        html.button(
+          [
+            attribute.id("note-submit"),
+            attribute.type_("submit"),
+            attribute.class("rounded-full bg-white px-4 py-2 text-sm shadow"),
+          ],
+          [html.text("Enviar")],
+        ),
+      ],
+    ),
+    html.div(
+      [attribute.id("demo-tab-panels"), attribute.class("w-full max-w-lg")],
+      [
+        tab_panels.new("O Pomar de Vidro", [
+          tab_panels.tab("overview", "Resumo", [
+            html.p([attribute.class("text-sm")], [
+              html.text("Inês Varela · 2019 · Estante 4B"),
+            ]),
+          ]),
+          tab_panels.tab("notes", "Notas", [
+            textarea.new()
+            |> textarea.value(model.item_note)
+            |> textarea.on_change(UserTypedItemNote)
+            |> textarea.class("w-full")
+            |> textarea.view([
+              attribute.id("item-note"),
+              attribute.aria_label("Suas notas"),
+              attribute.rows(3),
+            ]),
+          ]),
+          tab_panels.tab("loans", "Empréstimos", []) |> tab_panels.disabled,
+          tab_panels.tab("history", "Histórico", [
+            html.p([attribute.class("text-sm")], [html.text("Nenhum ainda.")]),
+          ]),
+        ])
+        |> tab_panels.value(model.item_tab)
+        |> tab_panels.on_change(UserPickedItemTab)
+        |> tab_panels.view,
+      ],
+    ),
+    html.div(
+      [
+        attribute.id("demo-file-picker"),
+        attribute.class("flex w-full max-w-md items-start gap-4"),
+      ],
+      [
+        case model.avatar {
+          [image, ..] ->
+            file_picker.preview(image, [
+              attribute.id("avatar-preview"),
+              attribute.class("size-14 rounded-full object-cover"),
+            ])
+          [] ->
+            html.div([attribute.class("size-14 rounded-full bg-black/10")], [])
+        },
+        field.view(
+          [
+            attribute.class("flex min-w-0 flex-1 flex-col items-start gap-1.5"),
+            field.invalid(model.avatar_error != "nenhum"),
+          ],
+          [
+            field.label([attribute.class("px-1 text-[13px] font-medium")], [
+              html.text("Foto de perfil"),
+            ]),
+            file_picker.new("Escolher imagem")
+              |> file_picker.accept(["image/png", "image/jpeg"])
+              |> file_picker.max_size(2_000_000)
+              |> file_picker.files(model.avatar)
+              |> file_picker.on_change(UserChoseAvatar)
+              |> file_picker.on_reject(PickerRejectedAvatar)
+              |> file_picker.remove_label(fn(name) { "Remover " <> name })
+              |> file_picker.class("w-full")
+              |> file_picker.view([]),
+            input.error(input.Own, "Arquivo recusado: " <> model.avatar_error),
+          ],
+        ),
+      ],
+    ),
+    html.div(
+      [attribute.id("demo-file-drop"), attribute.class("w-full max-w-md")],
+      [
+        file_picker.new("Escolher arquivos")
+        |> file_picker.multiple(True)
+        |> file_picker.max_files(3)
+        |> file_picker.files(model.attachments)
+        |> file_picker.on_change(UserAttached)
+        |> file_picker.previews(True)
+        |> file_picker.drop_zone([
+          html.p([attribute.class("text-sm font-semibold")], [
+            html.text("Solte arquivos aqui"),
+          ]),
+        ])
+        |> file_picker.class("w-full")
+        |> file_picker.view([]),
+      ],
+    ),
+    html.p(
+      [attribute.id("forms-status"), attribute.class("font-mono text-sm")],
+      [
+        html.text(
+          "nota: "
+          <> string.replace(model.note_sent, "\n", "⏎")
+          <> " · aba: "
+          <> model.item_tab
+          <> " · foto: "
+          <> case model.avatar {
+            [image, ..] -> file_picker.file_name(image)
+            [] -> "nenhuma"
+          }
+          <> " · recusado: "
+          <> model.avatar_error
+          <> " · anexos: "
+          <> int.to_string(list.length(model.attachments)),
+        ),
+      ],
+    ),
+  ])
 }

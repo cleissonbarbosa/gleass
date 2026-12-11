@@ -30,7 +30,7 @@ Out of a button group: `view_on` with the group as the control (a
 `button_group.menu_trigger` item): the whole group's glass grows into the
 menu. UI SDK owns the behaviour (keyboard, typeahead, focus, submenus, the
 top layer, positioning, ARIA); the glass is the kit's. Without WebGL2 it is
-a plain frosted list.
+a plain frosted list; with `solid(True)`, an opaque one.
 
 ## Examples
 
@@ -73,6 +73,42 @@ fn more(model: Model) -> Element(Msg) {
         menu.item("remove", "Delete") |> menu.destructive,
       ]),
     ui.status("Chose: " <> model.chose <> " · density: " <> model.density),
+  ])
+}
+```
+
+### Glass or opaque
+
+A settings menu that turns opaque from inside itself: the open menu keeps
+its highlighted item and the keyboard's focus as it changes. An opaque
+popup bends nothing behind it, for a busy page or a reader who asks for
+less transparency.
+
+```gleam
+fn settings(model: Model) -> Element(Msg) {
+  html.div([attribute.class("flex flex-col items-center gap-4")], [
+    menu.new([html.text("Settings")])
+      |> menu.solid(model.solid)
+      |> menu.on_action(UserChose)
+      |> menu.view([
+        menu.checkbox(
+          "solid",
+          "Opaque menus",
+          checked: model.solid,
+          on_change: UserToggledSolid,
+        ),
+        menu.separator(),
+        menu.item("account", "Account…"),
+        menu.item("privacy", "Privacy…"),
+        menu.sub("Appearance", [
+          menu.item("light", "Light"),
+          menu.item("dark", "Dark"),
+        ]),
+      ]),
+    ui.status(case model.solid {
+      True -> "Menus: opaque"
+      False -> "Menus: glass"
+    }),
   ])
 }
 ```
@@ -296,6 +332,19 @@ pub fn on_open_change(
 ```
 
 The message sent when it opens or closes.
+
+#### `solid`
+
+```gleam
+pub fn solid(menu: Menu(msg), solid: Bool) -> Menu(msg)
+```
+
+`True`: no glass, for a visitor who asks for less transparency. The menu
+and every submenu are opaque panels in the page's colours that bend and
+frost nothing behind them, and fade in and out; the button keeps its CSS
+look. The keys, the roles and how it closes stay the same, and it can
+change while the menu is open without losing the highlighted item or the
+focus. Default `False`.
 
 #### `view`
 
