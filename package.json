@@ -16,9 +16,13 @@
     "build:core": "esbuild js/index.ts --bundle --format=esm --target=es2022 --outfile=src/gleass/glass_core.mjs --log-level=warning",
     "build:css": "node scripts/build-css.mjs",
     "e2e": "playwright test",
+    "e2e:docs": "playwright test -c playwright.docs.config.ts",
     "check": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && gleam format --check src test && gleam test",
     "dev": "npm run build:core && cd examples/gallery && vite",
-    "build": "npm run build:core && npm run build:css && cd examples/gallery && vite build"
+    "build": "npm run build:core && npm run build:css && cd examples/gallery && vite build",
+    "docs:gen": "node scripts/build-docs.mjs",
+    "docs:dev": "npm run build:core && cd docs && vite",
+    "docs:build": "npm run build:core && cd docs && vite build"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.13",

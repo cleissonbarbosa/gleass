@@ -3,6 +3,9 @@
 /build/
 /examples/gallery/build/
 /examples/gallery/manifest.toml
+/docs/build/
+/docs/manifest.toml
+/docs/src/gleass_docs/generated.gleam
 erl_crash.dump
 node_modules/
 dist/

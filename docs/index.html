@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gleass · Liquid glass for Lustre</title>
+    <meta
+      name="description"
+      content="gleass: liquid glass components for Gleam and Lustre, drawn by one WebGL2 engine. Live examples, guides and the API."
+    />
+    <link rel="icon" href="data:," />
+    <script>
+      // The theme before the first paint: the reader's last choice, or their system's.
+      try {
+        const kept = localStorage.getItem("gleass-docs-theme")
+        if (kept === "dark" || (!kept && matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark")
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>The gleass documentation is a Lustre app: it needs JavaScript.</noscript>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

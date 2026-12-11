@@ -7,6 +7,8 @@ import { defineConfig } from '@playwright/test'
 // GPU, Chrome draws the WebGL2 glass on the CPU (SwiftShader).
 export default defineConfig({
   testDir: 'e2e',
+  // The documentation site's tests have their own config: playwright.docs.config.ts.
+  testIgnore: 'docs.spec.ts',
   timeout: 30_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? 'github' : 'list',

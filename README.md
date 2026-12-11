@@ -2,6 +2,7 @@
 
 [![Package Version](https://img.shields.io/hexpm/v/gleass)](https://hex.pm/packages/gleass)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-ffaff3)](https://hexdocs.pm/gleass/)
+[![Docs](https://img.shields.io/badge/docs-live_examples-0ea5e9)](https://cleissonbarbosa.github.io/gleass/)
 
 Liquid glass for [Lustre](https://hexdocs.pm/lustre/). gleass is a port of
 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass), a
@@ -122,6 +123,34 @@ A few things work differently from React.
   the message that changes the page, so the change happens behind the wave.
   `gleass/sweep` and `gleass/action_button` show how.
 
+## Documentation
+
+**[cleissonbarbosa.github.io/gleass](https://cleissonbarbosa.github.io/gleass/)**
+has a page for each component. Each page has live examples, the Gleam code that
+runs them, and the component's API, with guides on setup, styling, state and
+effects, and accessibility. The API reference is also on
+[HexDocs](https://hexdocs.pm/gleass/).
+
+The site is a Lustre app in `docs/`, built from the package itself:
+
+- **The API reference** comes from `gleam export package-interface`.
+- **The examples** come from `docs/src/gleass_docs/demo/`. Each public function
+  there is an example, and its doc comment gives the title and the
+  description. The code shown is the code that runs.
+- **The guides** come from `docs/guides/`.
+
+`scripts/build-docs.mjs` writes all of it into one generated Gleam module, and
+fails if a public module has no page.
+
+```sh
+npm run docs:dev     # http://localhost:5299/gleass/
+npm run docs:build   # docs/dist
+npm run e2e:docs     # Playwright, on the built site
+```
+
+`.github/workflows/pages.yml` deploys it to GitHub Pages on every push to
+`main` that changes it.
+
 ## The gallery
 
 `examples/gallery` shows every component, with its model, in one Lustre app:
@@ -160,6 +189,7 @@ waited for the GPU: the shaders link in parallel, and nothing is read back.
 npm install
 npm run check   # TypeScript, gleam format, unit tests
 npm run e2e     # Playwright, on the built gallery
+npm run e2e:docs  # Playwright, on the built documentation site
 npm run build   # glass_core.mjs, priv/static/gleass.css, the gallery
 ```
 

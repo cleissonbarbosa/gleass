@@ -1,0 +1,122 @@
+# Builds the documentation site (docs/) and deploys it to GitHub Pages, at
+# https://cleissonbarbosa.github.io/gleass/. A pull request builds and tests it
+# without deploying.
+#
+# The site is generated from the package itself: the API reference from
+# `gleam export package-interface`, the examples from docs/src/gleass_docs/demo/
+# (the code shown is the code that runs), the guides from docs/guides/.
+#
+# Once, in the repository's settings: Pages, then Source, "GitHub Actions".
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "src/**"
+      - "js/**"
+      - "vendor/**"
+      - "css/**"
+      - "scripts/build-docs.mjs"
+      - "e2e/docs.spec.ts"
+      - "playwright.docs.config.ts"
+      - "gleam.toml"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "src/**"
+      - "js/**"
+      - "vendor/**"
+      - "css/**"
+      - "scripts/build-docs.mjs"
+      - "e2e/docs.spec.ts"
+      - "playwright.docs.config.ts"
+      - "gleam.toml"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits for the one in progress.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GLEAM_VERSION: "1.19.2"
+  NODE_VERSION: "22"
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read # configure-pages reads the site's settings
+    steps:
+      - uses: actions/checkout@v7
+
+      # JavaScript only: Gleam needs no Erlang here.
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # Where Pages serves the site from: /gleass/, or / on a custom domain.
+      - id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      # A pull request isn't deployed: it is built for the usual /gleass/.
+      - name: The site's path
+        run: echo "DOCS_BASE=${{ github.event_name == 'pull_request' && '/gleass' || steps.pages.outputs.base_path }}/" >> "$GITHUB_ENV"
+
+      - name: Format of the docs app
+        run: gleam format --check docs/src
+
+      # Builds the site into docs/dist, then tests it as it ships, in the Chrome
+      # the runner comes with (see playwright.docs.config.ts).
+      - name: Build and test the site
+        run: npm run e2e:docs
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: docs/dist
+
+  deploy:
+    name: Deploy
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

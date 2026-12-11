@@ -4,6 +4,7 @@ description = "Liquid glass for Lustre: a port of the liquid-glass React kit, dr
 licences = ["GPL-3.0-only"]
 repository = { type = "github", user = "cleissonbarbosa", repo = "gleass" }
 links = [
+  { title = "Live examples", href = "https://cleissonbarbosa.github.io/gleass/" },
   { title = "The original kit (React)", href = "https://github.com/bilalgursen/liquid-glass" },
   { title = "UI SDK", href = "https://ui-sdk.dev" },
 ]

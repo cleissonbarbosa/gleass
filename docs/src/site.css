@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+/* The kit's classes live in its Gleam files: Tailwind has to read them too. */
+@source "../../src/gleass";
+
+/* The kit's dark looks follow a `dark` class (on <html>, or on a dark demo's stage). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-padding-top: 4.5rem;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-sky-500;
+  }
+}
+
+/*
+ * The site's own classes are outside any cascade layer. The kit's injected CSS (gleass.register)
+ * goes first in <head> and declares `@layer components` before Tailwind declares its order, which
+ * puts `components` below `base`: rules there would lose to Tailwind's reset.
+ */
+/* The frame */
+.site-header {
+  @apply sticky top-0 z-30 border-b border-black/5 bg-white/85 backdrop-blur-md dark:border-white/10 dark:bg-neutral-950/85;
+}
+.header-link {
+  @apply inline-flex items-center rounded-md px-2.5 py-1.5 opacity-75 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10;
+}
+.header-link-wide {
+  @apply hidden sm:inline-flex;
+}
+.icon-button {
+  @apply inline-flex size-9 shrink-0 items-center justify-center rounded-md opacity-80 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10;
+}
+.icon-button svg {
+  @apply size-5;
+}
+/* After .icon-button: its own display wins over the button's. */
+.menu-button {
+  @apply lg:hidden;
+}
+.site-nav {
+  @apply sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto py-10 pr-2 lg:block;
+}
+.site-nav-open {
+  @apply fixed inset-x-0 top-14 bottom-0 z-40 block w-auto bg-white px-6 dark:bg-neutral-950;
+}
+.nav-title {
+  @apply mb-2 text-xs font-semibold tracking-wider uppercase opacity-50;
+}
+.nav-link {
+  @apply block rounded-md px-2 py-1 text-sm opacity-75 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10;
+}
+.nav-link-current {
+  @apply bg-black/5 font-medium opacity-100 dark:bg-white/10;
+}
+.site-footer {
+  @apply mt-16 border-t border-black/5 opacity-75 dark:border-white/10;
+}
+
+/* Pages */
+.eyebrow {
+  @apply font-mono text-sm text-sky-700 dark:text-sky-400;
+}
+.page-title {
+  @apply mt-1 mb-6 text-3xl font-semibold tracking-tight sm:text-4xl;
+}
+.section-title {
+  @apply border-b border-black/10 pb-2 text-2xl font-semibold tracking-tight dark:border-white/10;
+}
+.hero {
+  @apply relative isolate overflow-hidden rounded-3xl border border-black/10 bg-white dark:border-white/10 dark:bg-neutral-900;
+}
+.feature {
+  @apply rounded-2xl border border-black/10 p-5 dark:border-white/10;
+}
+.component-card {
+  @apply flex flex-col gap-1 rounded-xl border border-black/10 p-4 hover:bg-black/[0.03] dark:border-white/10 dark:hover:bg-white/5;
+}
+.pager {
+  @apply mt-16 grid grid-cols-2 gap-4 border-t border-black/10 pt-6 dark:border-white/10;
+}
+.pager-link {
+  @apply flex flex-col gap-0.5 rounded-xl border border-black/10 p-4 hover:bg-black/[0.03] dark:border-white/10 dark:hover:bg-white/5;
+}
+
+/* Demos */
+.demo-title {
+  @apply text-lg font-semibold;
+}
+.stage {
+  @apply relative isolate my-4 overflow-hidden rounded-2xl border;
+}
+.stage-surface {
+  @apply border-black/10 bg-white dark:border-white/10 dark:bg-neutral-900;
+}
+.stage-dark {
+  @apply border-white/10 bg-neutral-900 text-white;
+}
+.stage-body {
+  @apply relative flex min-h-56 flex-col items-center justify-center p-6 sm:p-10;
+}
+.stage-bare {
+  @apply my-4;
+}
+.grid-cell {
+  @apply relative size-10 border-t border-l border-black/10 dark:border-white/10;
+}
+/* On a chip of its own: on a backdrop, it may sit over a stripe. */
+.demo-status {
+  @apply rounded-md bg-white/85 px-2 py-0.5 font-mono text-sm text-neutral-600 dark:bg-neutral-900/85 dark:text-neutral-300;
+}
+.demo-control {
+  @apply cursor-pointer rounded-full border border-black/15 bg-white px-3 py-1.5 text-sm hover:bg-neutral-50 dark:border-white/15 dark:bg-neutral-800 dark:hover:bg-neutral-700;
+}
+
+/* The API */
+.api-item {
+  @apply flex flex-col gap-2 border-t border-black/5 pt-5 dark:border-white/10;
+}
+.api-name {
+  @apply font-mono text-base font-semibold;
+}
+.api-signature .code-block {
+  @apply my-0;
+}
+
+/* Code */
+.code-block {
+  @apply relative my-4 rounded-xl bg-neutral-950 text-[13px] leading-relaxed text-neutral-100 ring-1 ring-black/5 dark:bg-black dark:ring-white/10;
+}
+.code-block pre {
+  @apply overflow-x-auto p-4 pr-16;
+}
+.demo-code .code-block pre {
+  @apply max-h-[28rem];
+}
+.code-copy {
+  @apply absolute top-2 right-2 cursor-pointer rounded-md bg-white/10 px-2 py-1 text-xs text-white/80 opacity-0 transition-opacity hover:bg-white/20 focus-visible:opacity-100;
+}
+.code-block:hover .code-copy {
+  @apply opacity-100;
+}
+@media (hover: none) {
+  .code-copy {
+    @apply opacity-100;
+  }
+}
+.t-keyword { color: #c792ea; }
+.t-string { color: #addb67; }
+.t-comment { color: #7f8c98; font-style: italic; }
+.t-number { color: #f78c6c; }
+.t-type { color: #82aaff; }
+.t-module { color: #ffcb6b; }
+.t-call { color: #7fdbca; }
+.t-label { color: #f07178; }
+.t-op { color: #89ddff; }
+.t-attr { color: #ffcb6b; }
+
+/* Generated prose: the guides, the modules' and the items' documentation */
+.prose {
+  @apply max-w-3xl leading-7;
+}
+.prose > * + * {
+  @apply mt-4;
+}
+.prose h2 {
+  @apply mt-10 text-xl font-semibold tracking-tight;
+}
+.prose h3 {
+  @apply mt-8 text-lg font-semibold;
+}
+.prose a {
+  @apply underline underline-offset-2;
+}
+.prose :not(pre) > code {
+  @apply rounded bg-black/5 px-1 py-0.5 font-mono text-[0.875em] dark:bg-white/10;
+}
+.prose ul {
+  @apply list-disc pl-6;
+}
+.prose ol {
+  @apply list-decimal pl-6;
+}
+.prose li + li {
+  @apply mt-1;
+}
+.prose blockquote {
+  @apply border-l-2 border-black/15 pl-4 opacity-80 dark:border-white/20;
+}
+.prose .table-wrap {
+  @apply overflow-x-auto;
+}
+.prose table {
+  @apply w-full text-left text-sm;
+}
+.prose th {
+  @apply border-b border-black/15 py-2 pr-4 font-semibold dark:border-white/20;
+}
+.prose td {
+  @apply border-b border-black/5 py-2 pr-4 align-top dark:border-white/10;
+}
