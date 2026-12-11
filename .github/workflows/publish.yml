@@ -1,0 +1,105 @@
+# Publishes gleass to Hex (https://hex.pm/packages/gleass) when a version tag
+# is pushed. Set `version` in gleam.toml, commit, then tag that commit:
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# The tag must name gleam.toml's version. First the package is checked: Hex
+# gets the files as they are committed, so the generated ones (glass_core.mjs,
+# the prebuilt CSS, the ported effects) must be what their builds make now.
+#
+# Needs a secret HEXPM_API_KEY, a Hex API key that can publish (hex.pm, then
+# Dashboard and Keys). The publish job runs in the `hex` environment: give it
+# required reviewers in the repository's settings to approve each release.
+name: Publish to Hex
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  GLEAM_VERSION: "1.19.2"
+  NODE_VERSION: "22"
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tag names gleam.toml's version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' gleam.toml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but gleam.toml's version is $version"
+            exit 1
+          fi
+
+      # The package is JavaScript only: Gleam needs no Erlang here.
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: TypeScript, formatting and unit tests
+        run: npm run check
+
+      - name: Build the core, the CSS and the gallery
+        run: npm run build
+
+      - name: Port the effects from vendor/ again
+        run: for script in scripts/port-glass-*.py; do python3 -I "$script"; done
+
+      - name: The generated files are the committed ones
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff --stat
+            echo "::error::Building changed committed files: run npm run build (and the port:* scripts) and commit the result"
+            exit 1
+          fi
+
+      # In the Chrome the runner comes with (see playwright.config.ts).
+      - name: End-to-end tests
+        run: npm run e2e
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: hex
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+
+      # The package and its documentation, on hexdocs.pm.
+      - run: gleam publish --yes
+        env:
+          HEXPM_API_KEY: ${{ secrets.HEXPM_API_KEY }}

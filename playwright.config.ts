@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test'
 // End-to-end tests drive the gallery as it ships (a production build, served by
 // `vite preview`) in Chrome: `npm run e2e`. They run in the Chrome installed on
 // the machine; E2E_CHANNEL=chromium runs them in Playwright's own Chromium
-// instead (`npx playwright install chromium` first).
+// instead (`npx playwright install chromium` first). On CI, where there is no
+// GPU, Chrome draws the WebGL2 glass on the CPU (SwiftShader).
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
@@ -12,6 +13,9 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4199',
     channel: process.env.E2E_CHANNEL ?? 'chrome',
+    launchOptions: {
+      args: process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
+    },
     viewport: { width: 1280, height: 900 },
     trace: 'retain-on-failure',
   },

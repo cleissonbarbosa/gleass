@@ -178,6 +178,32 @@ To follow upstream:
 2. Note the commit in `UPSTREAM.md`.
 3. Run the `port:*` scripts, then `npm run build`.
 
+## Releasing
+
+A GitHub Actions workflow (`.github/workflows/publish.yml`) publishes the
+package to Hex, with its docs on hexdocs.pm, when a version tag is pushed.
+
+1. Set `version` in `gleam.toml`, and commit.
+2. Tag that commit with the same version, and push the tag:
+
+   ```sh
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+Before it publishes, the workflow checks that:
+
+- the tag names `gleam.toml`'s version;
+- `npm run check` and the end-to-end tests pass;
+- the generated files are committed as their builds make them now. Hex gets
+  the committed `glass_core.mjs` and `gleass.css`, so an unbuilt change would
+  never reach it.
+
+The workflow needs a repository secret, `HEXPM_API_KEY`: a Hex API key that can
+publish, made on hex.pm under Dashboard, then Keys. The publish job runs in the
+`hex` environment. In the repository's settings, you can give that environment
+required reviewers, so that each release waits for your approval.
+
 ## Licence
 
 gleass is licensed under the GNU GPL v3 (`LICENSE`). It includes:
