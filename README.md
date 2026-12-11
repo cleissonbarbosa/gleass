@@ -230,7 +230,8 @@ Before it publishes, the workflow checks that:
 - `npm run check` and the end-to-end tests pass;
 - the generated files are committed as their builds make them now. Hex gets
   the committed `glass_core.mjs` and `gleass.css`, so an unbuilt change would
-  never reach it.
+  never reach it;
+- `vendor/liquid-glass` has every patch of `scripts/patch-vendor.py`.
 
 The workflow needs a repository secret, `HEXPM_API_KEY`: a Hex API key that can
 publish, made on hex.pm under Dashboard, then Keys. The publish job runs in the

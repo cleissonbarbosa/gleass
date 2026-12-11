@@ -62,15 +62,18 @@ jobs:
       - name: Build the core, the CSS and the gallery
         run: npm run build
 
-      - name: Port the effects from vendor/ again
-        run: for script in scripts/port-glass-*.py; do python3 -I "$script"; done
+      # A vendor/ that misses a patch is patched here, and so fails the next step.
+      - name: Patch vendor/, and port the effects from it again
+        run: |
+          python3 -I scripts/patch-vendor.py
+          for script in scripts/port-glass-*.py; do python3 -I "$script"; done
 
       - name: The generated files are the committed ones
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git status --short
             git diff --stat
-            echo "::error::Building changed committed files: run npm run build (and the port:* scripts) and commit the result"
+            echo "::error::Building changed committed files: run npm run patch:vendor, the port:* scripts and npm run build, and commit the result"
             exit 1
           fi
 
