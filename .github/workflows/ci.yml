@@ -1,0 +1,93 @@
+# Runs the gallery's end-to-end tests (e2e/gallery.spec.ts) on every pull
+# request and on main, as publish.yml's Check does before a release: a test
+# that fails on CI shows up here, before a version tag is pushed.
+#
+# The gallery is built from the package itself (src/, js/, vendor/, css/), so
+# a change to any of them runs it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "js/**"
+      - "vendor/**"
+      - "css/**"
+      - "priv/**"
+      - "examples/gallery/**"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "scripts/build-css.mjs"
+      - "tsconfig.json"
+      - "gleam.toml"
+      - "manifest.toml"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "js/**"
+      - "vendor/**"
+      - "css/**"
+      - "priv/**"
+      - "examples/gallery/**"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "scripts/build-css.mjs"
+      - "tsconfig.json"
+      - "gleam.toml"
+      - "manifest.toml"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the run in progress; on main, each runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GLEAM_VERSION: "1.19.2"
+  NODE_VERSION: "22"
+
+jobs:
+  gallery:
+    name: Gallery end-to-end tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # JavaScript only: Gleam needs no Erlang here.
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: false
+          gleam-version: ${{ env.GLEAM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the core, the CSS and the gallery
+        run: npm run build
+
+      # In the Chrome the runner comes with, drawing WebGL2 on the CPU: GitHub
+      # sets CI, which playwright.config.ts reads.
+      - name: End-to-end tests
+        run: npm run e2e
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
