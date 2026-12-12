@@ -353,8 +353,32 @@ function drums(page: Page, selector: string) {
   )
 }
 
+/** For each reel, the digit nearest the front right now (a counter of one column), and whether its drum is still. */
+function fronts(page: Page, selectors: string[]) {
+  return page.evaluate(
+    selectors =>
+      selectors.map(selector => {
+        let digit = ''
+        let z = -Infinity
+        let still = true
+        for (const cell of document.querySelectorAll<HTMLElement>(`${selector} .t-reel-digit`)) {
+          // A turning drum stacks its digits by z-index; a still one shows only its own.
+          if (cell.style.zIndex) still = false
+          const at = cell.style.zIndex ? Number(cell.style.zIndex) : cell.style.opacity === '1' ? 1000 : -Infinity
+          if (at > z) [z, digit] = [at, cell.textContent ?? '']
+        }
+        return { digit, still }
+      }),
+    selectors,
+  )
+}
+
 test('a counter rolls to its new number, onward or the way it went', async ({ page }) => {
   const errors = errorsOf(page)
+  // The page runs on Playwright's clock from the start (it keeps the real time until it is
+  // stopped below): the clock begins at 0, so one put in later would set the engine's springs,
+  // which have the real time, running backwards.
+  await page.clock.install()
   await open(page)
   const onward = '#demo-counter [data-glass-counter]'
   const follows = '#demo-counter-follow [data-glass-counter]'
@@ -365,37 +389,28 @@ test('a counter rolls to its new number, onward or the way it went', async ({ pa
   await expect.poll(() => drums(page, '#demo-counter-price [data-glass-counter]')).toBe('R$\u00a0139,93')
 
   // One down: the counter goes onward, through 8, 9, 0 and on, the other straight back to 6. The
-  // digit nearest the front is taken on every frame until both are still (frames are few where
-  // WebGL is drawn in software, so no one digit on the way is sure to be seen).
+  // page's clock is stopped and moved on by hand, a frame 100 ms at a time, and the digit nearest
+  // the front is read after each one, until the one that follows has landed (about 1 s; the onward
+  // one has gone most of the way round by then). On the real clock, where WebGL is drawn in
+  // software (CI), frames come up to a second apart and the click can take two to come back,
+  // while the onward digits are in front for under one: none of them was sure to be seen.
+  await page.clock.pauseAt(Date.now() + 1000)
   await page.getByRole('button', { name: 'Um a menos' }).click()
-  const seen = await page.evaluate(
-    ([a, b]) =>
-      new Promise<string[][]>(resolve => {
-        const front = (reel: Element) => {
-          let best = ''
-          let z = -Infinity
-          for (const cell of reel.querySelectorAll<HTMLElement>('.t-reel-digit')) {
-            const at = cell.style.zIndex ? Number(cell.style.zIndex) : cell.style.opacity === '1' ? 1000 : -Infinity
-            if (at > z) [z, best] = [at, cell.textContent ?? '']
-          }
-          return best
-        }
-        const still = (reel: Element) => [...reel.querySelectorAll<HTMLElement>('.t-reel-digit')].every(cell => !cell.style.zIndex)
-        const seen = [new Set<string>(), new Set<string>()]
-        const start = performance.now()
-        const frame = () => {
-          const reels = [document.querySelector(a)!, document.querySelector(b)!]
-          reels.forEach((reel, i) => seen[i].add(front(reel)))
-          const done = performance.now() - start > 300 && reels.every(still)
-          if (!done && performance.now() - start < 5000) requestAnimationFrame(frame)
-          else resolve(seen.map(s => [...s].sort()))
-        }
-        frame()
-      }),
-    [onward, follows],
-  )
-  expect(seen[0].some(digit => digit !== '6' && digit !== '7')).toBe(true)
-  expect(seen[1].every(digit => digit === '6' || digit === '7')).toBe(true)
+  const seen = [new Set<string>(), new Set<string>()]
+  let moved = false
+  for (let frame = 0; frame < 30; frame++) {
+    // Each frame callback that is waiting runs once, at the new time.
+    await page.clock.fastForward(100)
+    const reels = await fronts(page, [onward, follows])
+    reels.forEach((reel, i) => seen[i].add(reel.digit))
+    moved ||= reels.some(reel => !reel.still)
+    if (moved && reels[1].still) break
+  }
+  await page.clock.resume()
+  const [ahead, back] = seen.map(digits => [...digits].sort())
+  expect(moved).toBe(true)
+  expect(ahead.filter(digit => digit !== '6' && digit !== '7')).not.toEqual([])
+  expect(back.filter(digit => digit !== '6' && digit !== '7')).toEqual([])
 
   await expect.poll(() => drums(page, onward)).toBe('6')
   await expect.poll(() => drums(page, follows)).toBe('6')
