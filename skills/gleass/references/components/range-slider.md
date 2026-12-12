@@ -18,8 +18,9 @@ range_slider.new("Volume")
 
 UI SDK's `ui-slider` owns the behaviour: the keys (arrows, Page Up and
 Down, Home, End), the label, screen readers' gestures, the value a form
-reads. The drag is the glass's own. Without WebGL2 the slider is there,
-without its picture.
+reads. The drag is the glass's own. The value beside the label rolls to
+its new one on drums, the way it went (`gleass/counter`). Without WebGL2
+the slider is there, without its picture.
 
 ## Examples
 
@@ -210,7 +211,9 @@ An icon after the track (a loud speaker), sized to it.
 pub fn show_value(slider: RangeSlider(msg), show: Bool) -> RangeSlider(msg)
 ```
 
-Whether the value is written beside the label (default `True`).
+Whether the value is written beside the label (default `True`). Its
+digits roll to the new value on drums, up for a larger value and down for
+a smaller one, and keep turning while the thumb is dragged.
 
 #### `rest_frost`
 

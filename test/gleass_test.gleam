@@ -1,3 +1,4 @@
+import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
@@ -9,6 +10,7 @@ import gleass/button_group
 import gleass/card
 import gleass/carousel
 import gleass/checkbox
+import gleass/counter
 import gleass/date_reel
 import gleass/dialog
 import gleass/dropdown_menu
@@ -468,6 +470,21 @@ pub fn range_writes_whole_numbers_as_whole_test() {
   assert string.contains(html, " data-range-rest-frost=\"0.0\"")
   assert string.contains(html, "<ui-field-label ")
   assert string.contains(html, "<ui-slider-value ")
+}
+
+// The slider's value is on drums: they take the text UI SDK writes, which
+// stays there for screen readers, and turn the way the value went.
+pub fn range_shows_its_value_on_drums_test() {
+  let html =
+    range_slider.new("Volume")
+    |> range_slider.view([])
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    "<span aria-hidden=\"true\" class=\"t-reel\" data-glass-counter data-glass-counter-follow></span>",
+  )
+  assert string.contains(html, "<ui-slider-value class=\"sr-only\">")
 }
 
 pub fn range_without_label_or_value_writes_no_header_test() {
@@ -1466,4 +1483,80 @@ pub fn file_picker_drop_zone_is_a_glass_card_test() {
   assert string.contains(html, "Drop files here</p><ui-file-input-trigger>")
   assert string.contains(html, " disabled")
   assert string.contains(html, " aria-label=\"Remover a.txt\"")
+}
+
+// COUNTER ---------------------------------------------------------------------
+
+// The drums are js/counter.ts's to write: Lustre renders their place empty,
+// with the number for them, and the same number as text for screen readers.
+pub fn counter_writes_its_number_for_the_drums_and_screen_readers_test() {
+  let html =
+    counter.new(1234.5)
+    |> counter.locale("en-US")
+    |> counter.view([attribute.class("text-6xl")])
+    |> element.to_string
+
+  assert html
+    == "<span class=\"text-6xl\"><span aria-hidden=\"true\" class=\"t-reel\" data-glass-counter data-glass-counter-text=\"1,234.5\" data-glass-counter-value=\"1234.5\"></span><span class=\"sr-only\">1,234.5</span></span>"
+}
+
+pub fn counter_follows_the_value_only_when_asked_test() {
+  let follows =
+    counter.new(3.0)
+    |> counter.follow(True)
+    |> counter.view([])
+    |> element.to_string
+  let onward =
+    counter.new(3.0)
+    |> counter.view([])
+    |> element.to_string
+
+  assert string.contains(follows, " data-glass-counter-follow")
+  assert !string.contains(onward, "data-glass-counter-follow")
+}
+
+pub fn counter_is_written_as_intl_number_format_writes_it_test() {
+  let text = fn(counter) {
+    counter
+    |> counter.view([])
+    |> element.to_string
+  }
+
+  assert string.contains(
+    counter.new(1234.5) |> counter.locale("de-DE") |> text,
+    ">1.234,5</span>",
+  )
+  assert string.contains(
+    counter.new(8.0)
+      |> counter.locale("en-US")
+      |> counter.fraction_digits(1, 1)
+      |> text,
+    ">8.0</span>",
+  )
+  assert string.contains(
+    counter.new(0.25)
+      |> counter.locale("en-US")
+      |> counter.format("style", json.string("percent"))
+      |> text,
+    ">25%</span>",
+  )
+  // The value it shows can change on the same counter.
+  assert string.contains(
+    counter.new(1.0) |> counter.value(2.0) |> text,
+    " data-glass-counter-value=\"2.0\"",
+  )
+}
+
+// A locale or an option the browser refuses is left out: the number is still
+// written, never an error.
+pub fn counter_leaves_out_what_intl_refuses_test() {
+  let html =
+    counter.new(42.0)
+    |> counter.locale("en-US")
+    |> counter.format("style", json.string("currency"))
+    |> counter.format("currency", json.string("not a currency"))
+    |> counter.view([])
+    |> element.to_string
+
+  assert string.contains(html, ">42</span>")
 }

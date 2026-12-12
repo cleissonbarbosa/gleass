@@ -456,7 +456,7 @@ function createBend(frame: HTMLElement, viewport: HTMLElement, canvases: HTMLCan
     }
   }
   for (const canvas of canvases) {
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false })
+    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
     if (!gl) {
       free()
       return null

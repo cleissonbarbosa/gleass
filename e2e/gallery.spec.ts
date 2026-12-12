@@ -339,3 +339,87 @@ test('a drop zone takes dropped files, up to its limit', async ({ page }) => {
   await expect(status).toContainText('anexos: 2')
   await expect(root.getByRole('button', { name: 'Remove c.txt' })).toBeFocused()
 })
+
+/** The number a counter's drums show once they are still: each column's digit in front, and what lies between. */
+function drums(page: Page, selector: string) {
+  return page.locator(selector).evaluate(reel =>
+    [...reel.children]
+      .map(part => {
+        if (part.classList.contains('t-reel-sep')) return part.textContent
+        const front = [...part.querySelectorAll<HTMLElement>('.t-reel-digit')].filter(cell => cell.style.opacity === '1')
+        return front.length === 1 ? front[0].textContent : '?'
+      })
+      .join(''),
+  )
+}
+
+test('a counter rolls to its new number, onward or the way it went', async ({ page }) => {
+  const errors = errorsOf(page)
+  await open(page)
+  const onward = '#demo-counter [data-glass-counter]'
+  const follows = '#demo-counter-follow [data-glass-counter]'
+  await page.locator('#demo-counter').scrollIntoViewIfNeeded()
+  await expect.poll(() => drums(page, onward)).toBe('7')
+  await expect(page.locator('#demo-counter .sr-only')).toHaveText('7')
+  // (Intl writes a no-break space after the sign.)
+  await expect.poll(() => drums(page, '#demo-counter-price [data-glass-counter]')).toBe('R$\u00a0139,93')
+
+  // One down: the counter goes onward, through 8, 9, 0 and on, the other straight back to 6. The
+  // digit nearest the front is taken on every frame until both are still (frames are few where
+  // WebGL is drawn in software, so no one digit on the way is sure to be seen).
+  await page.getByRole('button', { name: 'Um a menos' }).click()
+  const seen = await page.evaluate(
+    ([a, b]) =>
+      new Promise<string[][]>(resolve => {
+        const front = (reel: Element) => {
+          let best = ''
+          let z = -Infinity
+          for (const cell of reel.querySelectorAll<HTMLElement>('.t-reel-digit')) {
+            const at = cell.style.zIndex ? Number(cell.style.zIndex) : cell.style.opacity === '1' ? 1000 : -Infinity
+            if (at > z) [z, best] = [at, cell.textContent ?? '']
+          }
+          return best
+        }
+        const still = (reel: Element) => [...reel.querySelectorAll<HTMLElement>('.t-reel-digit')].every(cell => !cell.style.zIndex)
+        const seen = [new Set<string>(), new Set<string>()]
+        const start = performance.now()
+        const frame = () => {
+          const reels = [document.querySelector(a)!, document.querySelector(b)!]
+          reels.forEach((reel, i) => seen[i].add(front(reel)))
+          const done = performance.now() - start > 300 && reels.every(still)
+          if (!done && performance.now() - start < 5000) requestAnimationFrame(frame)
+          else resolve(seen.map(s => [...s].sort()))
+        }
+        frame()
+      }),
+    [onward, follows],
+  )
+  expect(seen[0].some(digit => digit !== '6' && digit !== '7')).toBe(true)
+  expect(seen[1].every(digit => digit === '6' || digit === '7')).toBe(true)
+
+  await expect.poll(() => drums(page, onward)).toBe('6')
+  await expect.poll(() => drums(page, follows)).toBe('6')
+  await expect(page.locator('#demo-counter .sr-only')).toHaveText('6')
+
+  // A second column comes in, and the screen reader's text stays one number.
+  await page.getByRole('button', { name: 'Mais 25' }).click()
+  await expect.poll(() => drums(page, onward)).toBe('31')
+  await expect(page.locator('#demo-counter .sr-only')).toHaveText('31')
+  expect(errors).toEqual([])
+})
+
+test('a slider shows its value on drums, and UI SDK still writes it for screen readers', async ({ page }) => {
+  await open(page)
+  const slider = page.locator('#glass-range')
+  const reel = '#glass-range [data-glass-counter]'
+  await slider.scrollIntoViewIfNeeded()
+  await expect.poll(() => drums(page, reel)).toBe('40')
+  await expect(slider.locator('ui-slider-value')).toHaveText('40')
+
+  await slider.getByRole('slider').focus()
+  await page.keyboard.press('ArrowRight')
+
+  await expect(slider.locator('ui-slider-value')).toHaveText('41')
+  await expect.poll(() => drums(page, reel)).toBe('41')
+  await expect(page.locator('#controls-status')).toContainText('volume: 41')
+})

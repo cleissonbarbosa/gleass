@@ -1,4 +1,4 @@
-// One observer for the whole page: glass layers, badges, lenses, controls, fields, file pickers, slides, popups, accordions, searches, toasters, date reels, carousels, slides that pull the page, swaps and reveals come and go with whatever
+// One observer for the whole page: glass layers, badges, lenses, controls, fields, file pickers, slides, popups, accordions, searches, toasters, date reels, carousels, counters, slides that pull the page, swaps and reveals come and go with whatever
 // renders them (Lustre, plain HTML), and this brings each up to date, in the order that keeps a
 // frame right: swaps first (a still face must not start its animation), then reveals (their
 // widths), then the glass (which measures its host).
@@ -6,6 +6,7 @@
 import { ACCORDION_ATTRIBUTES, ACCORDION_CSS, accordionsIn, listenAccordions, syncAccordion, wakeAccordion } from './accordion'
 import { CAROUSEL_ATTRIBUTES, CAROUSEL_CSS, carouselAround, carouselsIn, syncCarousel } from './carousel'
 import { DATE_REEL_ATTRIBUTES, DATE_REEL_CSS, dateReelAround, dateReelsIn, syncDateReel } from './date-reel'
+import { COUNTER_ATTRIBUTES, COUNTER_CSS, counterChanged, counterShown, countersIn, syncCounter } from './counter'
 import { CONTROL_ATTRIBUTES, CONTROL_CSS, controlsIn, syncControl, wakeControl } from './controls'
 import { FILES_ATTRIBUTES, filesIn, listenFiles, syncFiles, syncPreview, wakeFiles } from './files'
 import { FIT_CSS, fitsIn, syncFit } from './fit'
@@ -66,7 +67,7 @@ export function injectGlassStyles() {
   if (typeof document === 'undefined' || document.querySelector('style[data-gleass]')) return
   const style = document.createElement('style')
   style.setAttribute('data-gleass', '')
-  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${ACCORDION_CSS}\n${SEARCH_CSS}\n${DATE_REEL_CSS}\n${CAROUSEL_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
+  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${ACCORDION_CSS}\n${SEARCH_CSS}\n${DATE_REEL_CSS}\n${CAROUSEL_CSS}\n${COUNTER_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
   document.head.prepend(style)
 }
 
@@ -116,6 +117,9 @@ export function startGlass() {
   const carousels = new Set<HTMLElement>()
   carouselsIn(root, carousels)
   for (const c of carousels) syncCarousel(c)
+  const counters = new Set<HTMLElement>()
+  countersIn(root, counters)
+  for (const c of counters) syncCounter(c)
   const pulls = new Set<HTMLElement>()
   pullsIn(root, pulls)
   for (const p of pulls) syncPull(p)
@@ -137,6 +141,7 @@ export function startGlass() {
     const toasters = new Set<HTMLElement>()
     const reels = new Set<HTMLElement>()
     const carousels = new Set<HTMLElement>()
+    const counters = new Set<HTMLElement>()
     const pulls = new Set<HTMLElement>()
     const pickers = new Set<HTMLElement>()
     const previews = new Set<HTMLImageElement>()
@@ -155,6 +160,7 @@ export function startGlass() {
           toasterAround(r.target, toasters)
           dateReelAround(r.target, reels)
           carouselAround(r.target, carousels)
+          counterChanged(r.target, counters)
           pullAround(r.target, pulls)
         }
         continue
@@ -170,12 +176,14 @@ export function startGlass() {
         toastersIn(n, toasters)
         dateReelsIn(n, reels)
         carouselsIn(n, carousels)
+        countersIn(n, counters)
         pullsIn(n, pulls)
         filesIn(n, pickers, previews)
       }
       searchAround(r.target, searches)
       toasterAround(r.target, toasters)
       dateReelAround(r.target, reels)
+      counterShown(r.target, counters)
       for (const n of r.addedNodes) inputsIn(n, hosts, errors)
       slidesIn(r.target, slides)
       if (r.addedNodes.length) fitsIn(r.target, fits)
@@ -194,6 +202,7 @@ export function startGlass() {
     for (const t of toasters) syncToaster(t)
     for (const d of reels) syncDateReel(d)
     for (const c of carousels) syncCarousel(c)
+    for (const c of counters) syncCounter(c)
     for (const p of pulls) syncPull(p)
     for (const p of pickers) syncFiles(p)
     for (const i of previews) syncPreview(i)
@@ -201,6 +210,6 @@ export function startGlass() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES, ...FILES_ATTRIBUTES],
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...COUNTER_ATTRIBUTES, ...PULL_ATTRIBUTES, ...FILES_ATTRIBUTES],
   })
 }

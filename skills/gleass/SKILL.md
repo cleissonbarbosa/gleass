@@ -1,6 +1,6 @@
 ---
 name: gleass
-description: Builds liquid glass UI in a Gleam and Lustre web app with gleass (the Hex package), whose components are real refracting glass drawn by one WebGL2 engine, ported from the liquid-glass React kit. Use when the user wants liquid glass, glassmorphism with real refraction or Apple-style glass in Gleam or Lustre (glass buttons, action buttons, slide to confirm, cards, badges, tabs, switches, checkboxes, sliders, inputs, selects, date pickers, menus, popovers, dialogs, accordions, toasts, search fields, carousels, a page sweep), or mentions gleass.
+description: Builds liquid glass UI in a Gleam and Lustre web app with gleass (the Hex package), whose components are real refracting glass drawn by one WebGL2 engine, ported from the liquid-glass React kit. Use when the user wants liquid glass, glassmorphism with real refraction or Apple-style glass in Gleam or Lustre (glass buttons, action buttons, slide to confirm, cards, badges, rolling counters, tabs, switches, checkboxes, sliders, inputs, selects, date pickers, menus, popovers, dialogs, accordions, toasts, search fields, carousels, a page sweep), or mentions gleass.
 ---
 
 # gleass
@@ -74,6 +74,7 @@ One need, one module. Every component is a builder: `new`, then what you need, t
 | A date or a time that is near and roughly known, on wheels | `gleass/date_reel` |
 | A small card of content over colour, imagery or motion | `gleass/card` |
 | A one-word "New" badge | `gleass/badge` |
+| A figure that changes (a total, a price, a distance) and should roll to its new value | `gleass/counter` |
 | A segmented control with a sliding lens (one value of a few) | `gleass/tabs` |
 | Tabs that show panels (sections of a page) | `gleass/tab_panels` |
 | A short list looked at one item at a time, or questions and answers | `gleass/accordion` |

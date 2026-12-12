@@ -10,6 +10,8 @@ var __export = (target, all) => {
 
 // vendor/liquid-glass/dom-snapshot.ts
 function radiusOf(style, w, h) {
+  const all = style.borderRadius;
+  if (all && !all.includes("%") && !all.includes(" ") && !all.includes("/")) return Math.min(parseFloat(all) || 0, w / 2, h / 2);
   const first = style.borderTopLeftRadius;
   if (!first.includes("%") && !first.includes(" ") && first === style.borderTopRightRadius && first === style.borderBottomRightRadius && first === style.borderBottomLeftRadius)
     return Math.min(parseFloat(first) || 0, w / 2, h / 2);
@@ -444,8 +446,8 @@ function maskOf(style, box) {
   if (!value || value === "none" || !value.includes("gradient(")) return null;
   if (splitTop(value, ",").length !== 1) return null;
   const size2 = style.maskSize || "auto";
-  const place2 = style.maskPosition || "0% 0%";
-  if (size2 !== "auto" && size2 !== "auto auto" || !/^(0%|0px) (0%|0px)$/.test(place2)) return null;
+  const place3 = style.maskPosition || "0% 0%";
+  if (size2 !== "auto" && size2 !== "auto auto" || !/^(0%|0px) (0%|0px)$/.test(place3)) return null;
   const sideways = /gradient\(\s*(to\s+(left|right)\s*,|(90|270|-90)deg)/.test(value);
   const span = sideways ? box.w : box.h;
   const text3 = value.replace(/calc\(\s*(-?[\d.]+)%\s*([+-])\s*([\d.]+)px\s*\)/g, (_, share, sign, px2) => `${span * Number(share) / 100 + (sign === "-" ? -1 : 1) * Number(px2)}px`);
@@ -555,16 +557,18 @@ function drawDom(ctx, root, options) {
   const range = document.createRange();
   const walk2 = (element, parentOpacity, isDeferred = false, style = getComputedStyle(element), measured) => {
     if (skip?.(element)) return;
-    if (style.display === "none" || style.visibility === "hidden") return;
+    const display = style.display;
+    if (display === "none" || style.visibility === "hidden") return;
     const opacity = parentOpacity * Number(style.opacity);
     if (opacity < 0.01) return;
-    if (!isDeferred && element !== root && (style.position === "fixed" || style.position === "sticky")) {
+    const position = isDeferred || element === root ? "" : style.position;
+    if (position === "fixed" || position === "sticky") {
       deferred.push({ element, opacity: parentOpacity });
       found?.pinned.push(element);
       return;
     }
     const drawChildren = () => {
-      const inFlexOrGrid = /flex|grid/.test(style.display);
+      const inFlexOrGrid = /flex|grid/.test(display);
       const children = [];
       if (style.contentVisibility === "hidden") return;
       const summary = element instanceof HTMLDetailsElement && !element.open ? element.querySelector(":scope > summary") : void 0;
@@ -576,7 +580,8 @@ function drawDom(ctx, root, options) {
         }
         const childStyle = getComputedStyle(node);
         let rect2;
-        if (childStyle.position !== "fixed" && childStyle.position !== "sticky" && childStyle.display !== "contents") {
+        const position2 = childStyle.position;
+        if (position2 !== "fixed" && position2 !== "sticky" && childStyle.display !== "contents") {
           rect2 = node.getBoundingClientRect();
           if (isEmpty(rect2) || !intersects(rect2)) continue;
         }
@@ -592,7 +597,7 @@ function drawDom(ctx, root, options) {
         }
       }
     };
-    if (style.display === "contents") {
+    if (display === "contents") {
       drawChildren();
       return;
     }
@@ -620,15 +625,17 @@ function drawDom(ctx, root, options) {
     }
   };
   const paintBox = (element, style, rect, box, opacity, drawChildren) => {
-    const radius = radiusOf(style, rect.width, rect.height);
+    let corners;
+    const rounded = () => corners ??= radiusOf(style, rect.width, rect.height);
     const backdropBlur = /blur\(([\d.]+)px\)/.exec(style.backdropFilter);
-    if (backdropBlur) blurBackdrop(ctx, box, radius, Number(backdropBlur[1]));
+    if (backdropBlur) blurBackdrop(ctx, box, rounded(), Number(backdropBlur[1]));
     ctx.globalAlpha = opacity;
     const hasBox = style.backgroundClip !== "text";
-    if (hasBox && isVisibleColor(style.backgroundColor)) {
+    const fill = hasBox ? style.backgroundColor : "";
+    if (hasBox && isVisibleColor(fill)) {
       ctx.beginPath();
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
-      ctx.fillStyle = style.backgroundColor;
+      ctx.roundRect(box.x, box.y, box.w, box.h, rounded());
+      ctx.fillStyle = fill;
       ctx.fill();
     }
     if (hasBox && style.backgroundImage !== "none") {
@@ -642,7 +649,7 @@ function drawDom(ctx, root, options) {
       const area = style.backgroundAttachment.includes("fixed") ? { x: -originX, y: -originY, w: innerWidth, h: innerHeight } : box;
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+      ctx.roundRect(box.x, box.y, box.w, box.h, rounded());
       ctx.clip();
       paintBackgrounds(ctx, style, area, bounds, onStale);
       ctx.restore();
@@ -657,11 +664,11 @@ function drawDom(ctx, root, options) {
         if (!(width > 0) || line === "none" || !isVisibleColor(color) || even && i > 0) return;
         ctx.save();
         ctx.beginPath();
-        if (even) ctx.roundRect(box.x + width / 2, box.y + width / 2, box.w - width, box.h - width, insetRadius(radius, width / 2));
+        if (even) ctx.roundRect(box.x + width / 2, box.y + width / 2, box.w - width, box.h - width, insetRadius(rounded(), width / 2));
         else {
           const [a, b, c, d] = [outer[i], outer[(i + 1) % 4], inner[(i + 1) % 4], inner[i]];
-          if (isRounded(radius)) {
-            ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+          if (isRounded(rounded())) {
+            ctx.roundRect(box.x, box.y, box.w, box.h, rounded());
             ctx.clip();
             ctx.beginPath();
           }
@@ -692,18 +699,18 @@ function drawDom(ctx, root, options) {
       const src = element.currentSrc || element.src;
       if (!src) return;
       const image = element.complete && element.naturalWidth && isClean(element, src) ? element : imageCopy(src);
-      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, radius, style);
+      if (isLoaded(image, onStale) && isClean(image, src)) drawFitted(ctx, image, image.naturalWidth, image.naturalHeight, box, rounded(), style);
       return;
     }
     if (element instanceof HTMLVideoElement) {
-      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, radius, style);
+      if (element.readyState >= 2 && element.videoWidth && isClean(element, element.currentSrc)) drawFitted(ctx, element, element.videoWidth, element.videoHeight, box, rounded(), style);
       return;
     }
     const clips = element !== root && style.overflow !== "visible" && element !== document.body && element !== document.documentElement;
     if (clips) {
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(box.x, box.y, box.w, box.h, radius);
+      ctx.roundRect(box.x, box.y, box.w, box.h, rounded());
       ctx.clip();
     }
     drawChildren();
@@ -809,7 +816,7 @@ function surfaceColorOf(el) {
 }
 function createEngine() {
   const glCanvas = document.createElement("canvas");
-  const gl = glCanvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+  const gl = glCanvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
   const compile2 = (type, src) => {
     const s = gl.createShader(type);
@@ -1515,7 +1522,7 @@ void main() {
     return w * h < PART.most * devW * devH ? { x, y, w, h } : null;
   };
   const holds = (held2, part2) => !held2 || !!part2 && held2.x <= part2.x && held2.y <= part2.y && held2.x + held2.w >= part2.x + part2.w && held2.y + held2.h >= part2.y + part2.h;
-  const SHOWN = { pad: 3, most: 0.85 };
+  const SHOWN2 = { pad: 3, most: 0.85 };
   const shownOf = (m, dpr, devW, devH, melted, halo) => {
     if (melted || halo || m.blob || m.droplet && m.droplet.r > 0 || m.droplets?.length) return null;
     const unit = m.unit;
@@ -1535,12 +1542,12 @@ void main() {
     const k = unit * dpr;
     const cx = (m.cx + m.bodyX) / unit;
     const cy = m.cy / unit;
-    const x0 = Math.max(0, Math.floor((cx - side) * k) - SHOWN.pad);
-    const x1 = Math.min(devW, Math.ceil((cx + side) * k) + SHOWN.pad);
-    const y0 = Math.max(0, Math.floor((cy - up) * k) - SHOWN.pad);
-    const y1 = Math.min(devH, Math.ceil((cy + down) * k) + SHOWN.pad);
+    const x0 = Math.max(0, Math.floor((cx - side) * k) - SHOWN2.pad);
+    const x1 = Math.min(devW, Math.ceil((cx + side) * k) + SHOWN2.pad);
+    const y0 = Math.max(0, Math.floor((cy - up) * k) - SHOWN2.pad);
+    const y1 = Math.min(devH, Math.ceil((cy + down) * k) + SHOWN2.pad);
     if (!(x1 > x0 && y1 > y0)) return null;
-    return (x1 - x0) * (y1 - y0) < SHOWN.most * devW * devH ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+    return (x1 - x0) * (y1 - y0) < SHOWN2.most * devW * devH ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   };
   const draw = (v, refresh, repaint, read3, kept = false, lightOnly = false) => {
     const m = read3 !== void 0 ? read3 : v.lens(refresh);
@@ -1761,8 +1768,8 @@ void main() {
     const mat = blob?.material;
     set("uBlobMat", clamp(mat?.frost ?? 0), Math.max(0, mat?.blur ?? 0) / unit, Math.max(0.05, mat?.bendCurve ?? 1.6), 0.35 * Math.max(0.05, mat?.bendDepth ?? 1));
     set("uBlobLine", Math.max(0, mat?.borderWidth ?? 0) / unit, clamp(mat?.borderAlpha ?? 0), mat ? 1 : 0, clamp(mat?.borderShade ?? 1));
-    const look = mat?.color ?? m.color;
-    set("uBlobLook", look[0], look[1], look[2], Math.max(0, mat?.saturation ?? m.tune?.saturation ?? 1));
+    const look2 = mat?.color ?? m.color;
+    set("uBlobLook", look2[0], look2[1], look2[2], Math.max(0, mat?.saturation ?? m.tune?.saturation ?? 1));
     set("uBevel", Math.max(m.bevel, 2));
     const k = m.tune ?? {};
     set("uRim", 0.55 * m.strength * (k.rim ?? 1));
@@ -1916,9 +1923,9 @@ void main() {
   const drivers = /* @__PURE__ */ new Set();
   const stepDrivers = (dt) => {
     let moving = false;
-    for (const step2 of [...drivers]) {
-      if (step2(dt)) moving = true;
-      else drivers.delete(step2);
+    for (const step3 of [...drivers]) {
+      if (step3(dt)) moving = true;
+      else drivers.delete(step3);
     }
     return moving;
   };
@@ -2349,11 +2356,11 @@ void main() {
       else flash(v, void 0, void 0, how?.on ?? hostOf(v) ?? void 0, void 0, false, how?.brief);
     },
     lit: (v) => (flashes.get(v)?.glow.x ?? 0) > 4e-3 || (lights.get(v)?.glow.x ?? 0) > 4e-3,
-    drive: (step2) => {
-      drivers.add(step2);
+    drive: (step3) => {
+      drivers.add(step3);
       if (dead) startCoast();
       else wake();
-      return () => void drivers.delete(step2);
+      return () => void drivers.delete(step3);
     },
     resolveColor
   };
@@ -2698,38 +2705,54 @@ var init_engine = __esm({
     };
     MENU = {
       /**
-       * The opening spring's period in seconds (`open`); it lands a little past the menu (`openBounce`:
-       * 0 = not at all, towards 1 = more). 0.94 settles in about 0.59 s, as Popover's shape does.
+       * The pace of the opening, a spring's period in seconds (`open`) and its bounce: what lies on
+       * the glass follows it (the label, the content, the frost, the corners). 0.94 settles in about
+       * 0.59 s, as Popover's shape does.
        */
       open: 0.94,
       openBounce: 0.18,
-      /** Closing: the same, on its own spring. 0.56 settles in about 0.42 s, as Popover's closing does. */
+      /** Closing: one spring for everything. 0.56 settles in about 0.42 s, as Popover's closing does. */
       close: 0.56,
       closeBounce: 0.1,
       /**
-       * The side the menu lies on leads and the other follows, both as exponents: the leading side
-       * goes as 1 − (1 − p)^lead, the other as p^follow (1 and 1: both sides grow evenly).
+       * The shape, opening, along the way to the menu: the edge that leads (`reach`, a period in
+       * seconds, and how far past the menu it lands, `reachBounce`) and the size (`size`,
+       * `sizeBounce`). The size is there first and the edge lands past its place, so the whole body
+       * is thrown past the menu and comes back.
        */
-      lead: 1.6,
-      follow: 1.4,
+      reach: 0.43,
+      reachBounce: 0.47,
+      size: 0.33,
+      sizeBounce: 0,
+      /** The same across it: slower, and only a little past the menu. */
+      reachAcross: 0.54,
+      reachAcrossBounce: 0.28,
+      sizeAcross: 0.58,
+      sizeAcrossBounce: 0.2,
       /**
-       * On the way the corners stay round: no tighter than `round` × the shape's shorter side, until
-       * the motion is `roundFrom` of the way (0–1), easing to the menu's own corners by `roundUntil`.
+       * On the way the corners stay round: no tighter than `round` × the shape's shorter side (0.5: a
+       * pill), until the pace is `roundFrom` of the way (0–1), easing to the menu's own corners by `roundUntil`.
        */
-      round: 0.34,
-      roundFrom: 0.35,
-      roundUntil: 0.8,
+      round: 0.5,
+      roundFrom: 0.55,
+      roundUntil: 0.85,
       /** The control's label goes between these two points of the way (0–1), softening by `labelBlur` CSS px. */
-      labelFrom: 0.02,
-      labelTo: 0.3,
+      labelFrom: 0.01,
+      labelTo: 0.12,
       labelBlur: 3,
       /** The menu's content shows between these two points, coming out of a blur of `contentBlur` CSS px (0 = none: the cheapest). */
-      contentFrom: 0.4,
-      contentTo: 0.9,
+      contentFrom: 0.3,
+      contentTo: 0.7,
       /** Closing, the content does not wait for the glass: it is gone this long (seconds) after the close begins. */
       closeFade: 0.12,
-      contentBlur: 6,
-      /** The control's glass (clear, lit) gives way to the card's between these two points. Done by `labelTo`, so the label is gone before the menu's layer takes the glass over. */
+      contentBlur: 8,
+      /**
+       * The content shows larger than it is by `contentZoom` (0.2: a fifth), from the edge by the
+       * control, and is its own size by the end of the way; it starts to settle `contentZoomFrom` of the way along.
+       */
+      contentZoom: 0.22,
+      contentZoomFrom: 0.45,
+      /** The control's glass (clear, lit) gives way to the card's between these two points. */
       frostFrom: 0,
       frostTo: 0.3
     };
@@ -5223,7 +5246,7 @@ function bindTiles(root, feel) {
     hosts.forEach((host, i) => {
       const above = i > 0 && open2[i - 1];
       const below = i < hosts.length - 1 && open2[i + 1];
-      const rest = {
+      const rest2 = {
         marginTop: open2[i] ? GAP : i === 0 || above ? 0 : -1,
         marginBottom: open2[i] ? GAP : 0,
         top: open2[i] || i === 0 || above ? CORNER : 0,
@@ -5232,16 +5255,16 @@ function bindTiles(root, feel) {
       const panel = panelOf(host);
       let tile = tiles.get(host);
       if (!tile) {
-        tile = { height: spring(0), settled: open2[i], open: open2[i], marginTop: spring(rest.marginTop), marginBottom: spring(rest.marginBottom), top: spring(rest.top), bottom: spring(rest.bottom) };
+        tile = { height: spring(0), settled: open2[i], open: open2[i], marginTop: spring(rest2.marginTop), marginBottom: spring(rest2.marginBottom), top: spring(rest2.top), bottom: spring(rest2.bottom) };
         tiles.set(host, tile);
         return;
       }
       if (open2[i] && !tile.open && !still2 && !reduced2.matches) lightGlass(host);
       tile.open = open2[i];
-      tile.marginTop.to = rest.marginTop;
-      tile.marginBottom.to = rest.marginBottom;
-      tile.top.to = rest.top;
-      tile.bottom.to = rest.bottom;
+      tile.marginTop.to = rest2.marginTop;
+      tile.marginBottom.to = rest2.marginBottom;
+      tile.top.to = rest2.top;
+      tile.bottom.to = rest2.bottom;
       if (open2[i]) {
         if (!tile.settled) tile.height.to = panel?.firstElementChild?.offsetHeight ?? 0;
       } else {
@@ -5305,13 +5328,13 @@ function syncSteps(root) {
   const accordion = accordions.get(root);
   if (accordion?.variant !== "pills") return;
   const open2 = openOf(accordion, root);
-  for (const step2 of root.querySelectorAll(STEP)) {
-    if (step2.closest(ROOT) !== root) continue;
+  for (const step3 of root.querySelectorAll(STEP)) {
+    if (step3.closest(ROOT) !== root) continue;
     const shown = open2.length > 0;
-    const kind = step2.getAttribute("data-glass-accordion-step");
-    step2.toggleAttribute("data-shown", shown);
-    const button = step2.querySelector("ui-button");
-    const press = step2.querySelector("button");
+    const kind = step3.getAttribute("data-glass-accordion-step");
+    step3.toggleAttribute("data-shown", shown);
+    const button = step3.querySelector("ui-button");
+    const press = step3.querySelector("button");
     if (press) press.inert = !shown;
     if (button && kind !== "close") button.toggleAttribute("disabled", !next(accordion.entries, open2, kind === "-1" ? -1 : 1));
   }
@@ -5355,14 +5378,14 @@ function wakeAccordion(el) {
 }
 function listenAccordions() {
   document.addEventListener("click", (event) => {
-    const step2 = event.target instanceof Element ? event.target.closest(STEP) : null;
-    const root = step2?.closest(ROOT);
+    const step3 = event.target instanceof Element ? event.target.closest(STEP) : null;
+    const root = step3?.closest(ROOT);
     const accordion = root && accordions.get(root);
     const api = root && apiOf(root);
-    if (!step2 || !root || !accordion || !api) return;
-    const kind = step2.getAttribute("data-glass-accordion-step");
+    if (!step3 || !root || !accordion || !api) return;
+    const kind = step3.getAttribute("data-glass-accordion-step");
     if (kind === "close") {
-      step2.querySelector("button")?.focus({ preventScroll: true });
+      step3.querySelector("button")?.focus({ preventScroll: true });
       api.closeAll();
       return;
     }
@@ -5577,7 +5600,7 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
     }
   };
   for (const canvas of canvases) {
-    const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
+    const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
     if (!gl) {
       free();
       return null;
@@ -5780,7 +5803,7 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
   let dragged = false;
   let last = 0;
   const free = viewport.style.scrollSnapType === "none";
-  const ease3 = (x, v, dt) => {
+  const ease4 = (x, v, dt) => {
     const w = CAROUSEL.glide;
     const c = v + w * x;
     const fall = Math.exp(-w * dt);
@@ -5808,12 +5831,12 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
       shiftSpeed = 0;
     } else if (mode === "spring" && gliding) {
       ;
-      [gap, gapSpeed] = ease3(gap, gapSpeed, dt);
+      [gap, gapSpeed] = ease4(gap, gapSpeed, dt);
       shift = gap - off;
       shiftSpeed = gapSpeed;
     } else {
       ;
-      [shift, shiftSpeed] = ease3(shift, shiftSpeed, dt);
+      [shift, shiftSpeed] = ease4(shift, shiftSpeed, dt);
       if (Math.abs(shift) < 0.05 && Math.abs(shiftSpeed) < 1) shift = shiftSpeed = 0;
     }
     if (mode === "rest" && shift === 0) last = 0;
@@ -5821,7 +5844,7 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
     return shift;
   };
   const glides = () => shift !== 0 || shiftSpeed !== 0;
-  const place2 = () => {
+  const place3 = () => {
     const items = slides3();
     if (!items.length) return;
     const box = viewport.getBoundingClientRect();
@@ -5846,14 +5869,14 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
     });
     glass?.draw(items, bent2);
   };
-  const step2 = () => {
-    place2();
-    frame = performance.now() < until || glides() ? requestAnimationFrame(step2) : 0;
+  const step3 = () => {
+    place3();
+    frame = performance.now() < until || glides() ? requestAnimationFrame(step3) : 0;
   };
   const touch = () => {
     if (!live) return;
     until = performance.now() + CAROUSEL.watch;
-    if (!frame) frame = requestAnimationFrame(step2);
+    if (!frame) frame = requestAnimationFrame(step3);
   };
   const onDown = (e) => {
     down = { x: e.clientX, y: e.clientY };
@@ -5884,7 +5907,7 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
   window.addEventListener("pointerup", onUp, { passive: true });
   window.addEventListener("pointercancel", onUp, { passive: true });
   const moved = new MutationObserver(() => {
-    place2();
+    place3();
     touch();
   });
   moved.observe(root, { attributes: true, attributeFilter: ["style"] });
@@ -5920,10 +5943,10 @@ function slides(viewport, content, holder, start, end, controller, vertical, ben
         touch();
       });
   }
-  place2();
+  place3();
   touch();
   const redraw = () => {
-    place2();
+    place3();
     touch();
   };
   const stop = () => {
@@ -6329,9 +6352,9 @@ function compose(segments, mode, change) {
   const date = `${String(year).padStart(4, "0")}-${pad2(month)}-${pad2(day)}`;
   return mode === "date" ? date : `${date}T${time}`;
 }
-function nowValue(mode, step2) {
+function nowValue(mode, step3) {
   const d = /* @__PURE__ */ new Date();
-  d.setMinutes(Math.round(d.getMinutes() / step2) * step2, 0, 0);
+  d.setMinutes(Math.round(d.getMinutes() / step3) * step3, 0, 0);
   const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   return mode === "time" ? time : mode === "date" ? date : `${date}T${time}`;
@@ -6471,7 +6494,7 @@ var Reels = class {
     }
   }
 };
-function specOf(segment, locale2, step2, years) {
+function specOf(segment, locale2, step3, years) {
   const { type } = segment;
   if (type === "month") {
     const fmt = new Intl.DateTimeFormat(locale2, { month: "short", timeZone: "UTC" });
@@ -6485,7 +6508,7 @@ function specOf(segment, locale2, step2, years) {
     const names = [name(9), name(21)];
     return { type, min: 0, count: 2, step: 1, cyclic: false, label: (v) => names[v] ?? "" };
   }
-  const s = type === "minute" ? step2 : 1;
+  const s = type === "minute" ? step3 : 1;
   const twoDigits = type === "minute" || type === "second" || type === "hour" && segment.min === 0;
   return {
     type,
@@ -6539,13 +6562,13 @@ function bind2(root) {
   const input = root.querySelector(INPUT);
   if (!input) return;
   const mode = root.dataset.mode || "datetime";
-  const step2 = Number(root.dataset.minuteStep) || 1;
+  const step3 = Number(root.dataset.minuteStep) || 1;
   const reels = new Reels();
   const picker = {
     root,
     input,
     mode,
-    step: step2,
+    step: step3,
     locale: localeOf2(root),
     years: yearsOf(input),
     reels,
@@ -6569,7 +6592,7 @@ function bind2(root) {
     input.setAttribute("locale", locale2);
     sync(picker);
   });
-  if (!input.hasAttribute("value") && !input.hasAttribute("default-value") && input.api?.getValue() == null) input.api?.setValue(nowValue(mode, step2));
+  if (!input.hasAttribute("value") && !input.hasAttribute("default-value") && input.api?.getValue() == null) input.api?.setValue(nowValue(mode, step3));
   const media = window.matchMedia("(prefers-reduced-motion: reduce)");
   const read3 = () => reels.reduced = media.matches;
   read3();
@@ -6955,6 +6978,285 @@ function syncDateReel(root) {
 var DATE_REEL_ATTRIBUTES = ["data-mode", "data-minute-step", "data-locale"];
 var DATE_REEL_CSS = `${ROOT3} [data-reel-column][data-type=literal]{display:none!important}`;
 
+// js/counter-effect.ts
+var REEL = {
+  /** Milliseconds a drum takes for one number. */
+  stepDur: 130,
+  /** Milliseconds between one column starting and the next. */
+  stagger: 90,
+  ease: [0.35, -0.02, 0.43, 1],
+  /** The neighbours of the digit in the middle: how small, how far (em), how dim. */
+  sideScale: 0.7,
+  sideOffset: 0.52,
+  sideOpacity: 0.17,
+  /** The digit in the middle while the drum turns: its size and its blur (em). */
+  centerScale: 0.9,
+  centerBlur: 0.042,
+  /** The target pulling back before it lands: how long, how small, how far up (em). */
+  anticDur: 100,
+  anticScale: 0.94,
+  anticLift: 0.125,
+  /** The spring it lands on, and how far past its size it goes. */
+  landDur: 740,
+  landPeak: 1.03
+};
+var sideBlur = (em) => Math.max(0.067 * em, 0.171 * em - 2.1);
+var STEP2 = 50 * Math.PI / 180;
+var ENTER_MS = 120;
+var FADE_END = 1.8;
+var LAND_AT = 0.6;
+var ARRIVE_AT = 0.29;
+var CLEAR_MS = 200;
+var CSS2 = `
+.t-reel{--reel-cell:1.2em;display:inline-flex;align-items:center;height:var(--reel-cell);font-variant-numeric:tabular-nums;white-space:pre}
+.t-reel-col{position:relative;display:inline-block;height:var(--reel-cell);line-height:var(--reel-cell)}
+.t-reel-sizer{visibility:hidden}
+.t-reel-digit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;will-change:transform,filter,opacity}
+.t-reel-sep{display:inline-block;height:var(--reel-cell);line-height:var(--reel-cell)}
+@media (prefers-reduced-motion:reduce){.t-reel-digit{filter:none!important}}
+`;
+function bezier2([x1, y1, x2, y2]) {
+  const at = (a, b, t) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    let t = x;
+    for (let i = 0; i < 20; i++) {
+      if (at(x1, x2, t) < x) lo = t;
+      else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return at(y1, y2, t);
+  };
+}
+var ease = bezier2(REEL.ease);
+function smooth2(x) {
+  x = Math.max(0, Math.min(1, x));
+  return x * x * (3 - 2 * x);
+}
+function wave(s) {
+  return s >= 1 ? 0 : Math.exp(-3 * s) * Math.cos(3 * Math.PI * s) * (1 - s);
+}
+var WAVE_TROUGH = (() => {
+  let low = 0;
+  for (let i = 1; i < 400; i++) low = Math.min(low, wave(i / 400));
+  return -low;
+})();
+var isDigit = (ch) => ch >= "0" && ch <= "9";
+function buildColumns(el, str) {
+  el.replaceChildren();
+  const cols = [];
+  for (const ch of str) {
+    if (!isDigit(ch)) {
+      const sep = document.createElement("span");
+      sep.className = "t-reel-sep";
+      sep.textContent = ch;
+      el.appendChild(sep);
+      continue;
+    }
+    const col = document.createElement("span");
+    col.className = "t-reel-col";
+    const sizer = document.createElement("span");
+    sizer.className = "t-reel-sizer";
+    sizer.textContent = "0";
+    col.appendChild(sizer);
+    const cells = [];
+    for (let d = 0; d < 10; d++) {
+      const cell = document.createElement("span");
+      cell.className = "t-reel-digit";
+      cell.textContent = String(d);
+      col.appendChild(cell);
+      cells.push(cell);
+    }
+    el.appendChild(col);
+    cols.push({ cells, digit: +ch, pos: +ch, from: +ch, total: 0, dir: 1, start: 0, carried: false, done: true });
+  }
+  return cols;
+}
+function rest(col, digit) {
+  col.pos = digit;
+  col.cells.forEach((cell, d) => {
+    cell.style.transform = "none";
+    cell.style.filter = "none";
+    cell.style.zIndex = "";
+    cell.style.opacity = d === digit ? "1" : "0";
+  });
+}
+function look(dist, middle) {
+  const angle = Math.min(dist * STEP2, Math.PI / 2);
+  const face = (Math.cos(angle) - Math.cos(STEP2)) / (1 - Math.cos(STEP2));
+  return {
+    angle,
+    scale: REEL.sideScale + (middle - REEL.sideScale) * face,
+    back: dist <= 1 ? 1 + (REEL.sideOpacity - 1) * dist : REEL.sideOpacity * (1 - (dist - 1) / (FADE_END - 1))
+  };
+}
+function place(col, pos, spread, middle, o, land2) {
+  const radius = o.offset / Math.sin(STEP2);
+  col.cells.forEach((cell, d) => {
+    let p = ((d - pos) % 10 + 10) % 10;
+    if (p > 5) p -= 10;
+    const dist = Math.abs(p);
+    if (dist >= FADE_END) {
+      cell.style.opacity = "0";
+      return;
+    }
+    const l = look(dist, middle);
+    let y = (p < 0 ? 1 : -1) * radius * Math.sin(l.angle);
+    const blur = (o.centerBlur + (o.sideBlur - o.centerBlur) * Math.min(dist, 1)) * spread;
+    const away = Math.max(0, Math.min(1, (dist - 0.3) / 0.5));
+    let opacity = l.back * (1 - (1 - spread) * away);
+    let scale = l.scale;
+    let z = 100 - Math.round(dist * 10);
+    if (land2 && d === col.digit) {
+      y = y * land2.arrive + land2.lift;
+      scale = land2.scale;
+      opacity = land2.opacity;
+      z = 200;
+    }
+    cell.style.transform = `translateY(${y.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+    cell.style.filter = blur > 0.01 ? `blur(${blur.toFixed(2)}px)` : "none";
+    cell.style.opacity = opacity.toFixed(3);
+    cell.style.zIndex = String(z);
+  });
+}
+function step2(c, t, o) {
+  if (c.done) return false;
+  const local = t - c.start;
+  if (local <= 0) return true;
+  const share = c.total > 0 ? local / (c.total * REEL.stepDur) : 1;
+  const left2 = c.total * (1 - (c.carried ? Math.min(1, share) : ease(share)));
+  const pos = c.from + c.dir * (c.total - left2);
+  c.pos = pos;
+  const enter = c.carried ? 1 : Math.min(1, local / ENTER_MS);
+  if (c.landAt === void 0 && left2 < LAND_AT) c.landAt = t;
+  const since = c.landAt === void 0 ? -1 : t - c.landAt;
+  if (since >= REEL.anticDur + REEL.landDur) {
+    rest(c, c.digit);
+    c.done = true;
+    return false;
+  }
+  const middle = 1 + (REEL.centerScale - 1) * enter;
+  let spread = enter;
+  let land2 = null;
+  if (since >= 0) {
+    if (!c.landFrom) c.landFrom = look(left2, middle);
+    const arrive3 = 1 - smooth2(since / (REEL.anticDur + REEL.landDur * ARRIVE_AT));
+    if (since < REEL.anticDur) {
+      const a = smooth2(since / REEL.anticDur);
+      land2 = {
+        scale: c.landFrom.scale + (REEL.anticScale - c.landFrom.scale) * a,
+        lift: -o.anticLift * a,
+        opacity: c.landFrom.back + (1 - c.landFrom.back) * a,
+        arrive: arrive3
+      };
+    } else {
+      const sp = since - REEL.anticDur;
+      const sn = sp / REEL.landDur;
+      const w = wave(sn);
+      land2 = {
+        scale: sn < 1 / 6 ? 1 + (REEL.anticScale - 1) * w : 1 - (REEL.landPeak - 1) * w / WAVE_TROUGH,
+        lift: -o.anticLift * w,
+        opacity: 1,
+        arrive: arrive3
+      };
+      spread = 1 - Math.min(1, sp / CLEAR_MS);
+    }
+  }
+  place(c, pos, spread, middle, o, land2);
+  return true;
+}
+function roll(el, s, text3, value, follow2) {
+  if (s.cols && text3 === s.text) {
+    s.value = value;
+    return;
+  }
+  cancelAnimationFrame(s.raf);
+  const before = s.cols;
+  const cols = buildColumns(el, text3);
+  const dir = follow2 && value < s.value ? -1 : 1;
+  const oldDigits = s.text.replace(/\D/g, "");
+  s.cols = cols;
+  s.text = text3;
+  s.value = value;
+  if (!before || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    cols.forEach((c) => rest(c, c.digit));
+    return;
+  }
+  const em = parseFloat(getComputedStyle(el).fontSize) || 16;
+  const o = { offset: REEL.sideOffset * em, sideBlur: sideBlur(em), centerBlur: REEL.centerBlur * em, anticLift: REEL.anticLift * em };
+  const now2 = performance.now();
+  cols.forEach((c, i) => {
+    const fromEnd = cols.length - 1 - i;
+    const was = before[before.length - 1 - fromEnd];
+    c.carried = !!was && !was.done;
+    if (was && c.carried && was.digit === c.digit && was.start <= now2) {
+      Object.assign(c, { from: was.from, total: was.total, dir: was.dir, start: was.start, carried: was.carried, landAt: was.landAt, landFrom: was.landFrom, done: false });
+      step2(c, now2, o);
+      return;
+    }
+    c.from = c.carried ? (was.pos % 10 + 10) % 10 : +(oldDigits[oldDigits.length - 1 - fromEnd] ?? 0);
+    c.dir = dir;
+    c.total = ((c.digit - c.from) * dir % 10 + 10) % 10;
+    if (c.carried && c.total > 9.5) {
+      c.dir = -dir;
+      c.total = 10 - c.total;
+    }
+    c.start = c.carried ? now2 : now2 + i * REEL.stagger;
+    c.done = !c.carried && c.from === c.digit;
+    if (c.done) rest(c, c.digit);
+    else if (c.carried) step2(c, now2 + 0.01, o);
+    else rest(c, c.from);
+  });
+  const tick = () => {
+    const t = performance.now();
+    let running2 = false;
+    for (const c of cols) if (step2(c, t, o)) running2 = true;
+    if (running2) s.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+// js/counter.ts
+var COUNTER_CSS = CSS2;
+var COUNTER_ATTRIBUTES = ["data-glass-counter", "data-glass-counter-text", "data-glass-counter-value", "data-glass-counter-follow"];
+var COUNTER = "[data-glass-counter]";
+var SHOWN = "ui-slider-value";
+var states = /* @__PURE__ */ new WeakMap();
+function countersIn(node, found) {
+  if (!(node instanceof Element)) return;
+  if (node.matches(COUNTER)) found.add(node);
+  for (const c of node.querySelectorAll(COUNTER)) found.add(c);
+}
+function counterChanged(target, found) {
+  if (target instanceof HTMLElement && target.matches(COUNTER)) found.add(target);
+}
+function counterShown(target, found) {
+  if (!(target instanceof Element) || target.localName !== SHOWN) return;
+  for (const c of target.parentElement?.querySelectorAll(`:scope > ${COUNTER}`) ?? []) found.add(c);
+}
+function numberOf(reel) {
+  const text3 = reel.getAttribute("data-glass-counter-text");
+  if (text3 !== null) return { text: text3, value: Number(reel.getAttribute("data-glass-counter-value")) };
+  const shown = reel.parentElement?.querySelector(`:scope > ${SHOWN}`);
+  const value = reel.closest("ui-slider")?.value;
+  return { text: shown?.textContent ?? "", value: Number(Array.isArray(value) ? value[0] : value) };
+}
+function syncCounter(reel) {
+  let s = states.get(reel);
+  if (!reel.isConnected) {
+    if (s) cancelAnimationFrame(s.raf);
+    states.delete(reel);
+    return;
+  }
+  const { text: text3, value } = numberOf(reel);
+  if (!text3) return;
+  if (!s) states.set(reel, s = { text: text3, value, cols: null, raf: 0 });
+  roll(reel, s, text3, value, reel.hasAttribute("data-glass-counter-follow"));
+}
+
 // vendor/liquid-glass/controls/glass/draw.ts
 function roundRect(ctx, x, y, w, h, r) {
   const rr = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -7032,18 +7334,18 @@ var sliderOptics = {
   shadowSoftness: 34,
   shadowOffset: 22
 };
-function pressedLens(press, rest, lens, frostAtRest, o = sliderOptics) {
+function pressedLens(press, rest2, lens, frostAtRest, o = sliderOptics) {
   const p = Math.max(-0.12, Math.min(1.15, press));
   const pc = saturate(press);
-  const hx = lerp2(rest.w / 2, lens.w / 2, p);
-  const hy = lerp2(rest.h / 2, lens.h / 2, p);
+  const hx = lerp2(rest2.w / 2, lens.w / 2, p);
+  const hy = lerp2(rest2.h / 2, lens.h / 2, p);
   const frost = frostAtRest * (1 - pc);
   const clear = 1 - frost;
   return {
     hx,
     hy,
-    radius: Math.min(lerp2(rest.h / 2, o.cornerRadius, pc), Math.min(hx, hy) - 1),
-    bevel: Math.max(lerp2(rest.h * 0.42, o.bevelWidth, pc), 2),
+    radius: Math.min(lerp2(rest2.h / 2, o.cornerRadius, pc), Math.min(hx, hy) - 1),
+    bevel: Math.max(lerp2(rest2.h * 0.42, o.bevelWidth, pc), 2),
     refract: lerp2(o.restRefraction, o.refraction, pc) * lerp2(0.06, 1, clear),
     mag: o.magnification * pc,
     disp: o.dispersion * clear,
@@ -7115,7 +7417,7 @@ function glassCanvas(canvas, spec) {
     }
   };
 }
-function place(canvas, left2, top, width, height2) {
+function place2(canvas, left2, top, width, height2) {
   const st = canvas.style;
   st.left = `${left2}px`;
   st.top = `${top}px`;
@@ -7208,7 +7510,7 @@ function attachSwitch(canvas, control) {
   });
   const layout = () => {
     const unit = unitOf();
-    place(canvas, -S_MARGIN.x * unit, -S_MARGIN.top * unit, (S_TRACK.w + S_MARGIN.x * 2) * unit, (S_TRACK.h + S_MARGIN.top + S_MARGIN.bottom) * unit);
+    place2(canvas, -S_MARGIN.x * unit, -S_MARGIN.top * unit, (S_TRACK.w + S_MARGIN.x * 2) * unit, (S_TRACK.h + S_MARGIN.top + S_MARGIN.bottom) * unit);
   };
   layout();
   const localX = (e) => e.clientX - control.getBoundingClientRect().left;
@@ -7348,7 +7650,7 @@ function attachCheckbox(canvas, control) {
   });
   const layout = () => {
     const { unit, width, height: height2 } = sizeOf();
-    place(canvas, -C_MARGIN.x * unit, -C_MARGIN.top * unit, width, height2);
+    place2(canvas, -C_MARGIN.x * unit, -C_MARGIN.top * unit, width, height2);
   };
   layout();
   const press = (to) => () => {
@@ -7431,7 +7733,7 @@ function attachRange(canvas, area, slider) {
   };
   const unitOf = () => trackHeights[p.size] / R_TRACK;
   const lengthOf2 = () => Math.max(areaW / unitOf(), 1);
-  const look = () => {
+  const look2 = () => {
     const scale = Math.min(1, Math.max(MIN_LENS, p.lensScale)) || 1;
     const full = { ...sliderOptics, refraction: p.refraction, dispersion: p.dispersion, rimIntensity: p.rimIntensity, magnification: p.magnification };
     const optics = scale === 1 ? full : scaleOptics(full, scale);
@@ -7442,7 +7744,7 @@ function attachRange(canvas, area, slider) {
   let drag = null;
   const glassCenter = () => {
     const s = sim;
-    const { scale, optics, held } = look();
+    const { scale, optics, held } = look2();
     const length = lengthOf2();
     const lens = pressedLens(s.press.x, REST, held, p.restFrost, optics);
     const pc = saturate(s.press.x);
@@ -7504,7 +7806,7 @@ function attachRange(canvas, area, slider) {
   const layout = () => {
     const unit = unitOf();
     const areaH = rangeAreaHeight(p.size);
-    place(canvas, -R_MARGIN.x * unit, areaH / 2 - R_MARGIN.top * unit, areaW + R_MARGIN.x * 2 * unit, (R_MARGIN.top + R_MARGIN.bottom) * unit);
+    place2(canvas, -R_MARGIN.x * unit, areaH / 2 - R_MARGIN.top * unit, areaW + R_MARGIN.x * 2 * unit, (R_MARGIN.top + R_MARGIN.bottom) * unit);
   };
   layout();
   const ro2 = new ResizeObserver(() => {
@@ -7515,8 +7817,8 @@ function attachRange(canvas, area, slider) {
   });
   ro2.observe(area);
   const setValue = (v, e) => {
-    const { min, max, step: step2 } = bounds();
-    slider.api?.setValue(Math.min(max, Math.max(min, Math.round(v / step2) * step2)), { reason: "drag", event: e });
+    const { min, max, step: step3 } = bounds();
+    slider.api?.setValue(Math.min(max, Math.max(min, Math.round(v / step3) * step3)), { reason: "drag", event: e });
   };
   const setFraction = (f, e) => {
     const { min, max } = bounds();
@@ -8227,6 +8529,11 @@ function createMorph(matchWidth, opening, from) {
   const recoil = { x: 0, v: 0 };
   const cross = { x: 0, v: 0 };
   const calm = { x: 0, v: 0 };
+  const edgeA = { x: 0, v: 0 };
+  const sizeA = { x: 0, v: 0 };
+  const edgeX = { x: 0, v: 0 };
+  const sizeX = { x: 0, v: 0 };
+  const shapeSprings = [edgeA, sizeA, edgeX, sizeX];
   let waited = 0;
   const drop = { x: 0, v: 0 };
   let lingered = 0;
@@ -8533,13 +8840,18 @@ function createMorph(matchWidth, opening, from) {
       const offX = Math.abs(c.left + c.width / 2 - body.cx) / Math.max(c.width, 1);
       const offY = Math.abs(c.top + c.height / 2 - body.cy) / Math.max(c.height, 1);
       const alongY = apartY === apartX ? offY >= offX : apartY;
-      const ease3 = (leads) => p >= 1 ? p : leads ? 1 - (1 - Math.max(p, 0)) ** MENU.lead : Math.max(p, 0) ** MENU.follow;
-      const px2 = ease3(!alongY);
-      const py = ease3(alongY);
-      const hx = Math.max(lerp(body.hx, c.width / 2, px2), 0.5);
-      const hy = Math.max(lerp(body.hy, c.height / 2, py), 0.5);
-      const cx = lerp(body.cx, c.left + c.width / 2, px2);
-      const cy = lerp(body.cy, c.top + c.height / 2, py);
+      const axis = (c0, h0, c1, h1, e, s) => {
+        const dh = h1 - h0;
+        const w = clamp(Math.abs(c1 - c0) / Math.max(Math.abs(dh), 1));
+        const q = lerp(e, s, w);
+        return { half: Math.max(h0 + dh * q, 0.5), mid: c0 + (c1 - c0) * e + w * Math.sign(c1 - c0) * dh * (e - q) };
+      };
+      const X = axis(body.cx, body.hx, c.left + c.width / 2, c.width / 2, alongY ? edgeX.x : edgeA.x, alongY ? sizeX.x : sizeA.x);
+      const Y = axis(body.cy, body.hy, c.top + c.height / 2, c.height / 2, alongY ? edgeA.x : edgeX.x, alongY ? sizeA.x : sizeX.x);
+      const hx = X.half;
+      const hy = Y.half;
+      const cx = X.mid;
+      const cy = Y.mid;
       const half = Math.min(hx, hy);
       const far = clamp(p);
       const own = lerp(Math.min(body.hx, body.hy), Math.min(panelRadius, half), far);
@@ -8548,7 +8860,7 @@ function createMorph(matchWidth, opening, from) {
       const list = listOf();
       out2 = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy));
       blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r: r2, k: 0.05, material: surfaceGlass() };
-      grown = { cx, cy, hx, hy, r: r2, list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight } };
+      grown = { cx, cy, hx, hy, r: r2, alongY, dir: Math.sign(alongY ? c.top + c.height / 2 - body.cy : c.left + c.width / 2 - body.cx) || 1, list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight } };
     }
     const t = clamp(open2.x);
     const card = !c ? 0 : grows ? smooth(MENU.frostFrom, Math.max(MENU.frostTo, MENU.frostFrom + 0.01), t) : morphs ? smooth(MORPH.frostFrom, Math.max(MORPH.frostTo, MORPH.frostFrom + 0.01), clamp(calm.x)) : (1 - smooth(0, 0.35, clamp(b))) * smooth(0.35, 0.8, t);
@@ -8587,9 +8899,9 @@ function createMorph(matchWidth, opening, from) {
     return measured;
   };
   const carry = (s) => {
-    const set = (el, name, value, rest) => {
+    const set = (el, name, value, rest2) => {
       if (!el) return;
-      if (value === rest) el.style.removeProperty(name);
+      if (value === rest2) el.style.removeProperty(name);
       else if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
     };
     const list = listOf();
@@ -8606,9 +8918,19 @@ function createMorph(matchWidth, opening, from) {
       set(host, "--glass-label-blur", `${(MENU.labelBlur * away).toFixed(2)}px`, "0.00px");
       const g = s.grow;
       const l2 = g?.list;
-      const inset2 = g && l2 ? [g.cy - g.hy - l2.T, l2.L + l2.W - (g.cx + g.hx), l2.T + l2.H - (g.cy + g.hy), g.cx - g.hx - l2.L] : null;
+      const far = clamp((s.t - MENU.contentZoomFrom) / Math.max(1 - MENU.contentZoomFrom, 0.01));
+      const z = g && l2 && out > 0 ? 1 + MENU.contentZoom * (1 - far) ** 1.5 : 1;
+      const zoomed = Math.abs(z - 1) > 5e-4;
+      const rx = g && l2 && zoomed && !g.alongY ? g.dir * (z - 1) * l2.W / 2 : 0;
+      const ry = g && l2 && zoomed && g.alongY ? g.dir * (z - 1) * l2.H / 2 : 0;
+      set(list, "--glass-zoom", zoomed ? z.toFixed(4) : "", "");
+      set(list, "--glass-ride-x", rx ? `${rx.toFixed(2)}px` : "", "");
+      set(list, "--glass-ride-y", ry ? `${ry.toFixed(2)}px` : "", "");
+      const lx2 = l2 ? l2.L + l2.W / 2 : 0;
+      const ly2 = l2 ? l2.T + l2.H / 2 : 0;
+      const inset2 = g && l2 ? [l2.H / 2 + (g.cy - g.hy - ry - ly2) / z, l2.W / 2 - (g.cx + g.hx - rx - lx2) / z, l2.H / 2 - (g.cy + g.hy - ry - ly2) / z, l2.W / 2 + (g.cx - g.hx - rx - lx2) / z] : null;
       const cut = !!g && !!inset2 && out > 0 && inset2.some((v) => v > 0.5);
-      set(list, "--glass-clip", cut ? `inset(${inset2.map((v) => `${v.toFixed(1)}px`).join(" ")} round ${g.r.toFixed(1)}px)` : "", "");
+      set(list, "--glass-clip", cut ? `inset(${inset2.map((v) => `${v.toFixed(1)}px`).join(" ")} round ${(g.r / z).toFixed(1)}px)` : "", "");
       const soft2 = out > 0 && out < 1 ? MENU.contentBlur * (1 - out) : 0;
       set(list, "--glass-soft", softBlur(soft2, 1), "");
       return;
@@ -8835,6 +9157,7 @@ function createMorph(matchWidth, opening, from) {
       if (still2) {
         open2.x = cross.x = calm.x = drop.x = goal;
         open2.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0;
+        for (const sp of shapeSprings) sp.x = goal, sp.v = 0;
         rebounding = false;
         stepItems(goal, dt, true);
         rec = [];
@@ -8853,9 +9176,17 @@ function createMorph(matchWidth, opening, from) {
         if (goal && !live) return moving = true;
         const spring2 = goal ? { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.open : MENU.open, 0.05), zeta: 1 - clamp(MENU.openBounce, 0, 0.95) } : { omega: 2 * Math.PI / Math.max(quick() ? QUICK.menu.close : MENU.close, 0.05), zeta: 1 - clamp(MENU.closeBounce, 0, 0.95) };
         moving = stepSpring(open2, goal, spring2, dt);
+        const pace = quick() ? QUICK.menu.open / Math.max(MENU.open, 0.05) : 1;
+        const own = (period, bounce) => goal ? { omega: 2 * Math.PI / Math.max(period * pace, 0.05), zeta: 1 - clamp(bounce, 0, 0.95) } : spring2;
+        const m12 = stepSpring(edgeA, goal, own(MENU.reach, MENU.reachBounce), dt);
+        const m22 = stepSpring(sizeA, goal, own(MENU.size, MENU.sizeBounce), dt);
+        const m32 = stepSpring(edgeX, goal, own(MENU.reachAcross, MENU.reachAcrossBounce), dt);
+        const m42 = stepSpring(sizeX, goal, own(MENU.sizeAcross, MENU.sizeAcrossBounce), dt);
+        moving = moving || m12 || m22 || m32 || m42;
         stepItems(goal, dt, false);
         if (!goal && open2.x <= 0.012 && Math.abs(open2.v) <= 0.15) {
           open2.x = open2.v = 0;
+          for (const sp of shapeSprings) sp.x = sp.v = 0;
           if (!landed) {
             landed = true;
             stepItems(0, dt, true);
@@ -10046,8 +10377,8 @@ function attachSlide(root, canvas, live, controller) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     scratch2.width = Math.ceil(wide * dpr);
     scratch2.height = Math.ceil(tall * dpr);
-    const look = getComputedStyle(lit);
-    const key = `${wide}|${tall}|${dpr}|${lit.textContent}|${look.color}|${look.font}|${look.letterSpacing}|${look.textTransform}|${look.direction}|${document.documentElement.lang}`;
+    const look2 = getComputedStyle(lit);
+    const key = `${wide}|${tall}|${dpr}|${lit.textContent}|${look2.color}|${look2.font}|${look2.letterSpacing}|${look2.textTransform}|${look2.direction}|${document.documentElement.lang}`;
     if (key !== litKey) {
       litKey = key;
       litPicture.width = scratch2.width;
@@ -10247,10 +10578,10 @@ function attachSlide(root, canvas, live, controller) {
   let active = false;
   const tick = (dt, still2) => {
     early = active && lensOn ? root.getBoundingClientRect() : null;
-    active = step2(dt, still2);
+    active = step3(dt, still2);
     return active;
   };
-  const step2 = (dt, still2) => {
+  const step3 = (dt, still2) => {
     let goal = locked ? travel : 0;
     if (input === "drag") {
       goal = dragGoal < 0 ? pad * dragGoal / (d / 2 - dragGoal) : Math.min(dragGoal, travel);
@@ -10487,9 +10818,9 @@ function attachSlide(root, canvas, live, controller) {
   const onKeyDown = (e) => {
     if (!usable()) return;
     const k = e.key;
-    const step3 = k === "ArrowRight" || k === "ArrowUp" ? 0.1 : k === "ArrowLeft" || k === "ArrowDown" ? -0.1 : k === "PageUp" ? 0.25 : k === "PageDown" ? -0.25 : 0;
+    const step4 = k === "ArrowRight" || k === "ArrowUp" ? 0.1 : k === "ArrowLeft" || k === "ArrowDown" ? -0.1 : k === "PageUp" ? 0.25 : k === "PageDown" ? -0.25 : 0;
     const holds = k === " " || k === "Enter";
-    if (!step3 && !holds && k !== "Home" && k !== "End") return;
+    if (!step4 && !holds && k !== "Home" && k !== "End") return;
     e.preventDefault();
     if (input === "drag" || holds && e.repeat) return;
     nudged = true;
@@ -10497,7 +10828,7 @@ function attachSlide(root, canvas, live, controller) {
       input = "hold";
       hold = clamp(x.x / travel);
     } else {
-      keyValue = k === "Home" ? 0 : k === "End" ? 1 : clamp((input === "keys" ? keyValue : 0) + step3);
+      keyValue = k === "Home" ? 0 : k === "End" ? 1 : clamp((input === "keys" ? keyValue : 0) + step4);
       input = "keys";
       if (keyValue >= 0.999) commit();
       else if (keyValue <= 1e-3) input = "none";
@@ -10828,7 +11159,7 @@ function fieldOf() {
   if (field !== void 0) return field;
   field = null;
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   const picture = document.createElement("canvas");
   const ctx = picture.getContext("2d");
   if (!gl || !ctx) return null;
@@ -10871,7 +11202,7 @@ function fieldOf() {
   return field;
 }
 var running = null;
-var ease = (t) => t * t * (3 - 2 * t);
+var ease2 = (t) => t * t * (3 - 2 * t);
 function play2(point, options, frame, fixed) {
   if (!canGather()) return null;
   const engine2 = getGlassEngine();
@@ -10984,7 +11315,7 @@ function play2(point, options, frame, fixed) {
   const run = { end, gather: from };
   running = run;
   let blank = true;
-  const step2 = () => {
+  const step3 = () => {
     if (ended) return false;
     const now2 = performance.now();
     if (!fixed?.()) {
@@ -11035,7 +11366,7 @@ function play2(point, options, frame, fixed) {
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   document.body.appendChild(canvas);
-  release = engine2.drive(step2);
+  release = engine2.drive(step3);
   return { end, canvas };
 }
 function canGather() {
@@ -11048,7 +11379,7 @@ function gatherPage(point, options = {}) {
   const run = play2(point, options, (t, from, reach) => {
     if (t < GATHER.in) {
       const pull = t / GATHER.in;
-      top0 = from + (1 - from) * ease(pull) * pull;
+      top0 = from + (1 - from) * ease2(pull) * pull;
       return { gather: top0, haze: top0, front: 0, ring: 0 };
     }
     const since = t - GATHER.in;
@@ -11056,7 +11387,7 @@ function gatherPage(point, options = {}) {
     if (k >= 1) return null;
     const gather = top0 * Math.max(0, 1 - since / GATHER.release) ** 2;
     const front = (GATHER.peek + (1 - GATHER.peek) * (1 - (1 - k) ** 2.4)) * reach;
-    const ring = (1 - k) ** 1.2 * ease(clamp(since / GATHER.ramp)) * ease(clamp(since / GATHER.ringIn));
+    const ring = (1 - k) ** 1.2 * ease2(clamp(since / GATHER.ramp)) * ease2(clamp(since / GATHER.ringIn));
     return { gather, haze: gather, front, ring };
   });
   return run && run.end;
@@ -11275,7 +11606,7 @@ function frontEasing(s) {
   return curveFn;
 }
 var RIM_EASING = bezierEase(0.42, 0, 0.58, 1);
-var smooth2 = (a, b, x) => {
+var smooth3 = (a, b, x) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
 };
@@ -11319,7 +11650,7 @@ function waveFront(progress, source, width, height2, style, focus, out) {
   const dur = duration(style);
   const t = Math.min(Math.max(progress, 0), 1) * dur;
   const sinceLaunch = t - style.anticipation;
-  const gathered = smooth2(0, Math.max(style.anticipation, 1e-3), t);
+  const gathered = smooth3(0, Math.max(style.anticipation, 1e-3), t);
   const x = Math.min(Math.max(sinceLaunch / style.travel, 0), 1);
   const moved = frontEasing(style)(x);
   const ring = style.type === "center";
@@ -11341,7 +11672,7 @@ function waveFront(progress, source, width, height2, style, focus, out) {
   const fullShift = lean * length / 2 * style.orientation;
   const fullLean = lean * style.orientation * MAX_TILT;
   const fullTilt = turned + fullLean;
-  const opening = smooth2(0, 0.45, moved);
+  const opening = smooth3(0, 0.45, moved);
   const cs = Math.cos(fullTilt);
   const sn = Math.sin(fullTilt);
   let reach = 0;
@@ -11351,32 +11682,32 @@ function waveFront(progress, source, width, height2, style, focus, out) {
     reach = Math.max(reach, Math.hypot((cs * dx + sn * dy) * fullSquash, -sn * dx + cs * dy));
   }
   const crossed2 = reach + (style.swell + COVER_ZONE) * fullSquash;
-  const settling = 1 - smooth2(SETTLE_START, SETTLE_END, x);
+  const settling = 1 - smooth3(SETTLE_START, SETTLE_END, x);
   const launchRadius = startRadius + Math.max(style.launchGap, 0);
   const radius = sinceLaunch < 0 ? launchRadius + style.inhale * (1 - gathered) : launchRadius + (crossed2 + OVERSHOOT - launchRadius) * moved;
   const gatheredGlow = Math.min(GATHERED_GLOW * Math.max(style.gatherGlow, 0), 1);
   const clearStart = startRadius - style.rimSoftness;
   const clearEnd = reach + (style.rimSoftness + style.swell) * fullSquash;
   const f = out ?? newFront();
-  const facing = smooth2(0, 0.1, moved);
+  const facing = smooth3(0, 0.1, moved);
   f.ox = midX + fullShift * facing * ax;
   f.oy = midY + fullShift * facing * ay;
   f.tilt = turned + fullLean * facing;
   f.spine = startSpine * (1 - opening);
   f.radius = radius;
   f.moved = moved;
-  f.squash = 1 + (fullSquash - 1) * smooth2(0, 0.5, moved);
+  f.squash = 1 + (fullSquash - 1) * smooth3(0, 0.5, moved);
   f.time = t;
-  f.energy = smooth2(0, 0.05, x) * settling;
-  f.swell = style.swell * smooth2(0, 0.3, moved);
+  f.energy = smooth3(0, 0.05, x) * settling;
+  f.swell = style.swell * smooth3(0, 0.3, moved);
   f.width = width;
   f.height = height2;
-  f.gravity = style.pull * gathered * (1 - smooth2(0, RELEASE, sinceLaunch));
-  f.glow = sinceLaunch < 0 ? gatheredGlow * gathered : (gatheredGlow + (1 - gatheredGlow) * smooth2(0, 0.07, x)) * settling;
+  f.gravity = style.pull * gathered * (1 - smooth3(0, RELEASE, sinceLaunch));
+  f.glow = sinceLaunch < 0 ? gatheredGlow * gathered : (gatheredGlow + (1 - gatheredGlow) * smooth3(0, 0.07, x)) * settling;
   f.clearRadius = clearStart + (clearEnd - clearStart) * RIM_EASING((sinceLaunch - style.linger) / Math.max(style.rimFade, 0.01));
   f.hairClearRadius = clearStart + (clearEnd - clearStart) * RIM_EASING((sinceLaunch - style.linger - style.hairlineLinger) / Math.max(style.hairlineFade, 0.01));
-  f.rim = style.rimStrength * smooth2(0, 0.1, x) * (1 - smooth2(0.9, 1, t / dur));
-  f.sparkle = smooth2(0, Math.max(style.anticipation, 1e-3) * 0.35, t);
+  f.rim = style.rimStrength * smooth3(0, 0.1, x) * (1 - smooth3(0.9, 1, t / dur));
+  f.sparkle = smooth3(0, Math.max(style.anticipation, 1e-3) * 0.35, t);
   f.flying = Math.max(sinceLaunch, 0);
   f.launched = sinceLaunch > 0;
   f.hasCleared = radius > crossed2;
@@ -11419,7 +11750,7 @@ function makeParticles(style) {
   const out = [];
   for (let k = 0; k < Math.round(style.particleCount); k++) {
     const i = k + 1;
-    const scatter = (step2) => i * step2 % 1;
+    const scatter = (step3) => i * step3 % 1;
     const small = scatter(0.5497004779);
     out.push({
       index: i,
@@ -11450,8 +11781,8 @@ function particleAt(p, front, source, style, out = { x: 0, y: 0, a: 0 }) {
     const hops = front.time / p.hop + p.hopOffset;
     const count2 = Math.floor(hops);
     const along2 = hops - count2;
-    const hopping = smooth2(0, 0.25, along2) * (1 - smooth2(0.55, 1, along2));
-    const ending = 1 - smooth2(style.anticipation * 0.75, style.anticipation, front.time);
+    const hopping = smooth3(0, 0.25, along2) * (1 - smooth3(0.55, 1, along2));
+    const ending = 1 - smooth3(style.anticipation * 0.75, style.anticipation, front.time);
     const a2 = front.sparkle * hopping * ending * glint * style.gatherDots;
     if (front.ring) {
       const angle = pHash(p.index, count2, 1) * 2 * Math.PI;
@@ -11482,7 +11813,7 @@ function particleAt(p, front, source, style, out = { x: 0, y: 0, a: 0 }) {
     out.a = a2;
     return out;
   }
-  const burning = 1 - smooth2(p.life * 0.55, p.life, front.flying);
+  const burning = 1 - smooth3(p.life * 0.55, p.life, front.flying);
   const a = burning * glint;
   const swaying = p.sway * Math.sin(p.swayRate * front.flying + p.phase) * Math.min(front.flying / 0.25, 1);
   if (front.ring) {
@@ -12589,7 +12920,7 @@ function bandOf() {
   if (band !== void 0) return band;
   band = null;
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true });
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true, depth: false, stencil: false });
   if (!gl) return null;
   const compile2 = (type, source) => {
     const shader = gl.createShader(type);
@@ -12663,13 +12994,13 @@ function rename(marked) {
   for (const el of marked) el.removeAttribute("data-sweep-unnamed");
   marked.clear();
 }
-var wave;
+var wave2;
 var PHONE = 393 * 852;
 var MOST = 9e6;
 var AT_ONCE = { anticipation: 0, pull: 0, inhale: 0, gatherGlow: 0, gatherDots: 0 };
 function waveOf() {
-  if (wave !== void 0) return wave;
-  wave = null;
+  if (wave2 !== void 0) return wave2;
+  wave2 = null;
   const canvas = document.createElement("canvas");
   const renderer = new WaveRenderer(canvas, { alpha: true });
   if (!renderer.ok) return null;
@@ -12688,7 +13019,7 @@ function waveOf() {
   canvas.addEventListener("webglcontextlost", () => {
     canvas.remove();
     for (const p of made.pictures) p.remove();
-    wave = void 0;
+    wave2 = void 0;
   });
   bringCss();
   try {
@@ -12703,7 +13034,7 @@ function waveOf() {
     }
   } catch {
   }
-  wave = made;
+  wave2 = made;
   return made;
 }
 var rgb255 = (hex) => {
@@ -12937,14 +13268,14 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
     let { gather, haze: haze2 } = now2;
     if (phase === "waiting" || phase === "snap") {
       const pull = clamp((time - began) / (S.gather + S.beat));
-      gather = leanFrom + Math.max(0, S.hold - leanFrom) * ease2(pull) * pull;
+      gather = leanFrom + Math.max(0, S.hold - leanFrom) * ease3(pull) * pull;
       haze2 = hazeFrom;
       if (phase === "snap") {
         const top = Math.max(S.strike, snapFrom);
         const length = top > 0 ? S.snap * (1 - snapFrom / top) : 0;
         const blow = length > 0 ? clamp((time - readyAt) / length) : 1;
         gather = snapFrom + (top - snapFrom) * land(blow);
-        haze2 = hazeFrom + (1 - hazeFrom) * ease2(blow);
+        haze2 = hazeFrom + (1 - hazeFrom) * ease3(blow);
         if (blow >= 1) {
           now2 = { gather, haze: haze2 };
           lean?.lean(gather, haze2);
@@ -12975,7 +13306,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
           const box = lean?.canvas.getBoundingClientRect();
           w.cut[1].style.clipPath = box ? ahead(box.left, box.top) : "";
         }
-        if (keptFade) keptFade.currentTime = ease2(clamp((front.radius * k - farthest - 24) / (0.3 * H))) * 1e3;
+        if (keptFade) keptFade.currentTime = ease3(clamp((front.radius * k - farthest - 24) / (0.3 * H))) * 1e3;
       }
       let count2 = 0;
       for (const particle of particles) {
@@ -12998,7 +13329,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   });
   return true;
 }
-var ease2 = (t) => t * t * (3 - 2 * t);
+var ease3 = (t) => t * t * (3 - 2 * t);
 var land = (t) => 1 - (1 - t) ** 3;
 var rgb = (hex) => {
   const h = hex.replace("#", "");
@@ -13116,7 +13447,7 @@ function sweepPage({ at: point, keep, under = keep, span, above, tune, work, cha
   const reach = Math.hypot(Math.max(point.x, W - point.x), Math.max(point.y, H - point.y)) / H;
   const travel = ring ? { start: 0, end: reach + tail } : { start: -0.2, end: 1 + tail + S.curve };
   const center = clamp(sideways ? point.y / H : point.x / W);
-  const place2 = (across, along3) => {
+  const place3 = (across, along3) => {
     const a2 = far ? 1 - along3 : along3;
     return sideways ? [a2 * W, across * H] : [across * W, a2 * H];
   };
@@ -13136,10 +13467,10 @@ function sweepPage({ at: point, keep, under = keep, span, above, tune, work, cha
     for (let i = 0; i <= 32; i++) {
       const u = -0.02 + 1.04 * i / 32;
       const cc = clamp((u - center) / 0.5, -1, 1);
-      add(...place2(u, pos - S.curve * cc * cc));
+      add(...place3(u, pos - S.curve * cc * cc));
     }
-    add(...place2(1.02, pos + 3));
-    add(...place2(-0.02, pos + 3));
+    add(...place3(1.02, pos + 3));
+    add(...place3(-0.02, pos + 3));
     return `polygon(${points.join(", ")})`;
   };
   const along2 = sideways ? W : H;
@@ -13180,7 +13511,7 @@ function sweepPage({ at: point, keep, under = keep, span, above, tune, work, cha
   if (over) clear();
   const farthest = over ? Math.max(Math.hypot(over.left - point.x, over.top - point.y), Math.hypot(over.right - point.x, over.top - point.y), Math.hypot(over.left - point.x, over.bottom - point.y), Math.hypot(over.right - point.x, over.bottom - point.y)) : 0;
   const passed = [(farthest + 24) / (travel.end * H), (farthest + 24) / (travel.end * H) + 0.3 / travel.end].map((v) => clamp(v, 0, 0.98));
-  const kept = (progress) => 1 - ease2(clamp((progress - passed[0]) / Math.max(1e-3, passed[1] - passed[0])));
+  const kept = (progress) => 1 - ease3(clamp((progress - passed[0]) / Math.max(1e-3, passed[1] - passed[0])));
   gl.uniform1f(at.uStops, colors ? 1 : 0);
   if (colors) for (let i = 0; i < 4; i++) gl.uniform3f(at[`uC${i}`], ...rgb(colors[i % colors.length]));
   const { a, b: pb, c, d } = S.palette;
@@ -13335,17 +13666,17 @@ function sweepPage({ at: point, keep, under = keep, span, above, tune, work, cha
     let crest = { along: 0, ring: 0 };
     if (phase === "waiting" || phase === "snap") {
       const pull = clamp((time - began) / (S.gather + S.beat));
-      gather = leanFrom + Math.max(0, S.hold - leanFrom) * ease2(pull) * pull;
+      gather = leanFrom + Math.max(0, S.hold - leanFrom) * ease3(pull) * pull;
       haze2 = whole ? Math.max(hazeFrom, Math.min(1, gather)) : hazeFrom;
-      strength = (whole ? 1 : 0.55) * ease2(pull);
-      progress = S.peek * ease2(pull);
+      strength = (whole ? 1 : 0.55) * ease3(pull);
+      progress = S.peek * ease3(pull);
       if (phase === "snap") {
         const top = Math.max(S.strike, snapFrom);
         const length = top > 0 ? S.snap * (1 - snapFrom / top) : 0;
         const k = length > 0 ? clamp((time - readyAt) / length) : 1;
         gather = snapFrom + (top - snapFrom) * land(k);
-        haze2 = hazeFrom + (1 - hazeFrom) * ease2(k);
-        strength = Math.max(strength, ease2(k));
+        haze2 = hazeFrom + (1 - hazeFrom) * ease3(k);
+        strength = Math.max(strength, ease3(k));
         if (k >= 1) turn2();
       }
     } else if (phase === "run") {
@@ -13355,9 +13686,9 @@ function sweepPage({ at: point, keep, under = keep, span, above, tune, work, cha
       gather = breakFrom * go;
       haze2 = Math.min(1, breakFrom) * go;
       const r = S.rippleRun > 0 ? clamp(since / S.rippleRun) : 1;
-      crest = { along: GATHER.peek + (1 - GATHER.peek) * (1 - (1 - r) ** 2.4), ring: S.ripple * (1 - r) ** 1.2 * ease2(clamp(since / S.ramp)) };
+      crest = { along: GATHER.peek + (1 - GATHER.peek) * (1 - (1 - r) ** 2.4), ring: S.ripple * (1 - r) ** 1.2 * ease3(clamp(since / S.ramp)) };
       progress = S.peek + (1 - S.peek) * (1 - (1 - k) ** 2.4);
-      strength = (waked ? 1 - ease2(clamp((k - 0.7) / 0.3)) : (1 - k) ** 1.2) * (rampFrom + (1 - rampFrom) * ease2(clamp(since / S.ramp)));
+      strength = (waked ? 1 - ease3(clamp((k - 0.7) / 0.3)) : (1 - k) ** 1.2) * (rampFrom + (1 - rampFrom) * ease3(clamp(since / S.ramp)));
       for (const clip of clips) clip.currentTime = clamp(progress) * 1e3;
       if (transition && progress >= gone) leave4();
       if (k >= 1) {
@@ -13409,10 +13740,10 @@ function warmSweep(control, from = SWEEP.from) {
   ];
   const next2 = () => {
     if (stopped) return;
-    const step2 = !playing && !pulled && canSweep() && getGlassEngine() ? steps.shift() : void 0;
-    if (!step2) return;
+    const step3 = !playing && !pulled && canSweep() && getGlassEngine() ? steps.shift() : void 0;
+    if (!step3) return;
     try {
-      step2();
+      step3();
     } catch {
     }
     if (steps.length) later();
@@ -13432,7 +13763,7 @@ function pullPage(slider, from = SWEEP.from) {
   let down = false;
   let watching = false;
   let mine = null;
-  let rest = () => {
+  let rest2 = () => {
   };
   let unwarm = () => {
   };
@@ -13448,7 +13779,7 @@ function pullPage(slider, from = SWEEP.from) {
     }
     mine = null;
   };
-  const step2 = () => {
+  const step3 = () => {
     if (mine && pulled !== mine) mine = null;
     else {
       const along2 = clamp(Number(slider.getAttribute("aria-valuenow")) / 100 || 0);
@@ -13480,7 +13811,7 @@ function pullPage(slider, from = SWEEP.from) {
     const engine2 = getGlassEngine();
     if (!engine2) return;
     watching = true;
-    rest = engine2.drive(step2);
+    rest2 = engine2.drive(step3);
   };
   const lift = () => void (down = false);
   const on = ["pointerdown", "keydown"];
@@ -13491,7 +13822,7 @@ function pullPage(slider, from = SWEEP.from) {
     for (const type of on) slider.removeEventListener(type, press);
     for (const type of off) slider.removeEventListener(type, lift);
     cool();
-    rest();
+    rest2();
     drop();
   };
 }
@@ -13645,7 +13976,7 @@ function hazeLayers(blur, cut) {
   const squares = n * (n + 1) * (2 * n + 1) / 6;
   const most = Math.max(0, blur * HAZE.peak);
   return Array.from({ length: n }, (_, i) => {
-    const at = (length, step2, less = 0) => `${(Math.max(0, length) * step2 / n - less).toFixed(1)}px`;
+    const at = (length, step3, less = 0) => `${(Math.max(0, length) * step3 / n - less).toFixed(1)}px`;
     const across = `linear-gradient(to right, transparent ${at(HAZE.rampX, i, cut.left)}, #000 ${at(HAZE.rampX, i + 1, cut.left)}, #000 calc(100% - ${at(HAZE.rampX, i + 1, cut.right)}), transparent calc(100% - ${at(HAZE.rampX, i, cut.right)}))`;
     const down = `linear-gradient(to bottom, transparent ${at(HAZE.rampTop, i)}, #000 ${at(HAZE.rampTop, i + 1)}, #000 calc(100% - ${at(HAZE.rampBottom, i + 1)}), transparent calc(100% - ${at(HAZE.rampBottom, i)}))`;
     return { blur: `blur(${(most * (i + 1) / Math.sqrt(squares)).toFixed(2)}px)`, mask: `${across}, ${down}` };
@@ -13840,12 +14171,12 @@ function unbind5(el) {
 }
 function standFor(region) {
   const toaster = toasterOf(region.el);
-  const place2 = `${sideOf(region.el)} ${alignOf(region.el)}`;
-  if (region.stand && region.stand.toaster === toaster && region.stand.place === place2) return;
+  const place3 = `${sideOf(region.el)} ${alignOf(region.el)}`;
+  if (region.stand && region.stand.toaster === toaster && region.stand.place === place3) return;
   region.stand?.stop();
   region.stand = null;
   if (!toaster) return;
-  const stand = { toaster, place: place2 };
+  const stand = { toaster, place: place3 };
   stands.add(stand);
   let seen = new Set(toaster.toasts().map((item) => item.id));
   const stop = toaster.subscribe(() => {
@@ -13854,7 +14185,7 @@ function standFor(region) {
     seen = new Set(ids);
     if (!arrived2) return;
     for (const other of stands) {
-      if (other.place !== place2 && other.toaster !== toaster && other.toaster.toasts().length) other.toaster.dismiss();
+      if (other.place !== place3 && other.toaster !== toaster && other.toaster.toasts().length) other.toaster.dismiss();
     }
   });
   region.stand = {
@@ -14401,7 +14732,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
   const mr = { x: 0, v: 0 };
   const press = { x: 0, v: 0 };
   const bud = { x: 1, v: 0 };
-  const place2 = (b) => {
+  const place3 = (b) => {
     mx.x = b.x;
     my.x = b.y;
     mw.x = b.w;
@@ -14452,7 +14783,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     bud.v = 0;
     fade3?.cancel();
     fade3 = null;
-    if (target) place2(target);
+    if (target) place3(target);
     delete root.dataset.glassMoving;
     delete root.dataset.glassTraveling;
     view.dirty = true;
@@ -14464,7 +14795,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
   let wasTraveling = false;
   const start = () => {
     if (active || !target) return;
-    place2(target);
+    place3(target);
     active = true;
   };
   const view = {
@@ -14660,7 +14991,7 @@ function attachLens(canvas, { orientation, disabled }, handle) {
     const y = dragY ?? downY;
     const near = nearest(x, y, all);
     if (!near) return;
-    place2(clampGoal(x, y, all, near, target.r));
+    place3(clampGoal(x, y, all, near, target.r));
     bud.x = bud.v = 0;
     press.x = 1;
     press.v = 0;
@@ -14899,6 +15230,7 @@ ${ACCORDION_CSS}
 ${SEARCH_CSS}
 ${DATE_REEL_CSS}
 ${CAROUSEL_CSS2}
+${COUNTER_CSS}
 ${SWAP_CSS}
 ${CARD_CSS}
 `;
@@ -14946,6 +15278,9 @@ function startGlass() {
   const carousels2 = /* @__PURE__ */ new Set();
   carouselsIn(root, carousels2);
   for (const c of carousels2) syncCarousel(c);
+  const counters = /* @__PURE__ */ new Set();
+  countersIn(root, counters);
+  for (const c of counters) syncCounter(c);
   const pulls2 = /* @__PURE__ */ new Set();
   pullsIn(root, pulls2);
   for (const p of pulls2) syncPull(p);
@@ -14967,6 +15302,7 @@ function startGlass() {
     const toasters2 = /* @__PURE__ */ new Set();
     const reels2 = /* @__PURE__ */ new Set();
     const carousels3 = /* @__PURE__ */ new Set();
+    const counters2 = /* @__PURE__ */ new Set();
     const pulls3 = /* @__PURE__ */ new Set();
     const pickers3 = /* @__PURE__ */ new Set();
     const previews2 = /* @__PURE__ */ new Set();
@@ -14985,6 +15321,7 @@ function startGlass() {
           toasterAround(r.target, toasters2);
           dateReelAround(r.target, reels2);
           carouselAround(r.target, carousels3);
+          counterChanged(r.target, counters2);
           pullAround(r.target, pulls3);
         }
         continue;
@@ -15000,12 +15337,14 @@ function startGlass() {
         toastersIn(n, toasters2);
         dateReelsIn(n, reels2);
         carouselsIn(n, carousels3);
+        countersIn(n, counters2);
         pullsIn(n, pulls3);
         filesIn(n, pickers3, previews2);
       }
       searchAround(r.target, searches3);
       toasterAround(r.target, toasters2);
       dateReelAround(r.target, reels2);
+      counterShown(r.target, counters2);
       for (const n of r.addedNodes) inputsIn(n, hosts2, errors2);
       slidesIn(r.target, slides4);
       if (r.addedNodes.length) fitsIn(r.target, fits);
@@ -15021,6 +15360,7 @@ function startGlass() {
     for (const t of toasters2) syncToaster(t);
     for (const d of reels2) syncDateReel(d);
     for (const c of carousels3) syncCarousel(c);
+    for (const c of counters2) syncCounter(c);
     for (const p of pulls3) syncPull(p);
     for (const p of pickers3) syncFiles(p);
     for (const i of previews2) syncPreview(i);
@@ -15028,7 +15368,7 @@ function startGlass() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...PULL_ATTRIBUTES, ...FILES_ATTRIBUTES]
+    attributeFilter: [...LAYER_ATTRIBUTES, ...VIEW_ATTRIBUTES, ...CONTROL_ATTRIBUTES, ...REVEAL_ATTRIBUTES, ...INPUT_ATTRIBUTES, ...SLIDE_ATTRIBUTES, ...POPUP_ATTRIBUTES, ...ACCORDION_ATTRIBUTES, ...SEARCH_ATTRIBUTES, ...TOASTER_ATTRIBUTES, ...DATE_REEL_ATTRIBUTES, ...CAROUSEL_ATTRIBUTES, ...COUNTER_ATTRIBUTES, ...PULL_ATTRIBUTES, ...FILES_ATTRIBUTES]
   });
 }
 
