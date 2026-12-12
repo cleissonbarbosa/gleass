@@ -68,12 +68,60 @@ pub type Variant {
   Destructive
 }
 
+/// An opening or a closing, as `on_change` tells it.
+pub type Change {
+  Change(
+    /// Whether it is open now.
+    open: Bool,
+    /// Why: `"trigger-press"`, `"close-press"`, `"outside-press"`,
+    /// `"escape-key"`, `"back"`, `"action"` (a Close part's work is done),
+    /// `"shortcut"`, `"swipe"`, `"imperative"` (your `open`)…
+    reason: String,
+    /// The `value` of the Close part that closed it (an alert's
+    /// `"confirm"`), if one did.
+    return_value: Option(String),
+  )
+}
+
+/// Why a dismissal was refused (`on_dismiss_attempt`).
+pub type DismissReason {
+  EscapeKey
+  OutsidePress
+  /// Android's back button or gesture.
+  Back
+  Swipe
+  OtherReason(String)
+}
+
+/// The work a Close part's press started (`close_action`), from your model.
+pub type Work {
+  /// Nothing runs: a press closes the dialog, unless your update starts work.
+  Idle
+  /// The work runs: the dialog stays open and the part is pending. Set
+  /// `Idle` when it is done, and the dialog closes.
+  Running
+  /// The work failed: the dialog stays open, ready for another press.
+  Failed
+}
+
+/// When the answers stack (`footer_with`).
+pub type Stack {
+  /// Three, or two that do not fit (default).
+  StackAuto
+  StackAlways
+  /// Never: two or three stay in a row, one width each.
+  StackNever
+}
+
 pub opaque type Dialog(msg) {
   Dialog(
     alert: Bool,
     open: Option(Bool),
     default_open: Bool,
     on_open_change: Option(fn(Bool) -> msg),
+    on_change: Option(fn(Change) -> msg),
+    on_dismiss_attempt: Option(fn(DismissReason) -> msg),
+    shortcut: Option(String),
     modal: Modal,
     dismissible: Bool,
     dim: Option(Float),
@@ -92,6 +140,9 @@ pub fn new() -> Dialog(msg) {
     open: None,
     default_open: False,
     on_open_change: None,
+    on_change: None,
+    on_dismiss_attempt: None,
+    shortcut: None,
     modal: Modal,
     dismissible: True,
     dim: None,
@@ -127,6 +178,43 @@ pub fn on_open_change(
   on_open_change: fn(Bool) -> msg,
 ) -> Dialog(msg) {
   Dialog(..dialog, on_open_change: Some(on_open_change))
+}
+
+/// `on_open_change`, told why and with what: the reason, and the `value` of
+/// the Close part that closed it (an alert's answer). It takes the place of
+/// `on_open_change`.
+///
+/// ```gleam
+/// dialog.on_change(fn(change) {
+///   case change.return_value {
+///     Some("confirm") -> UserConfirmed
+///     _ -> UserLeftTheDialog(change.open)
+///   }
+/// })
+/// ```
+pub fn on_change(
+  dialog: Dialog(msg),
+  on_change: fn(Change) -> msg,
+) -> Dialog(msg) {
+  Dialog(..dialog, on_change: Some(on_change))
+}
+
+/// The message sent when a dismissal was refused: `dismissible(False)`, an
+/// alert's outside press, or a Close part whose work runs. Ask "Discard
+/// changes?" here.
+pub fn on_dismiss_attempt(
+  dialog: Dialog(msg),
+  on_dismiss_attempt: fn(DismissReason) -> msg,
+) -> Dialog(msg) {
+  Dialog(..dialog, on_dismiss_attempt: Some(on_dismiss_attempt))
+}
+
+/// Keys that open it from anywhere on the page, as `mod+k` (`mod`: Command
+/// on Apple platforms, Control elsewhere). They go on its triggers, which
+/// say them to screen readers; `keys` shows them inside one. A modal dialog
+/// pauses the page's shortcuts while it is open.
+pub fn shortcut(dialog: Dialog(msg), keys: String) -> Dialog(msg) {
+  Dialog(..dialog, shortcut: Some(keys))
 }
 
 /// How it shares the page (not for an alert, which is always modal).
@@ -197,20 +285,74 @@ pub fn view(dialog: Dialog(msg), children: List(Element(msg))) -> Element(msg) {
     True -> []
     False -> [attribute("dismissible", "false")]
   }
-  let change = case dialog.on_open_change {
-    Some(on_open_change) -> [
+  let change = case dialog.on_change, dialog.on_open_change {
+    Some(on_change), _ -> [
+      event.on("openchange", {
+        use open <- decode.subfield(["detail", "value"], decode.bool)
+        use reason <- decode.then(decode.optionally_at(
+          ["detail", "reason"],
+          "",
+          decode.string,
+        ))
+        use return_value <- decode.then(decode.optionally_at(
+          ["detail", "returnValue"],
+          None,
+          decode.optional(decode.string),
+        ))
+        decode.success(on_change(Change(open:, reason:, return_value:)))
+      }),
+    ]
+    None, Some(on_open_change) -> [
       event.on(
         "openchange",
         decode.at(["detail", "value"], decode.bool)
           |> decode.map(on_open_change),
       ),
     ]
+    None, None -> []
+  }
+  let refused = case dialog.on_dismiss_attempt {
+    Some(on_dismiss_attempt) -> [
+      event.on(
+        "dismissattempt",
+        decode.optionally_at(["detail", "reason"], "", decode.string)
+          |> decode.map(fn(reason) {
+            on_dismiss_attempt(case reason {
+              "escape-key" -> EscapeKey
+              "outside-press" -> OutsidePress
+              "back" -> Back
+              "swipe" -> Swipe
+              other -> OtherReason(other)
+            })
+          }),
+      ),
+    ]
     None -> []
   }
   element.element(
     tag(dialog, ""),
-    list.flatten([open, default_open, modal, dismissible, change]),
+    list.flatten([open, default_open, modal, dismissible, change, refused]),
     children,
+  )
+}
+
+fn trigger_attributes(dialog: Dialog(msg)) -> List(Attribute(msg)) {
+  option.values([option.map(dialog.shortcut, attribute("shortcut", _))])
+}
+
+/// The keys of `shortcut`, as each platform writes them (`⌘K`, `Ctrl+K`):
+/// put it inside a trigger's button, after its label.
+pub fn keys(
+  dialog: Dialog(msg),
+  attributes: List(Attribute(msg)),
+) -> Element(msg) {
+  element.element(
+    tag(dialog, "-shortcut"),
+    [
+      attribute.class("text-[13px] font-normal tracking-wide opacity-60"),
+      ..attributes
+    ],
+    [],
   )
 }
 
@@ -221,7 +363,7 @@ pub fn trigger(
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
-  element.element(tag(dialog, "-trigger"), [], [
+  element.element(tag(dialog, "-trigger"), trigger_attributes(dialog), [
     button.view_as(
       button,
       html.button,
@@ -233,7 +375,7 @@ pub fn trigger(
 
 /// A trigger on a button of your own (a `<button>`, or a group's item).
 pub fn trigger_as(dialog: Dialog(msg), button: Element(msg)) -> Element(msg) {
-  element.element(tag(dialog, "-trigger"), [], [button])
+  element.element(tag(dialog, "-trigger"), trigger_attributes(dialog), [button])
 }
 
 /// The pane, in the middle of the page (of its frame with `inline`), and the
@@ -404,7 +546,25 @@ pub fn footer(
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
-  let stacked = stack || list.length(children) > 2
+  let stack = case stack {
+    True -> StackAlways
+    False -> StackAuto
+  }
+  footer_with(stack, attributes, children)
+}
+
+/// `footer`, saying when the answers stack: `StackNever` keeps three in a
+/// row.
+pub fn footer_with(
+  stack: Stack,
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg) {
+  let stacked = case stack {
+    StackAlways -> True
+    StackNever -> False
+    StackAuto -> list.length(children) > 2
+  }
   // A row that wraps backwards. Each button starts at half the row (less half
   // the gap) and never narrower than its words, so the two share it in one
   // width until either needs more than half; then they wrap, and the first
@@ -433,6 +593,56 @@ pub fn close(
   element.element(
     tag(dialog, "-close"),
     option.values([option.map(value, attribute("value", _))]),
+    [
+      html.button(
+        [
+          attribute.type_("button"),
+          attribute("data-glass-pick", ""),
+          attribute.class(action <> " " <> look(variant)),
+          ..attributes
+        ],
+        children,
+      ),
+    ],
+  )
+}
+
+/// A Close part whose press starts work (saving, deleting) and closes the
+/// dialog only once it is done. The press sends `on_press`; your update sets
+/// `work` to `Running` and starts the work, then to `Idle` when it is done
+/// (the dialog closes, with reason `"action"`) or to `Failed` (it stays open,
+/// for another press). While it runs the part is pending (`data-pending`,
+/// `aria-busy`) and nothing but your `open` closes the dialog. An update that
+/// starts no work lets the dialog close, as a plain Close part does.
+///
+/// ```gleam
+/// dialog.close_action(rename, dialog.Solid, None, model.saving, UserSaved, [], [
+///   html.text("Save"),
+/// ])
+/// ```
+pub fn close_action(
+  dialog: Dialog(msg),
+  variant: Variant,
+  value: Option(String),
+  work: Work,
+  on_press: msg,
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg) {
+  element.element(
+    tag(dialog, "-close"),
+    [
+      // UI SDK's `action`: a press fires a cancelable `action` event, whose
+      // work js/dialog.ts hands over from `data-glass-work`.
+      attribute("action", ""),
+      attribute("data-glass-work", case work {
+        Idle -> "idle"
+        Running -> "running"
+        Failed -> "failed"
+      }),
+      event.on("action", decode.success(on_press)),
+      ..option.values([option.map(value, attribute("value", _))])
+    ],
     [
       html.button(
         [

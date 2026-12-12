@@ -227,7 +227,9 @@ function replace(error: HTMLElement, fresh = false) {
   el.setAttribute('data-glass-pill', '')
   const own = error.getAttribute('data-pill-class')
   if (own) el.className = own
-  el.textContent = carrier.textContent
+  // A copy of the message, markup and all (the pill is a picture: aria-hidden, never pressed).
+  for (const node of carrier.childNodes) el.append(node.cloneNode(true))
+  for (const own of el.querySelectorAll('[id]')) own.removeAttribute('id')
   holder.append(el)
   const pill: Pill = { el, leaving: false, arrival: null, timer: 0 }
   s.pills.push(pill)
@@ -282,7 +284,8 @@ function told(error: HTMLElement, s: Pills) {
   const shown = s.pills.some((p) => !p.leaving)
   if (shown === error.hasAttribute('data-glass-shown')) return
   toggle(error, 'data-glass-shown', shown ? '' : null)
-  error.dispatchEvent(new CustomEvent('pillchange', { detail: { shown } }))
+  // (It bubbles: what is around the error can listen, as GlassInputError's onShownChange.)
+  error.dispatchEvent(new CustomEvent('pillchange', { bubbles: true, detail: { shown } }))
 }
 
 // ── listeners ──────────────────────────────────────────────────────────────────────────────────

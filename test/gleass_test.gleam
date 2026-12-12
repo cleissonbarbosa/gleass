@@ -18,6 +18,7 @@ import gleass/field
 import gleass/file_picker
 import gleass/glass
 import gleass/input
+import gleass/lens
 import gleass/menu
 import gleass/optics
 import gleass/popover
@@ -52,10 +53,53 @@ pub fn clear_button_puts_its_glass_first_test() {
   assert string.starts_with(html, "<ui-button><button ")
   assert string.contains(
     html,
-    " data-glass-host><canvas aria-hidden=\"true\" data-glass-layer></canvas>Save</button></ui-button>",
+    " data-glass-host><canvas aria-hidden=\"true\" data-glass-layer></canvas><span data-glass-swap>",
+  )
+  assert string.contains(
+    html,
+    "<span data-lustre-key=\"name:Save\" class=\"sr-only\">Save</span></span></button></ui-button>",
   )
   assert string.contains(html, " rounded-full ")
   assert string.contains(html, " backdrop-blur-md ")
+}
+
+// GlassSwap on every glass button: text letter by letter, keyed by itself, so
+// a new label is a new node; anything else keyed by its markup.
+pub fn button_swaps_what_it_shows_test() {
+  let html =
+    button.new()
+    |> button.view([], [html.text("Tom & Jerry's")])
+    |> element.to_string
+
+  // The text itself, not its escaped markup.
+  assert string.contains(html, "data-lustre-key=\"face:Tom &amp; Jerry&#39;s\"")
+  assert string.contains(
+    html,
+    "class=\"sr-only\">Tom &amp; Jerry&#39;s</span></span></button>",
+  )
+
+  let icon =
+    button.new()
+    |> button.view([], [html.span([attribute.class("dot")], [])])
+    |> element.to_string
+  assert string.contains(
+    icon,
+    "<span data-glass-swap><span data-lustre-key=\"&lt;span class=&quot;dot&quot;&gt;&lt;/span&gt;\" data-glass-in style=\"display:inline-flex;\"><span class=\"dot\"></span></span></span>",
+  )
+}
+
+// A child that is a swap already is left as it is: no swap in a swap.
+pub fn button_leaves_your_own_swap_alone_test() {
+  let html =
+    button.new()
+    |> button.view([], [glass.swap_text("Saved")])
+    |> element.to_string
+
+  assert string.contains(
+    html,
+    "</canvas><span data-glass-swap><span data-lustre-key=\"face:Saved\"",
+  )
+  assert !string.contains(html, "data-glass-in")
 }
 
 // A layer with nothing changed says nothing: it is never patched.
@@ -96,13 +140,22 @@ pub fn icon_goes_where_it_is_asked_test() {
     |> button.view([], [html.text("Play")])
     |> element.to_string
 
+  // Each in a swap of its own, in the order asked.
   assert string.contains(
     start,
-    "</canvas><span class=\"icon\"></span>Play</button>",
+    "</canvas><span data-glass-swap><span data-lustre-key=\"&lt;span class=&quot;icon&quot;&gt;&lt;/span&gt;\"",
+  )
+  assert string.contains(
+    start,
+    "<span class=\"icon\"></span></span></span><span data-glass-swap><span data-lustre-key=\"face:Play\"",
   )
   assert string.contains(
     end,
-    "</canvas>Play<span class=\"icon\"></span></button>",
+    "</canvas><span data-glass-swap><span data-lustre-key=\"face:Play\"",
+  )
+  assert string.contains(
+    end,
+    ">Play</span></span><span data-glass-swap><span data-lustre-key=\"&lt;span class=&quot;icon",
   )
 }
 
@@ -128,8 +181,9 @@ pub fn view_as_puts_the_glass_on_your_element_test() {
   assert string.contains(html, " href=\"/docs\"")
   assert string.contains(
     html,
-    "<canvas aria-hidden=\"true\" data-glass-layer></canvas>Docs</a>",
+    "<canvas aria-hidden=\"true\" data-glass-layer></canvas><span data-glass-swap>",
   )
+  assert string.contains(html, "class=\"sr-only\">Docs</span></span></a>")
 }
 
 // GlassSwap: the face is keyed by the text, so new text is a new node (whose
@@ -308,6 +362,27 @@ pub fn stacked_tabs_take_concentric_corners_test() {
   )
   assert string.contains(html, "data-lens-orientation=\"vertical\"")
   assert !string.contains(html, "data-lens-value")
+}
+
+// GlassLens on its own: only what is set is written, so a lens left without
+// an orientation follows its container.
+pub fn lens_says_only_what_is_set_test() {
+  assert lens.new() |> lens.view |> element.to_string
+    == "<canvas aria-hidden=\"true\" data-glass-lens></canvas>"
+
+  let html =
+    lens.new()
+    |> lens.value(Some("top"))
+    |> lens.orientation(lens.Vertical)
+    |> lens.disabled(True)
+    |> lens.view
+    |> element.to_string
+  assert string.contains(html, " data-lens-disabled")
+  assert string.contains(html, " data-lens-orientation=\"vertical\"")
+  assert string.contains(html, " data-lens-value=\"top\"")
+
+  assert lens.highlight("rounded-full bg-white") |> element.to_string
+    == "<span aria-hidden=\"true\" class=\"absolute inset-0 [[data-glass-moving]_&amp;]:opacity-0 rounded-full bg-white\" data-glass-highlight></span>"
 }
 
 // The pane is a card on UI SDK's content: glass first, hidden until it opens,
@@ -559,6 +634,26 @@ pub fn input_errors_say_when_they_show_test() {
   assert string.contains(own, " match=\"true\"")
   assert string.contains(own, " data-hide-after=\"0\"")
   assert string.contains(own, " data-pill-class=\"bg-red-500\"")
+}
+
+// A message of markup, and attributes of yours on the wrapper (a listener).
+pub fn input_error_takes_markup_and_attributes_test() {
+  let html =
+    input.error_element(
+      input.TooShort,
+      [html.text("At least "), html.strong([], [html.text("8")])],
+      hide_after: 2000,
+      class: "",
+      attributes: [attribute.id("pw-error")],
+    )
+    |> element.to_string
+
+  assert string.contains(html, " id=\"pw-error\"")
+  assert string.contains(
+    html,
+    "match=\"tooShort\">At least <strong>8</strong></ui-field-error>",
+  )
+  assert !string.contains(html, "data-pill-class")
 }
 
 pub fn field_parts_are_ui_sdk_s_test() {
@@ -890,6 +985,141 @@ pub fn destructive_disabled_item_says_so_test() {
   )
 }
 
+// `keys` is UI SDK's `shortcut`: it writes the glyph itself, so none of ours.
+pub fn menu_keys_are_ui_sdk_s_shortcut_test() {
+  let html =
+    menu.new([html.text("Mais")])
+    |> menu.view([menu.item("reload", "Recarregar") |> menu.keys("Mod+R")])
+    |> element.to_string
+
+  assert string.contains(html, " shortcut=\"Mod+R\" value=\"reload\">")
+  assert string.contains(html, "[&amp;&gt;ui-menu-shortcut]:ml-auto")
+  assert !string.contains(html, "<ui-menu-shortcut")
+}
+
+// Radios of their own: one disabled, one with an icon, one that closes.
+pub fn menu_radio_group_takes_radios_of_their_own_test() {
+  let html =
+    menu.new([html.text("Ordenar")])
+    |> menu.view([
+      menu.radio_group(value: "date", on_change: fn(_) { Nil }, items: [
+        menu.radio("date", "Data") |> menu.icon(html.span([], [])),
+        menu.radio("size", "Tamanho") |> menu.disabled,
+        menu.radio("name", "Nome") |> menu.closes(True),
+      ]),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, " value=\"date\"><span></span>Data<ui-menu-item")
+  assert string.contains(html, " disabled value=\"size\">Tamanho")
+  assert string.contains(html, " close-on-select=\"true\"")
+  // (The shorthand renders the same radios.)
+  let short =
+    menu.new([html.text("Ordenar")])
+    |> menu.view([
+      menu.radios(value: "a", on_change: fn(_) { Nil }, choices: [#("a", "A")]),
+    ])
+    |> element.to_string
+  assert string.contains(short, " value=\"a\">A<ui-menu-item-indicator")
+}
+
+// A label of markup, an icon on a checkbox and a submenu placed by hand.
+pub fn menu_items_take_markup_icons_and_placement_test() {
+  let html =
+    menu.new([html.text("Mais")])
+    |> menu.view([
+      menu.checkbox("pin", "Fixar", checked: False, on_change: fn(_) { Nil })
+        |> menu.icon(html.i([], []))
+        |> menu.with_label(html.strong([], [html.text("Fixar")])),
+      menu.sub("Mover", [menu.item("a", "A")])
+        |> menu.icon(html.b([], []))
+        |> menu.sub_placement(
+          side: popup.Left,
+          align: popup.End,
+          side_offset: 4,
+          align_offset: 0,
+        ),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, "<i></i><strong>Fixar</strong>")
+  assert string.contains(html, "<b></b>Mover")
+  assert string.contains(
+    html,
+    "<ui-menu-sub-content align=\"end\" align-offset=\"0\" class=",
+  )
+  assert string.contains(
+    html,
+    " data-glass-skip side=\"left\" side-offset=\"4\"",
+  )
+}
+
+pub fn dropdown_opens_upwards_and_names_an_icon_button_test() {
+  let html =
+    dropdown_menu.new("")
+    |> dropdown_menu.side(popup.Top)
+    |> dropdown_menu.aria_label("Mais")
+    |> dropdown_menu.view([menu.item("a", "A")])
+    |> element.to_string
+
+  assert string.contains(html, " side=\"top\"")
+  assert string.contains(html, " aria-label=\"Mais\"")
+  // The default side says nothing.
+  let below =
+    dropdown_menu.new("Mais")
+    |> dropdown_menu.view([menu.item("a", "A")])
+    |> element.to_string
+  assert !string.contains(below, " side=")
+}
+
+pub fn popover_can_be_modal_test() {
+  let html = fn(modal) {
+    popover.new("Info")
+    |> popover.modal(modal)
+    |> popover.aria_label("Mais informação")
+    |> popover.view([])
+    |> element.to_string
+  }
+
+  assert !string.contains(html(popover.NotModal), " modal=")
+  assert string.contains(html(popover.Modal), " modal=\"true\"")
+  assert string.contains(html(popover.TrapFocus), " modal=\"trap-focus\"")
+  assert string.contains(html(popover.Modal), " aria-label=\"Mais informação\"")
+}
+
+// A trigger's keys, a Close part with work, and three answers in a row.
+pub fn dialog_shortcut_work_and_footer_test() {
+  let d = dialog.new() |> dialog.shortcut("mod+k")
+  let trigger =
+    dialog.trigger(d, button.new(), [], [
+      html.text("Buscar"),
+      dialog.keys(d, []),
+    ])
+    |> element.to_string
+  assert string.starts_with(trigger, "<ui-dialog-trigger shortcut=\"mod+k\">")
+  assert string.contains(trigger, "<ui-dialog-shortcut class=")
+
+  let close =
+    dialog.close_action(d, dialog.Solid, Some("save"), dialog.Running, Nil, [], [
+      html.text("Salvar"),
+    ])
+    |> element.to_string
+  assert string.starts_with(
+    close,
+    "<ui-dialog-close action data-glass-work=\"running\" value=\"save\">",
+  )
+
+  let row =
+    dialog.footer_with(dialog.StackNever, [], [
+      html.span([], []),
+      html.span([], []),
+      html.span([], []),
+    ])
+    |> element.to_string
+  assert string.contains(row, "flex-wrap-reverse")
+  assert !string.contains(row, "flex-col-reverse")
+}
+
 pub fn button_group_is_one_glass_toolbar_test() {
   let html =
     button_group.new()
@@ -1018,6 +1248,74 @@ pub fn tiles_are_the_accordions_own_children_test() {
   assert string.contains(html, "<ui-accordion-item ")
 }
 
+// keep_mounted, and an item with a class and an icon of its own.
+pub fn accordion_items_take_classes_and_icons_test() {
+  let a =
+    accordion.new()
+    |> accordion.variant(accordion.Tiles)
+    |> accordion.keep_mounted(True)
+  let html =
+    accordion.view(a, [
+      accordion.item_with(
+        a,
+        "q",
+        [html.text("Q")],
+        [html.text("A")],
+        disabled: True,
+        class: "my-tile",
+        icon: Some(html.i([], [])),
+      ),
+    ])
+    |> element.to_string
+
+  assert string.contains(html, " keep-mounted")
+  assert string.contains(html, " my-tile\" data-glass-accordion-item")
+  assert string.contains(html, " disabled")
+  assert string.contains(html, "<i></i></span></button>")
+  // (Its own icon takes the chevron's place.)
+  assert !string.contains(html, "m6 9 6 6 6-6")
+  let step =
+    accordion.close_with("Fechar", "", html.b([], []))
+    |> element.to_string
+  assert string.contains(step, "<b></b>")
+}
+
+pub fn carousel_takes_icons_and_slide_classes_test() {
+  let html =
+    carousel.new()
+    |> carousel.interval(3000)
+    |> carousel.step_icons(previous: html.i([], []), next: html.b([], []))
+    |> carousel.play_icons(play: html.u([], []), pause: html.s([], []))
+    |> carousel.view_with([#("wide", html.text("a")), #("", html.text("b"))])
+    |> element.to_string
+
+  assert string.contains(html, " basis-(--glass-carousel-slide) wide\"")
+  assert string.contains(html, "<i></i>")
+  assert string.contains(html, "<b></b>")
+  assert string.contains(html, "<u></u>")
+  assert string.contains(html, "<s></s>")
+  assert !string.contains(html, "m9 18 6-6-6-6")
+}
+
+pub fn select_choices_take_markup_and_icons_test() {
+  let html =
+    select.new("Fonte", [
+      select.option("sans", "Sans")
+        |> select.with_content(html.strong([], [html.text("Sans")]))
+        |> select.with_icon(html.i([], [])),
+      select.option("serif", "Serif"),
+    ])
+    |> select.view
+    |> element.to_string
+
+  assert string.contains(html, "<ui-select-value-icon ")
+  assert string.contains(html, " label=\"Sans\" style=")
+  assert string.contains(html, "><i></i></ui-select-item-icon>")
+  assert string.contains(html, "><strong>Sans</strong></span>")
+  // (A plain choice is as it was.)
+  assert string.contains(html, " value=\"serif\">Serif</ui-select-item>")
+}
+
 // UI SDK's command filters nothing: the field ranks the items itself.
 pub fn search_field_is_a_command_that_filters_nothing_test() {
   let html =
@@ -1057,6 +1355,15 @@ pub fn toaster_hands_ui_sdk_its_templates_test() {
   )
   assert string.contains(html, "<ui-toast-title ")
   assert string.contains(html, "<ui-toast-action><button ")
+  // A place for a toast's own icon, and the kind's icons it hides.
+  assert string.contains(
+    html,
+    "<span aria-hidden=\"true\" class=\"hidden shrink-0 items-center group-data-[glass-toast-icon=own]/toast:flex\" data-glass-toast-own-icon>",
+  )
+  assert string.contains(
+    html,
+    "<span class=\"contents group-data-[glass-toast-icon]/toast:hidden\"><!-- lustre:fragment --><svg",
+  )
 }
 
 pub fn toaster_below_says_so_test() {
@@ -1411,7 +1718,7 @@ pub fn file_picker_is_a_file_input_with_a_glass_trigger_test() {
   assert string.contains(html, "<button ")
   assert string.contains(html, " data-glass-file-trigger")
   assert string.contains(html, "<canvas aria-hidden=\"true\" data-glass-layer")
-  assert string.contains(html, ">Choose an image</button>")
+  assert string.contains(html, ">Choose an image</span></span></button>")
   // No files, no list.
   assert !string.contains(html, "<ul")
 }

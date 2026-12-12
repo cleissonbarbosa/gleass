@@ -46,7 +46,7 @@ const NAV = [
   ['Foundations', ['gleass', 'glass', 'optics']],
   ['Actions', ['button', 'action_button', 'button_group', 'slide_to_confirm']],
   ['Inputs', ['switch', 'checkbox', 'range_slider', 'input', 'textarea', 'field', 'file_picker', 'select', 'date_reel']],
-  ['Surfaces', ['card', 'badge', 'counter', 'tabs', 'tab_panels', 'accordion', 'carousel']],
+  ['Surfaces', ['card', 'badge', 'counter', 'lens', 'tabs', 'tab_panels', 'accordion', 'carousel']],
   ['Overlays', ['dialog', 'popover', 'dropdown_menu', 'menu', 'popup', 'toast']],
   ['Page', ['search', 'sweep']],
 ]

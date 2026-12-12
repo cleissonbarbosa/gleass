@@ -19,6 +19,12 @@
 //// Clear glass bends the page behind it. Tinted glass takes its colour from the
 //// button's own CSS background, so you colour it with a normal class. The
 //// button itself is UI SDK's `<ui-button>` around a native `<button>`.
+////
+//// A label or an icon that changes comes in as it does in every glass button
+//// (GlassSwap): text letter by letter, out of a blur and the dark, anything
+//// else as one piece that rises out of a soft blur. Each child changes by
+//// itself, so an icon and a word beside it keep their gap. Nothing plays for
+//// what the button first shows.
 
 import gleam/dynamic/decode
 import gleam/list
@@ -124,7 +130,8 @@ pub fn disabled(button: Button(msg), disabled: Bool) -> Button(msg) {
 }
 
 /// The button: `<ui-button>` around a native `<button>` that carries the
-/// glass. `attributes` go on the native button.
+/// glass. `attributes` go on the native button. Each of `children` (and the
+/// icon) comes in anew when it changes.
 pub fn view(
   button: Button(msg),
   attributes: List(Attribute(msg)),
@@ -194,12 +201,41 @@ fn content(
     Some(tint) -> glass.tint(layer, tint)
     None -> layer
   }
-  let #(before, after) = case button.icon, button.icon_position {
+  let icon = option.map(button.icon, swapped)
+  let #(before, after) = case icon, button.icon_position {
     Some(icon), IconStart -> #([icon], [])
     Some(icon), IconEnd -> #([], [icon])
     None, _ -> #([], [])
   }
-  [glass.view(layer), ..list.flatten([before, label, after])]
+  [glass.view(layer), ..list.flatten([before, list.map(label, swapped), after])]
+}
+
+/// What a glass button shows changes as it does in every glass button
+/// (GlassSwap), each child by itself: text comes in letter by letter, anything
+/// else rises out of a soft blur. Nothing plays for what it first appears
+/// with. A child that is already a swap (`glass.swap`, `glass.swap_text`) is
+/// left as it is. (What a child is, and whether it changed, is read from its
+/// markup: Lustre's nodes can't be looked into.)
+@internal
+pub fn swapped(child: Element(msg)) -> Element(msg) {
+  let markup = element.to_string(child)
+  case markup {
+    "" -> child
+    "<span data-glass-swap" <> _ -> child
+    "<" <> _ -> glass.swap(markup, child)
+    text -> glass.swap_text(unescape(text))
+  }
+}
+
+/// The text of a text node, from its escaped markup (Lustre escapes `&`, `<`,
+/// `>`, `"` and `'`).
+fn unescape(text: String) -> String {
+  text
+  |> string.replace("&lt;", "<")
+  |> string.replace("&gt;", ">")
+  |> string.replace("&quot;", "\"")
+  |> string.replace("&#39;", "'")
+  |> string.replace("&amp;", "&")
 }
 
 fn classes(button: Button(msg)) -> String {

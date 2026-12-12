@@ -38,9 +38,23 @@ pub type Variant {
   Solid
 }
 
+/// How the popover shares the page (`modal`).
+pub type Modal {
+  /// The page stays usable, and focus leaving the popover closes it
+  /// (default).
+  NotModal
+  /// Traps focus, locks scroll and makes the rest of the page inert; a press
+  /// outside only closes the popover.
+  Modal
+  /// Traps focus, and leaves the page scrollable and clickable.
+  TrapFocus
+}
+
 pub opaque type Popover(msg) {
   Popover(
     label: String,
+    aria_label: Option(String),
+    modal: Modal,
     icon: Option(Element(msg)),
     from: popup.From,
     tempo: Option(glass.Tempo),
@@ -61,6 +75,8 @@ pub opaque type Popover(msg) {
 pub fn new(label: String) -> Popover(msg) {
   Popover(
     label:,
+    aria_label: None,
+    modal: NotModal,
     icon: None,
     from: popup.FromBottom,
     tempo: None,
@@ -74,6 +90,17 @@ pub fn new(label: String) -> Popover(msg) {
     on_open_change: None,
     solid: False,
   )
+}
+
+/// How it shares the page. Default `NotModal`.
+pub fn modal(popover: Popover(msg), modal: Modal) -> Popover(msg) {
+  Popover(..popover, modal:)
+}
+
+/// The button's name for screen readers, when it shows only an icon (give
+/// `new` an empty label).
+pub fn aria_label(popover: Popover(msg), label: String) -> Popover(msg) {
+  Popover(..popover, aria_label: Some(label))
 }
 
 /// An icon before the button's label.
@@ -196,6 +223,11 @@ pub fn view(
         ]
         None -> []
       },
+      case popover.modal {
+        NotModal -> []
+        Modal -> [attribute("modal", "true")]
+        TrapFocus -> [attribute("modal", "trap-focus")]
+      },
     ]),
     [
       element.element("ui-popover-trigger", [], [
@@ -204,6 +236,9 @@ pub fn view(
             attribute.type_("button"),
             glass.host(),
             attribute.class(trigger <> " " <> popover.trigger_class),
+            ..option.values([
+              option.map(popover.aria_label, attribute.aria_label),
+            ])
           ],
           [
             popup.anchor(),

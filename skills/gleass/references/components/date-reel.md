@@ -107,6 +107,26 @@ Which reels: the date and the time, the date alone, or the time alone.
 pub opaque type DateReel(msg)
 ```
 
+#### `Unavailable`
+
+```gleam
+pub type Unavailable {
+  /// One date.
+  On(date: String)
+  /// From one date to another, both included.
+  Between(from: String, to: String)
+  /// Every one of these weekdays: 0 is Sunday, 6 Saturday.
+  Weekdays(days: List(Int))
+  /// Every date before this one (not itself).
+  Before(date: String)
+  /// Every date after this one (not itself).
+  After(date: String)
+}
+```
+
+Dates that can't be chosen, as `unavailable_when` names them. Dates are
+ISO dates (`"2026-10-08"`).
+
 ### Functions
 
 #### `new`
@@ -195,6 +215,26 @@ pub fn unavailable(reel: DateReel(msg), dates: List(String)) -> DateReel(msg)
 ```
 
 Dates that can't be chosen (ISO dates). Date modes only.
+
+#### `unavailable_when`
+
+```gleam
+pub fn unavailable_when(
+  reel: DateReel(msg),
+  dates: List(Unavailable),
+) -> DateReel(msg)
+```
+
+Dates that can't be chosen: dates, ranges, weekdays, or before and after
+a date. Date modes only. A date the reels land on that is one of them is
+invalid, as one out of `min` and `max` is.
+
+```gleam
+date_reel.unavailable_when(reel, [
+  date_reel.Weekdays([0, 6]),
+  date_reel.Between("2026-12-24", "2026-12-26"),
+])
+```
 
 #### `minute_step`
 

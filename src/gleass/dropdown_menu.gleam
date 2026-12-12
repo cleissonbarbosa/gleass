@@ -39,8 +39,10 @@ pub opaque type DropdownMenu(msg) {
     over: Option(popup.Over),
     from: popup.From,
     tempo: Option(glass.Tempo),
+    side: popup.Side,
     align: popup.Align,
     side_offset: Option(Int),
+    aria_label: Option(String),
     trigger_class: String,
     class: String,
     on_action: Option(fn(String) -> msg),
@@ -59,8 +61,10 @@ pub fn new(label: String) -> DropdownMenu(msg) {
     over: None,
     from: popup.FromTop,
     tempo: None,
+    side: popup.Bottom,
     align: popup.Center,
     side_offset: None,
+    aria_label: None,
     trigger_class: "",
     class: "",
     on_action: None,
@@ -68,6 +72,19 @@ pub fn new(label: String) -> DropdownMenu(msg) {
     on_open_change: None,
     solid: False,
   )
+}
+
+/// The side of the button the list swells out on: `Bottom` (default) or
+/// `Top`, for a button near the bottom of the screen. (With `over` the list
+/// lies over the button and `from` says which way it comes.)
+pub fn side(menu: DropdownMenu(msg), side: popup.Side) -> DropdownMenu(msg) {
+  DropdownMenu(..menu, side:)
+}
+
+/// The button's name for screen readers, when it shows only an icon (give
+/// `new` an empty label).
+pub fn aria_label(menu: DropdownMenu(msg), label: String) -> DropdownMenu(msg) {
+  DropdownMenu(..menu, aria_label: Some(label))
 }
 
 /// An icon before the button's label.
@@ -170,6 +187,9 @@ pub fn view(
           attribute.type_("button"),
           glass.host(),
           attribute.class(trigger <> " " <> dropdown.trigger_class),
+          ..option.values([
+            option.map(dropdown.aria_label, attribute.aria_label),
+          ])
         ],
         [
           popup.anchor(),
@@ -239,9 +259,10 @@ pub fn view_on(
               <> dropdown.class,
             ),
           ],
-          case dropdown.over {
-            Some(popup.OverCenter) -> [attribute("side", "bottom")]
-            _ -> []
+          case dropdown.over, dropdown.side {
+            Some(popup.OverCenter), _ -> [attribute("side", "bottom")]
+            _, popup.Bottom -> []
+            _, side -> [attribute("side", popup.side_name(side))]
           },
         ]),
         list.append(popup.surface(), [

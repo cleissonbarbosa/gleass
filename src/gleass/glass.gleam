@@ -257,10 +257,15 @@ pub fn tempo_name(tempo: Tempo) -> String {
 /// Text a glass button says, changing as it does in every glass button
 /// (GlassSwap): when it becomes something else, it comes in letter by letter,
 /// each letter out of a blur and the dark. Nothing plays for the text it first
-/// appears with. Screen readers hear the text once, as it is.
+/// appears with. Screen readers hear the text once, as it is. A
+/// `gleass/button` does this to its label by itself: this is for glass of
+/// your own.
 ///
 /// ```gleam
-/// button.view(button, [], [glass.swap_text("Saved")])
+/// html.a([glass.host(), attribute.href("/inbox")], [
+///   glass.view(glass.layer()),
+///   glass.swap_text(label),
+/// ])
 /// ```
 pub fn swap_text(text: String) -> Element(msg) {
   keyed.element("span", [attribute("data-glass-swap", "")], [

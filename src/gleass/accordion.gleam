@@ -62,6 +62,7 @@ pub opaque type Accordion(msg) {
     collapsible: Bool,
     disabled: Bool,
     hidden_until_found: Bool,
+    keep_mounted: Bool,
     bounce: Bool,
     tempo: Option(Tempo),
     tint: Option(Float),
@@ -82,6 +83,7 @@ pub fn new() -> Accordion(msg) {
     collapsible: True,
     disabled: False,
     hidden_until_found: False,
+    keep_mounted: False,
     bounce: True,
     tempo: None,
     tint: None,
@@ -146,6 +148,16 @@ pub fn hidden_until_found(
 
 /// Tiles: whether the height goes a little past its size before it settles
 /// (default `True`). `False`: it settles without a bounce.
+/// Closed items keep their content in the page, hidden, so what is in it
+/// keeps its state (a draft in a field). By default a closed item's content
+/// leaves the page.
+pub fn keep_mounted(
+  accordion: Accordion(msg),
+  keep_mounted: Bool,
+) -> Accordion(msg) {
+  Accordion(..accordion, keep_mounted:)
+}
+
 pub fn bounce(accordion: Accordion(msg), bounce: Bool) -> Accordion(msg) {
   Accordion(..accordion, bounce:)
 }
@@ -306,6 +318,7 @@ fn root_state(accordion: Accordion(msg)) -> List(Attribute(msg)) {
     on(!accordion.collapsible, attribute("collapsible", "false")),
     on(accordion.disabled, attribute("disabled", "")),
     on(accordion.hidden_until_found, attribute("hidden-until-found", "")),
+    on(accordion.keep_mounted, attribute("keep-mounted", "")),
     on(!accordion.bounce, attribute("data-glass-accordion-bounce", "false")),
     option.map(accordion.tempo, fn(tempo) {
       attribute("data-glass-accordion-tempo", glass.tempo_name(tempo))
@@ -352,7 +365,7 @@ pub fn item(
   label: List(Element(msg)),
   content: List(Element(msg)),
 ) -> Element(msg) {
-  item_view(accordion, value, False, label, content)
+  item_view(accordion, value, False, "", None, label, content)
 }
 
 /// An item that can't open or close. Its trigger stays focusable.
@@ -362,13 +375,39 @@ pub fn disabled_item(
   label: List(Element(msg)),
   content: List(Element(msg)),
 ) -> Element(msg) {
-  item_view(accordion, value, True, label, content)
+  item_view(accordion, value, True, "", None, label, content)
+}
+
+/// `item`, with what it can't say: whether it can open and close, classes
+/// of its own (on the pill or tile), and an icon in place of its own (the
+/// tile's chevron, the pill's plus). The trigger's button says whether the
+/// item is open with `aria-expanded`, for an icon that turns.
+///
+/// ```gleam
+/// accordion.item_with(faq, "billing", [html.text("Billing")], answer,
+///   disabled: False,
+///   class: "border-l-2 border-blue-500",
+///   icon: Some(icon.receipt()),
+/// )
+/// ```
+pub fn item_with(
+  accordion: Accordion(msg),
+  value: String,
+  label: List(Element(msg)),
+  content: List(Element(msg)),
+  disabled disabled: Bool,
+  class class: String,
+  icon icon: Option(Element(msg)),
+) -> Element(msg) {
+  item_view(accordion, value, disabled, class, icon, label, content)
 }
 
 fn item_view(
   accordion: Accordion(msg),
   value: String,
   disabled: Bool,
+  class: String,
+  own_icon: Option(Element(msg)),
   label_children: List(Element(msg)),
   content_children: List(Element(msg)),
 ) -> Element(msg) {
@@ -382,7 +421,7 @@ fn item_view(
           glass.host(),
           attribute("data-glass-accordion-item", ""),
           attribute.value(value),
-          attribute.class(join([tile, fallback])),
+          attribute.class(join([tile, fallback, class])),
           ..disabled
         ],
         [
@@ -401,11 +440,15 @@ fn item_view(
                   ),
                 ],
                 list.append(label_children, [
-                  icon(
-                    "pointer-events-none mt-1 size-4 shrink-0 opacity-60 transition-transform duration-200 group-aria-expanded/trigger:rotate-180 motion-reduce:transition-none",
-                    "2",
-                    [svg.path([attribute("d", "m6 9 6 6 6-6")])],
-                  ),
+                  case own_icon {
+                    Some(own) -> own_icon_view("mt-1", own)
+                    None ->
+                      icon(
+                        "pointer-events-none mt-1 size-4 shrink-0 opacity-60 transition-transform duration-200 group-aria-expanded/trigger:rotate-180 motion-reduce:transition-none",
+                        "2",
+                        [svg.path([attribute("d", "m6 9 6 6 6-6")])],
+                      )
+                  },
                 ]),
               ),
             ]),
@@ -447,7 +490,7 @@ fn item_view(
           glass.host(),
           attribute("data-glass-accordion-item", value),
           attribute.value(value),
-          attribute.class(join([pill, frost])),
+          attribute.class(join([pill, frost, class])),
           ..disabled
         ],
         [
@@ -481,14 +524,18 @@ fn item_view(
                         }),
                       ],
                       [
-                        icon("pointer-events-none size-7 shrink-0", "1.5", [
-                          svg.circle([
-                            attribute("cx", "12"),
-                            attribute("cy", "12"),
-                            attribute("r", "10"),
-                          ]),
-                          svg.path([attribute("d", "M8 12h8M12 8v8")]),
-                        ]),
+                        case own_icon {
+                          Some(own) -> own_icon_view("", own)
+                          None ->
+                            icon("pointer-events-none size-7 shrink-0", "1.5", [
+                              svg.circle([
+                                attribute("cx", "12"),
+                                attribute("cy", "12"),
+                                attribute("r", "10"),
+                              ]),
+                              svg.path([attribute("d", "M8 12h8M12 8v8")]),
+                            ])
+                        },
                         ..label_children
                       ],
                     ),
@@ -528,18 +575,65 @@ fn item_view(
 /// Opens the item above the open one, without closing the card. Dimmed when
 /// there is none. `label` is its accessible name.
 pub fn previous(label: String, class: String) -> Element(msg) {
-  step("-1", label, class, "m18 15-6-6-6 6")
+  step("-1", label, class, step_icon("m18 15-6-6-6 6"))
 }
 
 /// Opens the item below the open one, without closing the card. Dimmed when
 /// there is none.
 pub fn next(label: String, class: String) -> Element(msg) {
-  step("1", label, class, "m6 9 6 6 6-6")
+  step("1", label, class, step_icon("m6 9 6 6 6-6"))
 }
 
 /// Closes the open card, and focus returns to its pill.
 pub fn close(label: String, class: String) -> Element(msg) {
-  step("close", label, class, "M18 6 6 18M6 6l12 12")
+  step("close", label, class, step_icon("M18 6 6 18M6 6l12 12"))
+}
+
+/// `previous`, showing an icon of yours (about 20 px).
+pub fn previous_with(
+  label: String,
+  class: String,
+  icon: Element(msg),
+) -> Element(msg) {
+  step("-1", label, class, own_icon_view("", icon))
+}
+
+/// `next`, showing an icon of yours.
+pub fn next_with(
+  label: String,
+  class: String,
+  icon: Element(msg),
+) -> Element(msg) {
+  step("1", label, class, own_icon_view("", icon))
+}
+
+/// `close`, showing an icon of yours.
+pub fn close_with(
+  label: String,
+  class: String,
+  icon: Element(msg),
+) -> Element(msg) {
+  step("close", label, class, own_icon_view("", icon))
+}
+
+fn step_icon(path: String) -> Element(msg) {
+  icon("pointer-events-none", "2.5", [svg.path([attribute("d", path)])])
+}
+
+/// An icon of yours, where one of ours would be: out of the pointer's way.
+fn own_icon_view(class: String, own: Element(msg)) -> Element(msg) {
+  html.span(
+    [
+      attribute.aria_hidden(True),
+      attribute.class(
+        join([
+          "pointer-events-none flex shrink-0 items-center",
+          class,
+        ]),
+      ),
+    ],
+    [own],
+  )
 }
 
 /// An up, down or close button: the kit's own glass button, as a 36 px disc.
@@ -550,7 +644,7 @@ fn step(
   kind: String,
   label: String,
   class: String,
-  path: String,
+  glyph: Element(msg),
 ) -> Element(msg) {
   html.span(
     [
@@ -580,7 +674,7 @@ fn step(
           attribute("data-glass-accordion-control", ""),
           attribute.aria_label(label),
         ],
-        [icon("pointer-events-none", "2.5", [svg.path([attribute("d", path)])])],
+        [glyph],
       ),
     ],
   )

@@ -31,6 +31,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/glass
+import gleass/lens
 import lustre/attribute.{attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -281,7 +282,7 @@ pub fn view(panels: TabPanels(msg)) -> Element(msg) {
       change,
     ]),
     [
-      strip(panels, selected, orientation),
+      strip(panels, selected),
       // The panels share one cell: the one that leaves fades out over the one
       // that comes in.
       keyed.div(
@@ -294,11 +295,7 @@ pub fn view(panels: TabPanels(msg)) -> Element(msg) {
   )
 }
 
-fn strip(
-  panels: TabPanels(msg),
-  selected: String,
-  orientation: String,
-) -> Element(msg) {
+fn strip(panels: TabPanels(msg), selected: String) -> Element(msg) {
   let vertical = panels.orientation == Vertical
   let corners = case glass.has_corners(panels.list_class), vertical {
     True, _ -> ""
@@ -331,12 +328,13 @@ fn strip(
       // The lens: the strip's first child, as GlassLens is the control's.
       #(
         "lens",
-        html.canvas([
-          attribute("data-glass-lens", ""),
-          attribute.aria_hidden(True),
-          attribute("data-lens-orientation", orientation),
-          attribute("data-lens-value", selected),
-        ]),
+        lens.new()
+          |> lens.value(Some(selected))
+          |> lens.orientation(case vertical {
+            True -> lens.Vertical
+            False -> lens.Horizontal
+          })
+          |> lens.view,
       ),
       ..list.map(panels.tabs, fn(tab) {
         #("tab:" <> tab.value, item(panels, tab, tab.value == selected))

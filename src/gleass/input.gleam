@@ -463,13 +463,33 @@ pub fn error(match: Match, message: String) -> Element(msg) {
 
 /// `error` with how long the pill stays, in ms (`0` keeps it while the value
 /// is wrong), and classes of yours on it (its colours, say). The error's
-/// wrapper has `data-glass-shown` while a pill is in, and sends `pillchange`
-/// (`detail.shown`) as that changes, for what is below it to make room.
+/// wrapper has `data-glass-shown` while a pill is in, and says so as that
+/// changes (`on_error_shown`), for what is below it to make room.
 pub fn error_with(
   match: Match,
   message: String,
   hide_after hide_after: Int,
   class class: String,
+) -> Element(msg) {
+  error_element(
+    match,
+    [html.text(message)],
+    hide_after:,
+    class:,
+    attributes: [],
+  )
+}
+
+/// `error_with`, with a message of any markup (a word in bold, a link's
+/// words) and attributes of yours on the error's wrapper, such as
+/// `on_error_shown`. The pill shows a copy of the message: it is a picture,
+/// so what is in it can't be pressed.
+pub fn error_element(
+  match: Match,
+  message: List(Element(msg)),
+  hide_after hide_after: Int,
+  class class: String,
+  attributes attributes: List(Attribute(msg)),
 ) -> Element(msg) {
   let flag = match_name(match)
   html.div(
@@ -486,6 +506,7 @@ pub fn error_with(
           class -> Some(attribute("data-pill-class", class))
         },
       ]),
+      attributes,
     ]),
     [
       // The Field's own error, out of sight: it is what describes the input
@@ -497,7 +518,7 @@ pub fn error_with(
           attribute.class("sr-only"),
           ..option.values([option.map(flag, attribute("match", _))])
         ],
-        [html.text(message)],
+        message,
       ),
       // One cell: a pill that leaves and the one that takes its place lie one
       // over the other.
@@ -512,6 +533,17 @@ pub fn error_with(
         [],
       ),
     ],
+  )
+}
+
+/// The message sent as an error's pill comes in (`True`) and once it has gone
+/// (`False`), for what is below the field to make room: the pill takes none
+/// of its own. Put it on `error_element`'s attributes, or on anything around
+/// the error.
+pub fn on_error_shown(handler: fn(Bool) -> msg) -> Attribute(msg) {
+  event.on(
+    "pillchange",
+    decode.at(["detail", "shown"], decode.bool) |> decode.map(handler),
   )
 }
 

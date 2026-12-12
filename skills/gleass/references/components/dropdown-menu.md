@@ -89,6 +89,25 @@ pub fn new(label: String) -> DropdownMenu(msg)
 A dropdown menu whose button says `label`; the list swells out of it on a
 neck, centred under it.
 
+#### `side`
+
+```gleam
+pub fn side(menu: DropdownMenu(msg), side: popup.Side) -> DropdownMenu(msg)
+```
+
+The side of the button the list swells out on: `Bottom` (default) or
+`Top`, for a button near the bottom of the screen. (With `over` the list
+lies over the button and `from` says which way it comes.)
+
+#### `aria_label`
+
+```gleam
+pub fn aria_label(menu: DropdownMenu(msg), label: String) -> DropdownMenu(msg)
+```
+
+The button's name for screen readers, when it shows only an icon (give
+`new` an empty label).
+
 #### `icon`
 
 ```gleam

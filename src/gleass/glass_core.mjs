@@ -1498,7 +1498,7 @@ void main() {
     }
     return { changed, regrouped };
   };
-  const PART = { grain: 32, most: 0.85 };
+  const PART2 = { grain: 32, most: 0.85 };
   const partOf = (v, m, dpr, devW, devH, skip) => {
     const r = m.refraction;
     if (!r?.part || skip || (r.blur ?? 0) > 0 || (r.radial ?? 0) > 0 || r.bezel && r.bezel.depth > 0 || r.magnify <= -1) return null;
@@ -1514,12 +1514,12 @@ void main() {
     const span = (lo, hi, size2) => {
       const from = Math.max(0, Math.floor(clamp(lo * dpr, 0, size2) - reach));
       const to = Math.min(size2, Math.ceil(clamp(hi * dpr, 0, size2) + reach));
-      const length = Math.min(size2, Math.ceil((to - from) / PART.grain) * PART.grain);
+      const length = Math.min(size2, Math.ceil((to - from) / PART2.grain) * PART2.grain);
       return [Math.max(0, Math.min(from, size2 - length)), length];
     };
     const [x, w] = span(m.cx + Math.min(0, s * (m.bodyX - hx)) - push, m.cx + Math.max(0, s * (m.bodyX + hx)) + push, devW);
     const [y, h] = span(m.cy - s * hy - push, m.cy + s * hy + push, devH);
-    return w * h < PART.most * devW * devH ? { x, y, w, h } : null;
+    return w * h < PART2.most * devW * devH ? { x, y, w, h } : null;
   };
   const holds = (held2, part2) => !held2 || !!part2 && held2.x <= part2.x && held2.y <= part2.y && held2.x + held2.w >= part2.x + part2.w && held2.y + held2.h >= part2.y + part2.h;
   const SHOWN2 = { pad: 3, most: 0.85 };
@@ -7916,6 +7916,45 @@ function controlsIn(node, into) {
   for (const c of node.querySelectorAll(ALL)) into.add(c);
 }
 
+// js/dialog.ts
+var PART = ":is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]";
+function workOf(part2) {
+  return new Promise((resolve, reject) => {
+    let started2 = false;
+    let frames = 0;
+    const look2 = () => {
+      if (!part2.isConnected) return resolve();
+      const work = part2.getAttribute("data-glass-work");
+      if (work === "running") started2 = true;
+      else if (started2 || ++frames > 2) {
+        if (work === "failed") reject(new Error("The work of this Close part failed."));
+        else resolve();
+        return;
+      }
+      requestAnimationFrame(look2);
+    };
+    requestAnimationFrame(look2);
+  });
+}
+var listening = false;
+function listenDialogs() {
+  if (listening || typeof document === "undefined") return;
+  listening = true;
+  document.addEventListener(
+    "action",
+    (event) => {
+      const part2 = event.target instanceof Element ? event.target.closest(PART) : null;
+      const detail = event.detail;
+      if (!part2 || event.target !== part2 || typeof detail?.waitUntil !== "function") return;
+      const work = workOf(part2);
+      work.catch(() => {
+      });
+      detail.waitUntil(work);
+    },
+    true
+  );
+}
+
 // js/files.ts
 var PICKER = "ui-file-input[data-glass-files]";
 var REMOVE = "[data-glass-file-remove]";
@@ -7990,10 +8029,10 @@ var afterRender = (run) => requestAnimationFrame(() => requestAnimationFrame(run
 function removeButtons(picker) {
   return [...picker.querySelectorAll(REMOVE)].filter((b) => b.closest(PICKER) === picker);
 }
-var listening = false;
+var listening2 = false;
 function listenFiles() {
-  if (listening || typeof document === "undefined") return;
-  listening = true;
+  if (listening2 || typeof document === "undefined") return;
+  listening2 = true;
   document.addEventListener(
     "valuechange",
     (event) => {
@@ -8077,10 +8116,10 @@ function crossed(event) {
   if (!item || event.relatedTarget instanceof Node && item.contains(event.relatedTarget)) return null;
   return item;
 }
-var listening2 = false;
+var listening3 = false;
 function listenGroups() {
-  if (listening2 || typeof document === "undefined") return;
-  listening2 = true;
+  if (listening3 || typeof document === "undefined") return;
+  listening3 = true;
   document.addEventListener("pointerover", (event) => {
     const item = crossed(event);
     if (item) turn(item, true);
@@ -8233,7 +8272,8 @@ function replace(error, fresh = false) {
   el.setAttribute("data-glass-pill", "");
   const own = error.getAttribute("data-pill-class");
   if (own) el.className = own;
-  el.textContent = carrier.textContent;
+  for (const node of carrier.childNodes) el.append(node.cloneNode(true));
+  for (const own2 of el.querySelectorAll("[id]")) own2.removeAttribute("id");
   holder.append(el);
   const pill = { el, leaving: false, arrival: null, timer: 0 };
   s.pills.push(pill);
@@ -8277,12 +8317,12 @@ function told(error, s) {
   const shown = s.pills.some((p) => !p.leaving);
   if (shown === error.hasAttribute("data-glass-shown")) return;
   toggle(error, "data-glass-shown", shown ? "" : null);
-  error.dispatchEvent(new CustomEvent("pillchange", { detail: { shown } }));
+  error.dispatchEvent(new CustomEvent("pillchange", { bubbles: true, detail: { shown } }));
 }
-var listening3 = false;
+var listening4 = false;
 function listenInputs() {
-  if (listening3 || typeof document === "undefined") return;
-  listening3 = true;
+  if (listening4 || typeof document === "undefined") return;
+  listening4 = true;
   document.addEventListener("click", (event) => {
     const button = event.target?.closest?.(`${HOST} > button[data-glass-drop]`);
     const host = button?.parentElement;
@@ -14106,6 +14146,35 @@ function follower() {
   };
   return { moved, stop: () => s.release?.() };
 }
+function renderToast(item, el) {
+  const own = item.data?.glass;
+  if (own?.title) el.querySelector("ui-toast-title")?.replaceChildren(markup(own.title));
+  if (own?.description) el.querySelector("ui-toast-description")?.replaceChildren(markup(own.description));
+  const icon = own?.icon ?? "kind";
+  if (icon === "kind") el.removeAttribute("data-glass-toast-icon");
+  else el.setAttribute("data-glass-toast-icon", icon === "" ? "none" : "own");
+  const slot = el.querySelector("[data-glass-toast-own-icon]");
+  if (slot && icon !== "kind" && icon !== "") slot.replaceChildren(markup(icon));
+  const href = item.action?.href;
+  const action = el.querySelector("ui-toast-action");
+  if (href && action) {
+    let link = action.querySelector(":scope > a");
+    if (!link) {
+      const button = action.querySelector(":scope > button");
+      link = document.createElement("a");
+      for (const { name, value } of button?.attributes ?? []) if (name !== "type") link.setAttribute(name, value);
+      (button ?? action.firstChild)?.replaceWith(link);
+      if (!link.parentNode) action.append(link);
+    }
+    link.href = href;
+    link.textContent = item.action?.label ?? "";
+  }
+}
+function markup(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return template.content;
+}
 function bind4(el) {
   const follow2 = follower();
   const region = {
@@ -14131,6 +14200,7 @@ function bind4(el) {
     }
   };
   regions.set(el, region);
+  el.renderToast = renderToast;
   const down = (event) => region.down = { x: event.clientX, y: event.clientY };
   const press = (event) => {
     if (open(region) || region.count < 2) return;
@@ -15242,6 +15312,7 @@ function startGlass() {
   injectGlassStyles();
   cancelOnCommandPeriod();
   listenInputs();
+  listenDialogs();
   listenFiles();
   listenGroups();
   listenAccordions();

@@ -339,5 +339,33 @@ pub fn error_with(
 
 `error` with how long the pill stays, in ms (`0` keeps it while the value
 is wrong), and classes of yours on it (its colours, say). The error's
-wrapper has `data-glass-shown` while a pill is in, and sends `pillchange`
-(`detail.shown`) as that changes, for what is below it to make room.
+wrapper has `data-glass-shown` while a pill is in, and says so as that
+changes (`on_error_shown`), for what is below it to make room.
+
+#### `error_element`
+
+```gleam
+pub fn error_element(
+  match: Match,
+  message: List(Element(msg)),
+  hide_after hide_after: Int,
+  class class: String,
+  attributes attributes: List(Attribute(msg)),
+) -> Element(msg)
+```
+
+`error_with`, with a message of any markup (a word in bold, a link's
+words) and attributes of yours on the error's wrapper, such as
+`on_error_shown`. The pill shows a copy of the message: it is a picture,
+so what is in it can't be pressed.
+
+#### `on_error_shown`
+
+```gleam
+pub fn on_error_shown(handler: fn(Bool) -> msg) -> Attribute(msg)
+```
+
+The message sent as an error's pill comes in (`True`) and once it has gone
+(`False`), for what is below the field to make room: the pill takes none
+of its own. Put it on `error_element`'s attributes, or on anything around
+the error.

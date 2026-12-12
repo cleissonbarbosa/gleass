@@ -294,14 +294,34 @@ pub type Kind {
   Loading
 }
 
+/// How screen readers are told of a toast (`priority`).
+pub type Priority {
+  /// At the next pause in what they are saying.
+  Polite
+  /// At once, cutting in.
+  Assertive
+}
+
+/// What stands at a toast's leading edge.
+type Icon {
+  KindIcon
+  OwnIcon(markup: String)
+  NoIcon
+}
+
 pub opaque type Toast(msg) {
   Toast(
     kind: Kind,
     title: String,
+    title_markup: String,
     description: String,
+    description_markup: String,
+    icon: Icon,
+    priority: Option(Priority),
     id: String,
     duration: Int,
     action: Option(#(String, msg)),
+    link: Option(#(String, String)),
     cancel: Option(#(String, msg)),
     dismissible: Bool,
   )
@@ -312,13 +332,50 @@ pub fn new(title: String) -> Toast(msg) {
   Toast(
     kind: Plain,
     title:,
+    title_markup: "",
     description: "",
+    description_markup: "",
+    icon: KindIcon,
+    priority: None,
     id: "",
     duration: -1,
     action: None,
+    link: None,
     cancel: None,
     dismissible: True,
   )
+}
+
+/// The title as markup of yours (a name in bold), in place of `new`'s text.
+/// Screen readers hear its text. It is a copy of the markup, as a toast lives
+/// outside your view: what is in it can't be pressed.
+pub fn with_title(toast: Toast(msg), title: Element(msg)) -> Toast(msg) {
+  Toast(..toast, title_markup: element.to_string(title))
+}
+
+/// The description as markup of yours, as `with_title`.
+pub fn with_description(
+  toast: Toast(msg),
+  description: Element(msg),
+) -> Toast(msg) {
+  Toast(..toast, description_markup: element.to_string(description))
+}
+
+/// An icon of yours at the toast's leading edge (an avatar, an app's mark),
+/// in place of its kind's. A copy of the markup, as `with_title`.
+pub fn icon(toast: Toast(msg), icon: Element(msg)) -> Toast(msg) {
+  Toast(..toast, icon: OwnIcon(element.to_string(icon)))
+}
+
+/// No icon, not even its kind's.
+pub fn no_icon(toast: Toast(msg)) -> Toast(msg) {
+  Toast(..toast, icon: NoIcon)
+}
+
+/// How screen readers are told: by default an `Error` at once and the rest
+/// at a pause.
+pub fn priority(toast: Toast(msg), priority: Priority) -> Toast(msg) {
+  Toast(..toast, priority: Some(priority))
 }
 
 pub fn kind(toast: Toast(msg), kind: Kind) -> Toast(msg) {
@@ -349,7 +406,17 @@ pub fn persistent(toast: Toast(msg)) -> Toast(msg) {
 /// A button that does something, like Undo: a soft pill. Pressing it sends
 /// `msg` and dismisses the toast.
 pub fn action(toast: Toast(msg), label: String, msg: msg) -> Toast(msg) {
-  Toast(..toast, action: Some(#(label, msg)))
+  Toast(..toast, action: Some(#(label, msg)), link: None)
+}
+
+/// The action as a link, in place of `action`: it goes to `href` as any link
+/// does (a new tab too), and dismisses the toast.
+pub fn action_link(
+  toast: Toast(msg),
+  label: String,
+  href: String,
+) -> Toast(msg) {
+  Toast(..toast, link: Some(#(label, href)), action: None)
 }
 
 /// A button that dismisses it, as plain text beside the action (Dismiss, Got
@@ -368,6 +435,10 @@ pub fn dismissible(toast: Toast(msg), dismissible: Bool) -> Toast(msg) {
 pub fn show(toast: Toast(msg)) -> Effect(msg) {
   use dispatch <- effect.from
   let #(action, on_action) = button_of(toast.action, dispatch)
+  let #(action, href) = case toast.link {
+    Some(#(label, href)) -> #(label, href)
+    None -> #(action, "")
+  }
   let #(cancel, on_cancel) = button_of(toast.cancel, dispatch)
   show_toast(
     kind_name(toast.kind),
@@ -380,8 +451,36 @@ pub fn show(toast: Toast(msg)) -> Effect(msg) {
     cancel,
     on_cancel,
     toast.dismissible,
+    Extra(
+      title: toast.title_markup,
+      description: toast.description_markup,
+      icon: case toast.icon {
+        KindIcon -> "kind"
+        NoIcon -> ""
+        OwnIcon(markup) -> markup
+      },
+      priority: case toast.priority {
+        None -> ""
+        Some(Polite) -> "polite"
+        Some(Assertive) -> "assertive"
+      },
+      href:,
+    ),
   )
   Nil
+}
+
+/// What a toast says beyond UI SDK's own options, read by ffi.mjs: markup
+/// for its title, description and icon (`"kind"`: its kind's), how it is
+/// announced and where its action goes. `""` is nothing.
+type Extra {
+  Extra(
+    title: String,
+    description: String,
+    icon: String,
+    priority: String,
+    href: String,
+  )
 }
 
 /// Takes the toast with this id away.
@@ -432,6 +531,7 @@ fn show_toast(
   cancel: String,
   on_cancel: fn() -> Nil,
   dismissible: Bool,
+  extra: Extra,
 ) -> String
 
 @external(javascript, "../gleass/ffi.mjs", "dismiss_toast")
@@ -495,7 +595,26 @@ fn one(toaster: Toaster) -> Element(Nil) {
       // says nothing until the pile opens into a list. It blurs away as it
       // goes.
       html.div([attribute.class(inner)], [
-        type_icons(),
+        // Its kind's icon, or the toast's own: js/toast.ts marks the toast
+        // `data-glass-toast-icon` (`own`, `none`) from `icon` and `no_icon`.
+        html.span(
+          [
+            attribute.class(
+              "contents group-data-[glass-toast-icon]/toast:hidden",
+            ),
+          ],
+          [type_icons()],
+        ),
+        html.span(
+          [
+            attribute("data-glass-toast-own-icon", ""),
+            attribute.aria_hidden(True),
+            attribute.class(
+              "hidden shrink-0 items-center group-data-[glass-toast-icon=own]/toast:flex",
+            ),
+          ],
+          [],
+        ),
         html.div(
           [attribute.class("flex min-w-0 flex-1 flex-col gap-0.5 py-0.5")],
           [

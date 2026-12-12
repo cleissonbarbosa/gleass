@@ -62,14 +62,18 @@ export function fold(text) {
  * duration of -2 keeps it until it is dismissed. `on_action` and `on_cancel` run when its
  * buttons are pressed.
  */
-export function show_toast(kind, title, description, id, duration, action, on_action, cancel, on_cancel, dismissible) {
+export function show_toast(kind, title, description, id, duration, action, on_action, cancel, on_cancel, dismissible, extra) {
   const options = { dismissible }
   if (description !== "") options.description = description
   if (id !== "") options.id = id
   if (duration === -2) options.duration = Infinity
   else if (duration >= 0) options.duration = duration
-  if (action !== "") options.action = { label: action, onAction: () => void on_action() }
+  if (action !== "" && extra.href !== "") options.action = { label: action, href: extra.href }
+  else if (action !== "") options.action = { label: action, onAction: () => void on_action() }
   if (cancel !== "") options.cancel = { label: cancel, onCancel: () => void on_cancel() }
+  if (extra.priority !== "") options.priority = extra.priority
+  // Read by the toaster's renderToast (js/toast.ts): markup, and the icon.
+  options.data = { glass: { title: extra.title, description: extra.description, icon: extra.icon } }
   const show = kind === "plain" ? toast : toast[kind]
   return show(title, options)
 }

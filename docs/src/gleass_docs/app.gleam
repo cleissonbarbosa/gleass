@@ -7,6 +7,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/action_button
+import gleass/dialog
 import gleass/file_picker.{type File, type Rejection}
 import gleass/glass
 import gleass/slide_to_confirm
@@ -46,6 +47,9 @@ pub type Model {
     chose: String,
     pinned: Bool,
     density: String,
+    sort: String,
+    publishing: dialog.Work,
+    published: Int,
     reminded: String,
     pressed: String,
     opened: List(String),
@@ -108,6 +112,10 @@ pub type Msg {
   UserChose(String)
   UserPinned(Bool)
   UserPickedDensity(String)
+  UserSorted(String)
+  UserPublished
+  PublishDone(ok: Bool)
+  PublishOpenChanged(Bool)
   UserReminded(String)
   UserPressedItem(String)
   UserOpened(List(String))
@@ -175,6 +183,9 @@ pub fn init(flags: #(Route, Bool)) -> #(Model, Effect(Msg)) {
       chose: "nothing yet",
       pinned: False,
       density: "comfortable",
+      sort: "new",
+      publishing: dialog.Idle,
+      published: 0,
       reminded: "nothing yet",
       pressed: "nothing yet",
       opened: [],
@@ -289,6 +300,29 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     UserChose(chose) -> #(Model(..model, chose:), effect.none())
     UserPinned(pinned) -> #(Model(..model, pinned:), effect.none())
     UserPickedDensity(density) -> #(Model(..model, density:), effect.none())
+    UserSorted(sort) -> #(Model(..model, sort:), effect.none())
+    // Every other publish fails, so the dialog shows both ends of its work.
+    UserPublished -> #(
+      Model(..model, publishing: dialog.Running),
+      later(1400, PublishDone(ok: model.published % 2 == 0)),
+    )
+    // A failure is forgotten once the dialog closes.
+    PublishOpenChanged(_) ->
+      case model.publishing {
+        dialog.Failed -> #(
+          Model(..model, publishing: dialog.Idle),
+          effect.none(),
+        )
+        _ -> #(model, effect.none())
+      }
+    PublishDone(ok: True) -> #(
+      Model(..model, publishing: dialog.Idle, published: model.published + 1),
+      effect.none(),
+    )
+    PublishDone(ok: False) -> #(
+      Model(..model, publishing: dialog.Failed, published: model.published + 1),
+      effect.none(),
+    )
     UserReminded(reminded) -> #(Model(..model, reminded:), effect.none())
     UserPressedItem(pressed) -> #(Model(..model, pressed:), effect.none())
     UserOpened(opened) -> #(Model(..model, opened:), effect.none())

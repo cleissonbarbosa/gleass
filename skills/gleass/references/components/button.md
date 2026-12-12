@@ -26,6 +26,12 @@ Clear glass bends the page behind it. Tinted glass takes its colour from the
 button's own CSS background, so you colour it with a normal class. The
 button itself is UI SDK's `<ui-button>` around a native `<button>`.
 
+A label or an icon that changes comes in as it does in every glass button
+(GlassSwap): text letter by letter, out of a blur and the dark, anything
+else as one piece that rises out of a soft blur. Each child changes by
+itself, so an icon and a word beside it keep their gap. Nothing plays for
+what the button first shows.
+
 ## Examples
 
 ### Clear glass
@@ -251,7 +257,8 @@ pub fn view(
 ```
 
 The button: `<ui-button>` around a native `<button>` that carries the
-glass. `attributes` go on the native button.
+glass. `attributes` go on the native button. Each of `children` (and the
+icon) comes in anew when it changes.
 
 #### `view_as`
 
