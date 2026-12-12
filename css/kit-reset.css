@@ -62,10 +62,12 @@
   ui-select,
   ui-select-content,
   ui-select-item,
+  ui-select-item-icon,
   ui-select-label,
   ui-select-list,
   ui-select-trigger,
   ui-select-value,
+  ui-select-value-icon,
   ui-slider,
   ui-slider-thumb,
   ui-slider-track,
@@ -98,7 +100,7 @@
   padding: 0;
   border: 0 solid;
 }
-:scope:not(:is([data-glass-host], [data-glass-date-reel], ui-accordion, ui-accordion-header, ui-accordion-item, ui-accordion-panel, ui-accordion-trigger, ui-alert-dialog, ui-button, ui-carousel, ui-carousel-content, ui-carousel-indicator, ui-carousel-indicator-group, ui-carousel-item, ui-carousel-next, ui-carousel-play-toggle, ui-carousel-previous, ui-carousel-viewport, ui-checkbox, ui-command, ui-command-empty, ui-command-input, ui-command-item, ui-command-list, ui-date-input, ui-dialog, ui-field, ui-field-description, ui-field-error, ui-field-label, ui-file-input, ui-file-input-dropzone, ui-file-input-trigger, ui-input, ui-input-group, ui-menu, ui-menu-checkbox-item, ui-menu-content, ui-menu-group, ui-menu-group-label, ui-menu-item, ui-menu-item-indicator, ui-menu-radio-group, ui-menu-radio-item, ui-menu-separator, ui-menu-shortcut, ui-menu-sub, ui-menu-sub-content, ui-menu-sub-trigger, ui-menu-trigger, ui-popover, ui-popover-close, ui-popover-content, ui-popover-description, ui-popover-title, ui-popover-trigger, ui-segmented-control, ui-segmented-control-item, ui-select, ui-select-content, ui-select-item, ui-select-label, ui-select-list, ui-select-trigger, ui-select-value, ui-slider, ui-slider-thumb, ui-slider-track, ui-slider-value, ui-switch, ui-tabs, ui-tabs-list, ui-tabs-panel, ui-tabs-tab, ui-textarea, ui-time-input, ui-toast, ui-toast-action, ui-toast-close, ui-toast-description, ui-toast-region, ui-toast-title, ui-toolbar, ui-toolbar-button, ui-toolbar-group, ui-toolbar-separator) *) {
+:scope:not(:is([data-glass-host], [data-glass-date-reel], ui-accordion, ui-accordion-header, ui-accordion-item, ui-accordion-panel, ui-accordion-trigger, ui-alert-dialog, ui-button, ui-carousel, ui-carousel-content, ui-carousel-indicator, ui-carousel-indicator-group, ui-carousel-item, ui-carousel-next, ui-carousel-play-toggle, ui-carousel-previous, ui-carousel-viewport, ui-checkbox, ui-command, ui-command-empty, ui-command-input, ui-command-item, ui-command-list, ui-date-input, ui-dialog, ui-field, ui-field-description, ui-field-error, ui-field-label, ui-file-input, ui-file-input-dropzone, ui-file-input-trigger, ui-input, ui-input-group, ui-menu, ui-menu-checkbox-item, ui-menu-content, ui-menu-group, ui-menu-group-label, ui-menu-item, ui-menu-item-indicator, ui-menu-radio-group, ui-menu-radio-item, ui-menu-separator, ui-menu-shortcut, ui-menu-sub, ui-menu-sub-content, ui-menu-sub-trigger, ui-menu-trigger, ui-popover, ui-popover-close, ui-popover-content, ui-popover-description, ui-popover-title, ui-popover-trigger, ui-segmented-control, ui-segmented-control-item, ui-select, ui-select-content, ui-select-item, ui-select-item-icon, ui-select-label, ui-select-list, ui-select-trigger, ui-select-value, ui-select-value-icon, ui-slider, ui-slider-thumb, ui-slider-track, ui-slider-value, ui-switch, ui-tabs, ui-tabs-list, ui-tabs-panel, ui-tabs-tab, ui-textarea, ui-time-input, ui-toast, ui-toast-action, ui-toast-close, ui-toast-description, ui-toast-region, ui-toast-title, ui-toolbar, ui-toolbar-button, ui-toolbar-group, ui-toolbar-separator) *) {
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   tab-size: 4;

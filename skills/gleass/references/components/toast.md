@@ -133,6 +133,19 @@ What a toast is about: its icon, and how screen readers are told. An
 `Error` is announced at once, the rest at a pause; a `Loading` toast stays
 until it is updated (`show` with its `id`) or dismissed.
 
+#### `Priority`
+
+```gleam
+pub type Priority {
+  /// At the next pause in what they are saying.
+  Polite
+  /// At once, cutting in.
+  Assertive
+}
+```
+
+How screen readers are told of a toast (`priority`).
+
 #### `Toast`
 
 ```gleam
@@ -302,6 +315,53 @@ pub fn new(title: String) -> Toast(msg)
 
 A toast that says `title`.
 
+#### `with_title`
+
+```gleam
+pub fn with_title(toast: Toast(msg), title: Element(msg)) -> Toast(msg)
+```
+
+The title as markup of yours (a name in bold), in place of `new`'s text.
+Screen readers hear its text. It is a copy of the markup, as a toast lives
+outside your view: what is in it can't be pressed.
+
+#### `with_description`
+
+```gleam
+pub fn with_description(
+  toast: Toast(msg),
+  description: Element(msg),
+) -> Toast(msg)
+```
+
+The description as markup of yours, as `with_title`.
+
+#### `icon`
+
+```gleam
+pub fn icon(toast: Toast(msg), icon: Element(msg)) -> Toast(msg)
+```
+
+An icon of yours at the toast's leading edge (an avatar, an app's mark),
+in place of its kind's. A copy of the markup, as `with_title`.
+
+#### `no_icon`
+
+```gleam
+pub fn no_icon(toast: Toast(msg)) -> Toast(msg)
+```
+
+No icon, not even its kind's.
+
+#### `priority`
+
+```gleam
+pub fn priority(toast: Toast(msg), priority: Priority) -> Toast(msg)
+```
+
+How screen readers are told: by default an `Error` at once and the rest
+at a pause.
+
 #### `kind`
 
 ```gleam
@@ -349,6 +409,15 @@ pub fn action(toast: Toast(msg), label: String, msg: msg) -> Toast(msg)
 
 A button that does something, like Undo: a soft pill. Pressing it sends
 `msg` and dismisses the toast.
+
+#### `action_link`
+
+```gleam
+pub fn action_link(toast: Toast(msg), label: String, href: String) -> Toast(msg)
+```
+
+The action as a link, in place of `action`: it goes to `href` as any link
+does (a new tab too), and dismisses the toast.
 
 #### `cancel`
 

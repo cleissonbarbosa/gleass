@@ -48,7 +48,7 @@ fn more(model: Model) -> Element(Msg) {
       |> menu.align(popup.End)
       |> menu.on_action(UserChose)
       |> menu.view([
-        menu.item("save", "Save to library") |> menu.shortcut("⌘S"),
+        menu.item("save", "Save to library") |> menu.keys("Mod+S"),
         menu.checkbox(
           "pinned",
           "Pinned",
@@ -167,7 +167,37 @@ pub fn radios(
 ```
 
 Radio items that share one value, from your model: `choices` are
-`#(value, label)`.
+`#(value, label)`. For choices of their own (one disabled, an icon), use
+`radio_group`.
+
+#### `radio_group`
+
+```gleam
+pub fn radio_group(
+  value value: String,
+  on_change on_change: fn(String) -> msg,
+  items items: List(Item(msg)),
+) -> Item(msg)
+```
+
+Radio items that share one value, from your model, each a `radio` that
+takes `icon`, `disabled`, `closes` and `with_label`. Choosing one keeps
+the menu open.
+
+```gleam
+menu.radio_group(value: model.sort, on_change: UserSorted, items: [
+  menu.radio("date", "Date"),
+  menu.radio("size", "Size") |> menu.disabled,
+])
+```
+
+#### `radio`
+
+```gleam
+pub fn radio(value: String, label: String) -> Item(msg)
+```
+
+One choice of a `radio_group`.
 
 #### `group`
 
@@ -194,13 +224,42 @@ pub fn sub(label: String, items: List(Item(msg))) -> Item(msg)
 A submenu: a row that opens it (on hover, a press or the arrow key) and a
 card of the same glass beside it.
 
+#### `sub_placement`
+
+```gleam
+pub fn sub_placement(
+  item: Item(msg),
+  side side: popup.Side,
+  align align: popup.Align,
+  side_offset side_offset: Int,
+  align_offset align_offset: Int,
+) -> Item(msg)
+```
+
+Where a submenu stands beside its row: the side (`Right` by default:
+the far side of the menu, `Left` in a right-to-left page), how it lines up
+along it, and its distances, in px, from the row (`side_offset`, 14 by
+default: 8 clear of the menu's edge) and along it (`align_offset`, -6 by
+default: the first rows level).
+
 #### `icon`
 
 ```gleam
 pub fn icon(item: Item(msg), icon: Element(msg)) -> Item(msg)
 ```
 
-An action's icon, before its label.
+An icon before the label of an action, a checkbox, a radio or a
+submenu's row.
+
+#### `with_label`
+
+```gleam
+pub fn with_label(item: Item(msg), label: Element(msg)) -> Item(msg)
+```
+
+The label of an action, a checkbox, a radio or a submenu's row as any
+markup (a word in bold, a badge after it), in place of its text. Typing
+a letter still finds the row by its text.
 
 #### `shortcut`
 
@@ -208,7 +267,18 @@ An action's icon, before its label.
 pub fn shortcut(item: Item(msg), keys: String) -> Item(msg)
 ```
 
-An action's shortcut, at its end: `⌘S`.
+An action's shortcut, at its end, written as you give it: `⌘S`.
+
+#### `keys`
+
+```gleam
+pub fn keys(item: Item(msg), keys: String) -> Item(msg)
+```
+
+An action's keys, as `Mod+S` (`Mod`: Command on Apple platforms, Control
+elsewhere), shown at its end as each platform writes them (`⌘S`,
+`Ctrl+S`), and given to screen readers (`aria-keyshortcuts`). It shows the
+keys; pressing them is yours to listen for.
 
 #### `destructive`
 
@@ -224,8 +294,8 @@ Paints an action red: it destroys something.
 pub fn disabled(item: Item(msg)) -> Item(msg)
 ```
 
-Keeps an action, a checkbox or a submenu's row focusable but stops it from
-running, as the menu pattern asks.
+Keeps an action, a checkbox, a radio or a submenu's row focusable but
+stops it from running, as the menu pattern asks.
 
 #### `closes`
 
@@ -233,8 +303,8 @@ running, as the menu pattern asks.
 pub fn closes(item: Item(msg), closes: Bool) -> Item(msg)
 ```
 
-Whether choosing an action or a checkbox closes the menu (an action does,
-a checkbox doesn't).
+Whether choosing an action, a checkbox or a radio closes the menu (an
+action does, a checkbox and a radio don't).
 
 #### `new`
 

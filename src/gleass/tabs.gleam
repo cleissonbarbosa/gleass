@@ -24,6 +24,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/glass
+import gleass/lens
 import lustre/attribute.{attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -196,14 +197,13 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
     [
       #(
         "lens",
-        html.canvas(
-          option.values([
-            Some(attribute("data-glass-lens", "")),
-            Some(attribute.aria_hidden(True)),
-            Some(attribute("data-lens-orientation", orientation)),
-            option.map(tabs.value, attribute("data-lens-value", _)),
-          ]),
-        ),
+        lens.new()
+          |> lens.value(tabs.value)
+          |> lens.orientation(case vertical {
+            True -> lens.Vertical
+            False -> lens.Horizontal
+          })
+          |> lens.view,
       ),
       ..list.map(tabs.tabs, fn(tab) {
         #("tab:" <> tab.value, item(tabs, tab, tab.value == selected))

@@ -81,6 +81,27 @@ pub fn disabled_option(value: String, label: String) -> Choice
 
 A choice that can't be chosen: the keyboard and the pointer skip it.
 
+#### `with_content`
+
+```gleam
+pub fn with_content(choice: Choice, content: Element(a)) -> Choice
+```
+
+What the choice shows in its row of the list, as markup of yours (a
+name, and a muted note beside it). Its label stays what the button shows once it is chosen
+and what typing finds. A copy of the markup: what is in it can't be
+pressed.
+
+#### `with_icon`
+
+```gleam
+pub fn with_icon(choice: Choice, icon: Element(a)) -> Choice
+```
+
+An icon before the choice, apart from its words (screen readers and
+typing skip it); the button shows the chosen one's. A copy of the markup,
+as `with_content`.
+
 #### `new`
 
 ```gleam

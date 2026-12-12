@@ -73,6 +73,23 @@ pub type Variant {
 A Close part's look. `Quiet`: a soft button in the popover's own tone.
 `Solid`: the main action.
 
+#### `Modal`
+
+```gleam
+pub type Modal {
+  /// The page stays usable, and focus leaving the popover closes it
+  /// (default).
+  NotModal
+  /// Traps focus, locks scroll and makes the rest of the page inert; a press
+  /// outside only closes the popover.
+  Modal
+  /// Traps focus, and leaves the page scrollable and clickable.
+  TrapFocus
+}
+```
+
+How the popover shares the page (`modal`).
+
 #### `Popover`
 
 ```gleam
@@ -89,6 +106,23 @@ pub fn new(label: String) -> Popover(msg)
 
 A popover whose button says `label`. It lies around the button, coming
 up from below.
+
+#### `modal`
+
+```gleam
+pub fn modal(popover: Popover(msg), modal: Modal) -> Popover(msg)
+```
+
+How it shares the page. Default `NotModal`.
+
+#### `aria_label`
+
+```gleam
+pub fn aria_label(popover: Popover(msg), label: String) -> Popover(msg)
+```
+
+The button's name for screen readers, when it shows only an icon (give
+`new` an empty label).
 
 #### `icon`
 

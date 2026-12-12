@@ -76,6 +76,7 @@ One need, one module. Every component is a builder: `new`, then what you need, t
 | A one-word "New" badge | `gleass/badge` |
 | A figure that changes (a total, a price, a distance) and should roll to its new value | `gleass/counter` |
 | A segmented control with a sliding lens (one value of a few) | `gleass/tabs` |
+| The same sliding lens over options of your own markup (a radiogroup, a filter bar) | `gleass/lens` |
 | Tabs that show panels (sections of a page) | `gleass/tab_panels` |
 | A short list looked at one item at a time, or questions and answers | `gleass/accordion` |
 | A row of slides under glass controls | `gleass/carousel` |

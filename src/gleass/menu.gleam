@@ -46,29 +46,50 @@ import lustre/event
 pub opaque type Item(msg) {
   Action(
     value: String,
-    label: String,
+    label: Element(msg),
     icon: Option(Element(msg)),
     shortcut: Option(String),
+    keys: Option(String),
     destructive: Bool,
     disabled: Bool,
     keep_open: Bool,
   )
   Checkbox(
     value: String,
-    label: String,
+    label: Element(msg),
+    icon: Option(Element(msg)),
     checked: Bool,
     on_change: fn(Bool) -> msg,
     disabled: Bool,
     keep_open: Bool,
   )
-  Radios(
+  Radios(value: String, on_change: fn(String) -> msg, items: List(Item(msg)))
+  Radio(
     value: String,
-    on_change: fn(String) -> msg,
-    choices: List(#(String, String)),
+    label: Element(msg),
+    icon: Option(Element(msg)),
+    disabled: Bool,
+    keep_open: Bool,
   )
   Group(label: String, items: List(Item(msg)))
   Separator
-  Sub(label: String, items: List(Item(msg)), disabled: Bool)
+  Sub(
+    label: Element(msg),
+    icon: Option(Element(msg)),
+    items: List(Item(msg)),
+    disabled: Bool,
+    place: Option(Placement),
+  )
+}
+
+/// Where a submenu stands beside its row (`sub_placement`).
+type Placement {
+  Placement(
+    side: popup.Side,
+    align: popup.Align,
+    side_offset: Int,
+    align_offset: Int,
+  )
 }
 
 /// An action. Choosing it sends the menu's `on_action` with `value`, and
@@ -76,9 +97,10 @@ pub opaque type Item(msg) {
 pub fn item(value: String, label: String) -> Item(msg) {
   Action(
     value:,
-    label:,
+    label: html.text(label),
     icon: None,
     shortcut: None,
+    keys: None,
     destructive: False,
     disabled: False,
     keep_open: False,
@@ -94,7 +116,8 @@ pub fn checkbox(
 ) -> Item(msg) {
   Checkbox(
     value:,
-    label:,
+    label: html.text(label),
+    icon: None,
     checked:,
     on_change:,
     disabled: False,
@@ -103,13 +126,47 @@ pub fn checkbox(
 }
 
 /// Radio items that share one value, from your model: `choices` are
-/// `#(value, label)`.
+/// `#(value, label)`. For choices of their own (one disabled, an icon), use
+/// `radio_group`.
 pub fn radios(
   value value: String,
   on_change on_change: fn(String) -> msg,
   choices choices: List(#(String, String)),
 ) -> Item(msg) {
-  Radios(value:, on_change:, choices:)
+  Radios(
+    value:,
+    on_change:,
+    items: list.map(choices, fn(choice) { radio(choice.0, choice.1) }),
+  )
+}
+
+/// Radio items that share one value, from your model, each a `radio` that
+/// takes `icon`, `disabled`, `closes` and `with_label`. Choosing one keeps
+/// the menu open.
+///
+/// ```gleam
+/// menu.radio_group(value: model.sort, on_change: UserSorted, items: [
+///   menu.radio("date", "Date"),
+///   menu.radio("size", "Size") |> menu.disabled,
+/// ])
+/// ```
+pub fn radio_group(
+  value value: String,
+  on_change on_change: fn(String) -> msg,
+  items items: List(Item(msg)),
+) -> Item(msg) {
+  Radios(value:, on_change:, items:)
+}
+
+/// One choice of a `radio_group`.
+pub fn radio(value: String, label: String) -> Item(msg) {
+  Radio(
+    value:,
+    label: html.text(label),
+    icon: None,
+    disabled: False,
+    keep_open: True,
+  )
 }
 
 /// Items that belong together, named by a quiet heading.
@@ -125,21 +182,71 @@ pub fn separator() -> Item(msg) {
 /// A submenu: a row that opens it (on hover, a press or the arrow key) and a
 /// card of the same glass beside it.
 pub fn sub(label: String, items: List(Item(msg))) -> Item(msg) {
-  Sub(label:, items:, disabled: False)
+  Sub(label: html.text(label), icon: None, items:, disabled: False, place: None)
 }
 
-/// An action's icon, before its label.
-pub fn icon(item: Item(msg), icon: Element(msg)) -> Item(msg) {
+/// Where a submenu stands beside its row: the side (`Right` by default:
+/// the far side of the menu, `Left` in a right-to-left page), how it lines up
+/// along it, and its distances, in px, from the row (`side_offset`, 14 by
+/// default: 8 clear of the menu's edge) and along it (`align_offset`, -6 by
+/// default: the first rows level).
+pub fn sub_placement(
+  item: Item(msg),
+  side side: popup.Side,
+  align align: popup.Align,
+  side_offset side_offset: Int,
+  align_offset align_offset: Int,
+) -> Item(msg) {
   case item {
-    Action(..) -> Action(..item, icon: Some(icon))
+    Sub(..) ->
+      Sub(
+        ..item,
+        place: Some(Placement(side:, align:, side_offset:, align_offset:)),
+      )
     _ -> item
   }
 }
 
-/// An action's shortcut, at its end: `⌘S`.
+/// An icon before the label of an action, a checkbox, a radio or a
+/// submenu's row.
+pub fn icon(item: Item(msg), icon: Element(msg)) -> Item(msg) {
+  case item {
+    Action(..) -> Action(..item, icon: Some(icon))
+    Checkbox(..) -> Checkbox(..item, icon: Some(icon))
+    Radio(..) -> Radio(..item, icon: Some(icon))
+    Sub(..) -> Sub(..item, icon: Some(icon))
+    _ -> item
+  }
+}
+
+/// The label of an action, a checkbox, a radio or a submenu's row as any
+/// markup (a word in bold, a badge after it), in place of its text. Typing
+/// a letter still finds the row by its text.
+pub fn with_label(item: Item(msg), label: Element(msg)) -> Item(msg) {
+  case item {
+    Action(..) -> Action(..item, label:)
+    Checkbox(..) -> Checkbox(..item, label:)
+    Radio(..) -> Radio(..item, label:)
+    Sub(..) -> Sub(..item, label:)
+    _ -> item
+  }
+}
+
+/// An action's shortcut, at its end, written as you give it: `⌘S`.
 pub fn shortcut(item: Item(msg), keys: String) -> Item(msg) {
   case item {
     Action(..) -> Action(..item, shortcut: Some(keys))
+    _ -> item
+  }
+}
+
+/// An action's keys, as `Mod+S` (`Mod`: Command on Apple platforms, Control
+/// elsewhere), shown at its end as each platform writes them (`⌘S`,
+/// `Ctrl+S`), and given to screen readers (`aria-keyshortcuts`). It shows the
+/// keys; pressing them is yours to listen for.
+pub fn keys(item: Item(msg), keys: String) -> Item(msg) {
+  case item {
+    Action(..) -> Action(..item, keys: Some(keys))
     _ -> item
   }
 }
@@ -152,23 +259,25 @@ pub fn destructive(item: Item(msg)) -> Item(msg) {
   }
 }
 
-/// Keeps an action, a checkbox or a submenu's row focusable but stops it from
-/// running, as the menu pattern asks.
+/// Keeps an action, a checkbox, a radio or a submenu's row focusable but
+/// stops it from running, as the menu pattern asks.
 pub fn disabled(item: Item(msg)) -> Item(msg) {
   case item {
     Action(..) -> Action(..item, disabled: True)
     Checkbox(..) -> Checkbox(..item, disabled: True)
+    Radio(..) -> Radio(..item, disabled: True)
     Sub(..) -> Sub(..item, disabled: True)
     _ -> item
   }
 }
 
-/// Whether choosing an action or a checkbox closes the menu (an action does,
-/// a checkbox doesn't).
+/// Whether choosing an action, a checkbox or a radio closes the menu (an
+/// action does, a checkbox and a radio don't).
 pub fn closes(item: Item(msg), closes: Bool) -> Item(msg) {
   case item {
     Action(..) -> Action(..item, keep_open: !closes)
     Checkbox(..) -> Checkbox(..item, keep_open: !closes)
+    Radio(..) -> Radio(..item, keep_open: !closes)
     _ -> item
   }
 }
@@ -177,6 +286,11 @@ pub fn closes(item: Item(msg), closes: Bool) -> Item(msg) {
 /// submenu.
 const row =
   "relative flex h-10 cursor-pointer items-center gap-2.5 rounded-2xl px-3.5 font-medium whitespace-nowrap outline-none select-none data-[disabled]:cursor-not-allowed data-[highlighted]:bg-current/10 [&_svg]:size-4 [&_svg]:shrink-0"
+
+/// The keys at an action's end, as `shortcut` writes them; also on the
+/// `ui-menu-shortcut` UI SDK writes for `keys`, which has no class of ours.
+const glyph =
+  "[&>ui-menu-shortcut]:ml-auto [&>ui-menu-shortcut]:pl-6 [&>ui-menu-shortcut]:text-[13px] [&>ui-menu-shortcut]:font-normal [&>ui-menu-shortcut]:tracking-wide [&>ui-menu-shortcut]:opacity-50"
 
 const red =
   "data-[destructive]:text-red-600 group-data-[glass-tone=dark]/glass:data-[destructive]:text-red-400"
@@ -216,6 +330,7 @@ fn render_one(
       label:,
       icon:,
       shortcut:,
+      keys:,
       destructive:,
       disabled:,
       keep_open:,
@@ -223,7 +338,13 @@ fn render_one(
       element.element(
         "ui-menu-item",
         list.flatten([
-          [attribute("value", value), attribute.class(row <> " " <> red)],
+          [
+            attribute("value", value),
+            attribute.class(row <> " " <> red <> " " <> glyph),
+          ],
+          // UI SDK writes the keys' glyph itself, in a ui-menu-shortcut of
+          // its own (styled by the row's `[&>ui-menu-shortcut]`).
+          option.values([option.map(keys, attribute("shortcut", _))]),
           flag("destructive", destructive),
           flag("disabled", disabled),
           case keep_open {
@@ -234,7 +355,7 @@ fn render_one(
         ]),
         list.flatten([
           option.values([icon]),
-          [html.text(label)],
+          [label],
           case shortcut {
             Some(keys) -> [
               element.element(
@@ -251,7 +372,7 @@ fn render_one(
           },
         ]),
       )
-    Checkbox(value:, label:, checked:, on_change:, disabled:, keep_open:) ->
+    Checkbox(value:, label:, icon:, checked:, on_change:, disabled:, keep_open:) ->
       element.element(
         "ui-menu-checkbox-item",
         list.flatten([
@@ -270,14 +391,20 @@ fn render_one(
           flag("disabled", disabled),
           place,
         ]),
-        [
-          html.text(label),
-          indicator([
-            mark([svg.path([attribute("d", "M5 12.5l4.5 4.5L19 7.5")])], "2.4"),
-          ]),
-        ],
+        list.flatten([
+          option.values([icon]),
+          [
+            label,
+            indicator([
+              mark(
+                [svg.path([attribute("d", "M5 12.5l4.5 4.5L19 7.5")])],
+                "2.4",
+              ),
+            ]),
+          ],
+        ]),
       )
-    Radios(value:, on_change:, choices:) ->
+    Radios(value:, on_change:, items:) ->
       element.element(
         "ui-menu-radio-group",
         [
@@ -290,28 +417,39 @@ fn render_one(
           ),
           ..place
         ],
-        list.map(choices, fn(choice) {
-          element.element(
-            "ui-menu-radio-item",
-            [
-              attribute("data-glass-item", ""),
-              attribute("value", choice.0),
-              attribute.class(row),
-            ],
-            [
-              html.text(choice.1),
-              indicator([
-                html.span(
-                  [
-                    attribute.aria_hidden(True),
-                    attribute.class("block size-2 rounded-full bg-current"),
-                  ],
-                  [],
-                ),
-              ]),
-            ],
-          )
-        }),
+        list.map(items, render_one(_, [], False, solid)),
+      )
+    Radio(value:, label:, icon:, disabled:, keep_open:) ->
+      element.element(
+        "ui-menu-radio-item",
+        list.flatten([
+          [
+            attribute("data-glass-item", ""),
+            attribute("value", value),
+            attribute.class(row),
+          ],
+          case keep_open {
+            True -> []
+            False -> [attribute("close-on-select", "true")]
+          },
+          flag("disabled", disabled),
+          place,
+        ]),
+        list.flatten([
+          option.values([icon]),
+          [
+            label,
+            indicator([
+              html.span(
+                [
+                  attribute.aria_hidden(True),
+                  attribute.class("block size-2 rounded-full bg-current"),
+                ],
+                [],
+              ),
+            ]),
+          ],
+        ]),
       )
     Group(label:, items:) ->
       element.element(
@@ -343,7 +481,7 @@ fn render_one(
         ]),
         [],
       )
-    Sub(label:, items:, disabled:) ->
+    Sub(label:, icon:, items:, disabled:, place: placement) ->
       element.element("ui-menu-sub", place, [
         element.element(
           "ui-menu-sub-trigger",
@@ -352,11 +490,14 @@ fn render_one(
             attribute.class(row <> " data-[open]:bg-current/10"),
             ..flag("disabled", disabled)
           ],
-          [
-            html.text(label),
-            mark([svg.path([attribute("d", "M9 6l6 6-6 6")])], "2")
-              |> wrap("ml-auto opacity-50 rtl:-scale-x-100"),
-          ],
+          list.flatten([
+            option.values([icon]),
+            [
+              label,
+              mark([svg.path([attribute("d", "M9 6l6 6-6 6")])], "2")
+                |> wrap("ml-auto opacity-50 rtl:-scale-x-100"),
+            ],
+          ]),
         ),
         // The glass of the menu it lies beside, not a card's own. (Never a
         // scroll box: the glass is drawn a little past the card's own box.)
@@ -372,10 +513,20 @@ fn render_one(
             },
             [
               attribute("data-glass-skip", ""),
-              // Measured from the row, which lies 6px inside its menu: 8px
-              // clear of the menu's edge, the first rows level.
-              attribute("side-offset", "14"),
-              attribute("align-offset", "-6"),
+              ..case placement {
+                Some(Placement(side:, align:, side_offset:, align_offset:)) -> [
+                  attribute("side", popup.side_name(side)),
+                  attribute("align", popup.align_name(align)),
+                  attribute("side-offset", int.to_string(side_offset)),
+                  attribute("align-offset", int.to_string(align_offset)),
+                ]
+                // Measured from the row, which lies 6px inside its menu: 8px
+                // clear of the menu's edge, the first rows level.
+                None -> [
+                  attribute("side-offset", "14"),
+                  attribute("align-offset", "-6"),
+                ]
+              }
             ],
             [
               html.div(

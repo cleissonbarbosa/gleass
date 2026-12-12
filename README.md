@@ -157,7 +157,8 @@ Open a module to see its live examples, source code and API.
 | [`gleass/card`](https://cleissonbarbosa.github.io/gleass/#/components/card) | A card the page frosts behind | GlassCard |
 | [`gleass/badge`](https://cleissonbarbosa.github.io/gleass/#/components/badge) | A small tinted drop with text flowing through it | GlassBadge |
 | [`gleass/counter`](https://cleissonbarbosa.github.io/gleass/#/components/counter) | A number whose digits roll to their new value on drums (not glass) | GlassCounter |
-| [`gleass/tabs`](https://cleissonbarbosa.github.io/gleass/#/components/tabs) | A segmented control whose selection is a lens | GlassTabs, GlassLens |
+| [`gleass/lens`](https://cleissonbarbosa.github.io/gleass/#/components/lens) | The sliding lens of a segmented control, for options of your own | GlassLens |
+| [`gleass/tabs`](https://cleissonbarbosa.github.io/gleass/#/components/tabs) | A segmented control whose selection is a lens | GlassTabs |
 | [`gleass/tab_panels`](https://cleissonbarbosa.github.io/gleass/#/components/tab-panels) | Tabs under the same lens, each showing its panel (WAI-ARIA tabs) | GlassTabs, GlassLens |
 | [`gleass/accordion`](https://cleissonbarbosa.github.io/gleass/#/components/accordion) | Pills that grow into cards, or tiles that part to open | GlassAccordion |
 | [`gleass/carousel`](https://cleissonbarbosa.github.io/gleass/#/components/carousel) | A row of slides under glass controls | GlassCarousel |

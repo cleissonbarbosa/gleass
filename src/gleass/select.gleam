@@ -29,17 +29,38 @@ import lustre/event
 
 /// One choice of the list: its value and what it says.
 pub opaque type Choice {
-  Choice(value: String, label: String, disabled: Bool)
+  Choice(
+    value: String,
+    label: String,
+    disabled: Bool,
+    content: String,
+    icon: String,
+  )
 }
 
 /// A choice.
 pub fn option(value: String, label: String) -> Choice {
-  Choice(value:, label:, disabled: False)
+  Choice(value:, label:, disabled: False, content: "", icon: "")
 }
 
 /// A choice that can't be chosen: the keyboard and the pointer skip it.
 pub fn disabled_option(value: String, label: String) -> Choice {
-  Choice(value:, label:, disabled: True)
+  Choice(value:, label:, disabled: True, content: "", icon: "")
+}
+
+/// What the choice shows in its row of the list, as markup of yours (a
+/// name, and a muted note beside it). Its label stays what the button shows once it is chosen
+/// and what typing finds. A copy of the markup: what is in it can't be
+/// pressed.
+pub fn with_content(choice: Choice, content: Element(a)) -> Choice {
+  Choice(..choice, content: element.to_string(content))
+}
+
+/// An icon before the choice, apart from its words (screen readers and
+/// typing skip it); the button shows the chosen one's. A copy of the markup,
+/// as `with_content`.
+pub fn with_icon(choice: Choice, icon: Element(a)) -> Choice {
+  Choice(..choice, icon: element.to_string(icon))
 }
 
 pub opaque type Select(msg) {
@@ -200,7 +221,21 @@ pub fn view(select: Select(msg)) -> Element(msg) {
             ],
             [
               popup.anchor(),
-              element.element("ui-select-value", [], []),
+              case list.any(select.options, fn(choice) { choice.icon != "" }) {
+                False -> element.element("ui-select-value", [], [])
+                True ->
+                  html.span(
+                    [attribute.class("flex min-w-0 items-center gap-2.5")],
+                    [
+                      element.element(
+                        "ui-select-value-icon",
+                        [attribute.class("inline-flex shrink-0 empty:hidden")],
+                        [],
+                      ),
+                      element.element("ui-select-value", [], []),
+                    ],
+                  )
+              },
               svg.svg(
                 [
                   attribute.aria_hidden(True),
@@ -243,12 +278,41 @@ pub fn view(select: Select(msg)) -> Element(msg) {
                   attribute.class(
                     "relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12",
                   ),
-                  ..case choice.disabled {
-                    True -> [attribute("disabled", "")]
-                    False -> []
-                  }
+                  ..list.flatten([
+                    case choice.disabled {
+                      True -> [attribute("disabled", "")]
+                      False -> []
+                    },
+                    case choice.content {
+                      "" -> []
+                      _ -> [attribute("label", choice.label)]
+                    },
+                  ])
                 ],
-                [html.text(choice.label)],
+                list.flatten([
+                  case choice.icon {
+                    "" -> []
+                    icon -> [
+                      element.unsafe_raw_html(
+                        "",
+                        "ui-select-item-icon",
+                        [attribute.class("me-2.5 inline-flex shrink-0")],
+                        icon,
+                      ),
+                    ]
+                  },
+                  case choice.content {
+                    "" -> [html.text(choice.label)]
+                    content -> [
+                      element.unsafe_raw_html(
+                        "",
+                        "span",
+                        [attribute.class("min-w-0 flex-1")],
+                        content,
+                      ),
+                    ]
+                  },
+                ]),
               )
             }),
           ),

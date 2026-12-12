@@ -54,7 +54,7 @@ pub opaque type DateReel(msg) {
     max: String,
     hour_cycle: Option(Int),
     locale: String,
-    unavailable: List(String),
+    unavailable: List(Unavailable),
     minute_step: Int,
     intro: Bool,
     disabled: Bool,
@@ -143,7 +143,50 @@ pub fn locale(reel: DateReel(msg), locale: String) -> DateReel(msg) {
 
 /// Dates that can't be chosen (ISO dates). Date modes only.
 pub fn unavailable(reel: DateReel(msg), dates: List(String)) -> DateReel(msg) {
+  DateReel(..reel, unavailable: list.map(dates, On))
+}
+
+/// Dates that can't be chosen, as `unavailable_when` names them. Dates are
+/// ISO dates (`"2026-10-08"`).
+pub type Unavailable {
+  /// One date.
+  On(date: String)
+  /// From one date to another, both included.
+  Between(from: String, to: String)
+  /// Every one of these weekdays: 0 is Sunday, 6 Saturday.
+  Weekdays(days: List(Int))
+  /// Every date before this one (not itself).
+  Before(date: String)
+  /// Every date after this one (not itself).
+  After(date: String)
+}
+
+/// Dates that can't be chosen: dates, ranges, weekdays, or before and after
+/// a date. Date modes only. A date the reels land on that is one of them is
+/// invalid, as one out of `min` and `max` is.
+///
+/// ```gleam
+/// date_reel.unavailable_when(reel, [
+///   date_reel.Weekdays([0, 6]),
+///   date_reel.Between("2026-12-24", "2026-12-26"),
+/// ])
+/// ```
+pub fn unavailable_when(
+  reel: DateReel(msg),
+  dates: List(Unavailable),
+) -> DateReel(msg) {
   DateReel(..reel, unavailable: dates)
+}
+
+fn matcher(date: Unavailable) -> json.Json {
+  case date {
+    On(date) -> json.string(date)
+    Between(from:, to:) ->
+      json.object([#("from", json.string(from)), #("to", json.string(to))])
+    Weekdays(days) -> json.object([#("weekday", json.array(days, json.int))])
+    Before(date) -> json.object([#("before", json.string(date))])
+    After(date) -> json.object([#("after", json.string(date))])
+  }
 }
 
 /// Minutes between two entries of the minute reel: 1 (default), 5, 10, 15
@@ -263,7 +306,7 @@ fn input_attributes(reel: DateReel(msg)) -> List(Attribute(msg)) {
     case reel.unavailable, reel.mode {
       [], _ | _, Time -> []
       dates, _ -> [
-        attribute.property("unavailable", json.array(dates, json.string)),
+        attribute.property("unavailable", json.array(dates, matcher)),
       ]
     },
     flag("disabled", reel.disabled),

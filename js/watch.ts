@@ -8,6 +8,7 @@ import { CAROUSEL_ATTRIBUTES, CAROUSEL_CSS, carouselAround, carouselsIn, syncCar
 import { DATE_REEL_ATTRIBUTES, DATE_REEL_CSS, dateReelAround, dateReelsIn, syncDateReel } from './date-reel'
 import { COUNTER_ATTRIBUTES, COUNTER_CSS, counterChanged, counterShown, countersIn, syncCounter } from './counter'
 import { CONTROL_ATTRIBUTES, CONTROL_CSS, controlsIn, syncControl, wakeControl } from './controls'
+import { listenDialogs } from './dialog'
 import { FILES_ATTRIBUTES, filesIn, listenFiles, syncFiles, syncPreview, wakeFiles } from './files'
 import { FIT_CSS, fitsIn, syncFit } from './fit'
 import { GROUP_CSS, listenGroups } from './group'
@@ -81,6 +82,7 @@ export function startGlass() {
   injectGlassStyles()
   cancelOnCommandPeriod()
   listenInputs()
+  listenDialogs()
   listenFiles()
   listenGroups()
   listenAccordions()

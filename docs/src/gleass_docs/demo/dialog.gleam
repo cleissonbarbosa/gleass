@@ -1,9 +1,11 @@
+import gleam/int
 import gleam/option.{None, Some}
 import gleass/button
 import gleass/dialog
 import gleass/glass
 import gleass_docs/app.{
-  type Model, type Msg, RenameOpenChanged, UserDeleted, UserSaved,
+  type Model, type Msg, PublishOpenChanged, RenameOpenChanged, UserDeleted,
+  UserPublished, UserSaved,
 }
 import gleass_docs/ui
 import lustre/attribute
@@ -79,5 +81,53 @@ pub fn alert(_model: Model) -> Element(Msg) {
         ),
       ]),
     ]),
+  ])
+}
+
+/// A close that waits for its work
+///
+/// Publish starts the work and the dialog stays open, its button pending,
+/// until the model says the work is done (`close_action`). Every other
+/// publish fails here: the dialog stays, ready for another try. `mod+j`
+/// opens it from anywhere on the page.
+pub fn publish(model: Model) -> Element(Msg) {
+  let publish =
+    dialog.new()
+    |> dialog.shortcut("mod+j")
+    |> dialog.on_open_change(PublishOpenChanged)
+  html.div([attribute.class("flex flex-col items-center gap-4")], [
+    dialog.view(publish, [
+      dialog.trigger(publish, button.new(), [], [
+        html.text("Publish"),
+        dialog.keys(publish, [attribute.class("ml-2")]),
+      ]),
+      dialog.content(publish, [], [
+        dialog.title(publish, [], [html.text("Publish the changelog?")]),
+        dialog.description(publish, [], [
+          html.text(case model.publishing {
+            dialog.Failed -> "The server didn't answer. Try again."
+            _ -> "Subscribers get it by email within the hour."
+          }),
+        ]),
+        dialog.footer(False, [], [
+          dialog.close(publish, dialog.Quiet, None, [], [html.text("Cancel")]),
+          dialog.close_action(
+            publish,
+            dialog.Solid,
+            None,
+            model.publishing,
+            UserPublished,
+            [],
+            [
+              html.text(case model.publishing {
+                dialog.Running -> "Publishing…"
+                _ -> "Publish"
+              }),
+            ],
+          ),
+        ]),
+      ]),
+    ]),
+    ui.status("Published " <> int.to_string(model.published) <> " times"),
   ])
 }

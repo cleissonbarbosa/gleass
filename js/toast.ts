@@ -110,6 +110,49 @@ function follower() {
   return { moved, stop: () => s.release?.() }
 }
 
+type ToastItem = {
+  action?: { label?: string; href?: string }
+  data?: { glass?: { title?: string; description?: string; icon?: string } }
+}
+
+/**
+ * What gleass/toast says beyond UI SDK's options (`data.glass`, from ffi.mjs), written on a toast
+ * UI SDK has just filled: its title and description as markup, its own icon or none
+ * (`data-glass-toast-icon`), and its action as a link (the template's button becomes an `<a>`,
+ * which UI SDK's action part takes as its button).
+ */
+function renderToast(item: ToastItem, el: HTMLElement) {
+  const own = item.data?.glass
+  if (own?.title) el.querySelector('ui-toast-title')?.replaceChildren(markup(own.title))
+  if (own?.description) el.querySelector('ui-toast-description')?.replaceChildren(markup(own.description))
+  const icon = own?.icon ?? 'kind'
+  if (icon === 'kind') el.removeAttribute('data-glass-toast-icon')
+  else el.setAttribute('data-glass-toast-icon', icon === '' ? 'none' : 'own')
+  const slot = el.querySelector('[data-glass-toast-own-icon]')
+  if (slot && icon !== 'kind' && icon !== '') slot.replaceChildren(markup(icon))
+  const href = item.action?.href
+  const action = el.querySelector('ui-toast-action')
+  if (href && action) {
+    let link = action.querySelector<HTMLAnchorElement>(':scope > a')
+    if (!link) {
+      const button = action.querySelector(':scope > button')
+      link = document.createElement('a')
+      for (const { name, value } of button?.attributes ?? []) if (name !== 'type') link.setAttribute(name, value)
+      ;(button ?? action.firstChild)?.replaceWith(link)
+      if (!link.parentNode) action.append(link)
+    }
+    link.href = href
+    link.textContent = item.action?.label ?? ''
+  }
+}
+
+/** The markup gleass/toast wrote with Lustre's `element.to_string`, as nodes. */
+function markup(html: string): DocumentFragment {
+  const template = document.createElement('template')
+  template.innerHTML = html
+  return template.content
+}
+
 function bind(el: HTMLElement) {
   const follow = follower()
   const region: Region = {
@@ -133,6 +176,7 @@ function bind(el: HTMLElement) {
     undo: () => {},
   }
   regions.set(el, region)
+  ;(el as HTMLElement & { renderToast?: typeof renderToast }).renderToast = renderToast
   const down = (event: PointerEvent) => (region.down = { x: event.clientX, y: event.clientY })
   // A press on the pile opens it: on a toast, not on one of its buttons, and not at the end of a swipe.
   const press = (event: MouseEvent) => {

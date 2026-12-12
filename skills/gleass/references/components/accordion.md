@@ -217,14 +217,26 @@ pub fn hidden_until_found(
 Closed contents stay in the page, so the browser's find in page can match
 their text and open them.
 
+#### `keep_mounted`
+
+```gleam
+pub fn keep_mounted(
+  accordion: Accordion(msg),
+  keep_mounted: Bool,
+) -> Accordion(msg)
+```
+
+Tiles: whether the height goes a little past its size before it settles
+(default `True`). `False`: it settles without a bounce.
+Closed items keep their content in the page, hidden, so what is in it
+keeps its state (a draft in a field). By default a closed item's content
+leaves the page.
+
 #### `bounce`
 
 ```gleam
 pub fn bounce(accordion: Accordion(msg), bounce: Bool) -> Accordion(msg)
 ```
-
-Tiles: whether the height goes a little past its size before it settles
-(default `True`). `False`: it settles without a bounce.
 
 #### `tempo`
 
@@ -316,6 +328,33 @@ pub fn disabled_item(
 
 An item that can't open or close. Its trigger stays focusable.
 
+#### `item_with`
+
+```gleam
+pub fn item_with(
+  accordion: Accordion(msg),
+  value: String,
+  label: List(Element(msg)),
+  content: List(Element(msg)),
+  disabled disabled: Bool,
+  class class: String,
+  icon icon: Option(Element(msg)),
+) -> Element(msg)
+```
+
+`item`, with what it can't say: whether it can open and close, classes
+of its own (on the pill or tile), and an icon in place of its own (the
+tile's chevron, the pill's plus). The trigger's button says whether the
+item is open with `aria-expanded`, for an icon that turns.
+
+```gleam
+accordion.item_with(faq, "billing", [html.text("Billing")], answer,
+  disabled: False,
+  class: "border-l-2 border-blue-500",
+  icon: Some(icon.receipt()),
+)
+```
+
 #### `previous`
 
 ```gleam
@@ -341,3 +380,39 @@ pub fn close(label: String, class: String) -> Element(msg)
 ```
 
 Closes the open card, and focus returns to its pill.
+
+#### `previous_with`
+
+```gleam
+pub fn previous_with(
+  label: String,
+  class: String,
+  icon: Element(msg),
+) -> Element(msg)
+```
+
+`previous`, showing an icon of yours (about 20 px).
+
+#### `next_with`
+
+```gleam
+pub fn next_with(
+  label: String,
+  class: String,
+  icon: Element(msg),
+) -> Element(msg)
+```
+
+`next`, showing an icon of yours.
+
+#### `close_with`
+
+```gleam
+pub fn close_with(
+  label: String,
+  class: String,
+  icon: Element(msg),
+) -> Element(msg)
+```
+
+`close`, showing an icon of yours.

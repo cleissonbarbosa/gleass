@@ -21,7 +21,7 @@ pub fn more(model: Model) -> Element(Msg) {
       |> menu.align(popup.End)
       |> menu.on_action(UserChose)
       |> menu.view([
-        menu.item("save", "Save to library") |> menu.shortcut("⌘S"),
+        menu.item("save", "Save to library") |> menu.keys("Mod+S"),
         menu.checkbox(
           "pinned",
           "Pinned",

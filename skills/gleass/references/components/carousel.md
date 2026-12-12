@@ -366,6 +366,32 @@ pub fn play_labels(
 What the play button is called while the carousel stands still and while
 it turns.
 
+#### `play_icons`
+
+```gleam
+pub fn play_icons(
+  carousel: Carousel(msg),
+  play play: Element(msg),
+  pause pause: Element(msg),
+) -> Carousel(msg)
+```
+
+Icons of yours on the play button, in place of its own (about 18 px).
+
+#### `step_icons`
+
+```gleam
+pub fn step_icons(
+  carousel: Carousel(msg),
+  previous previous: Element(msg),
+  next next: Element(msg),
+) -> Carousel(msg)
+```
+
+Icons of yours on previous and next, in place of their arrows (about
+18 px). Beside a horizontal carousel they turn round in a right-to-left
+page, as the arrows do.
+
 #### `step_labels`
 
 ```gleam
@@ -493,3 +519,22 @@ pub fn view(carousel: Carousel(msg), slides: List(Element(msg))) -> Element(msg)
 ```
 
 The carousel with these slides, and a dot for each.
+
+#### `view_with`
+
+```gleam
+pub fn view_with(
+  carousel: Carousel(msg),
+  slides: List(#(String, Element(msg))),
+) -> Element(msg)
+```
+
+`view`, each slide with classes of its own, on its item (after
+`item_class`'s).
+
+```gleam
+carousel.view_with(gallery, [
+  #("basis-full", cover),
+  #("basis-1/2", detail),
+])
+```

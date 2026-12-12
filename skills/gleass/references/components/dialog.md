@@ -117,6 +117,57 @@ fn alert(_model: Model) -> Element(Msg) {
 }
 ```
 
+### A close that waits for its work
+
+Publish starts the work and the dialog stays open, its button pending,
+until the model says the work is done (`close_action`). Every other
+publish fails here: the dialog stays, ready for another try. `mod+j`
+opens it from anywhere on the page.
+
+```gleam
+fn publish(model: Model) -> Element(Msg) {
+  let publish =
+    dialog.new()
+    |> dialog.shortcut("mod+j")
+    |> dialog.on_open_change(PublishOpenChanged)
+  html.div([attribute.class("flex flex-col items-center gap-4")], [
+    dialog.view(publish, [
+      dialog.trigger(publish, button.new(), [], [
+        html.text("Publish"),
+        dialog.keys(publish, [attribute.class("ml-2")]),
+      ]),
+      dialog.content(publish, [], [
+        dialog.title(publish, [], [html.text("Publish the changelog?")]),
+        dialog.description(publish, [], [
+          html.text(case model.publishing {
+            dialog.Failed -> "The server didn't answer. Try again."
+            _ -> "Subscribers get it by email within the hour."
+          }),
+        ]),
+        dialog.footer(False, [], [
+          dialog.close(publish, dialog.Quiet, None, [], [html.text("Cancel")]),
+          dialog.close_action(
+            publish,
+            dialog.Solid,
+            None,
+            model.publishing,
+            UserPublished,
+            [],
+            [
+              html.text(case model.publishing {
+                dialog.Running -> "Publishing…"
+                _ -> "Publish"
+              }),
+            ],
+          ),
+        ]),
+      ]),
+    ]),
+    ui.status("Published " <> int.to_string(model.published) <> " times"),
+  ])
+}
+```
+
 ## API
 
 ### Types
@@ -153,6 +204,71 @@ pub type Variant {
 ```
 
 The look of a Close part.
+
+#### `Change`
+
+```gleam
+pub type Change {
+  Change(
+    /// Whether it is open now.
+    open: Bool,
+    /// Why: `"trigger-press"`, `"close-press"`, `"outside-press"`,
+    /// `"escape-key"`, `"back"`, `"action"` (a Close part's work is done),
+    /// `"shortcut"`, `"swipe"`, `"imperative"` (your `open`)…
+    reason: String,
+    /// The `value` of the Close part that closed it (an alert's
+    /// `"confirm"`), if one did.
+    return_value: Option(String),
+  )
+}
+```
+
+An opening or a closing, as `on_change` tells it.
+
+#### `DismissReason`
+
+```gleam
+pub type DismissReason {
+  EscapeKey
+  OutsidePress
+  /// Android's back button or gesture.
+  Back
+  Swipe
+  OtherReason(String)
+}
+```
+
+Why a dismissal was refused (`on_dismiss_attempt`).
+
+#### `Work`
+
+```gleam
+pub type Work {
+  /// Nothing runs: a press closes the dialog, unless your update starts work.
+  Idle
+  /// The work runs: the dialog stays open and the part is pending. Set
+  /// `Idle` when it is done, and the dialog closes.
+  Running
+  /// The work failed: the dialog stays open, ready for another press.
+  Failed
+}
+```
+
+The work a Close part's press started (`close_action`), from your model.
+
+#### `Stack`
+
+```gleam
+pub type Stack {
+  /// Three, or two that do not fit (default).
+  StackAuto
+  StackAlways
+  /// Never: two or three stay in a row, one width each.
+  StackNever
+}
+```
+
+When the answers stack (`footer_with`).
 
 #### `Dialog`
 
@@ -207,6 +323,52 @@ pub fn on_open_change(
 
 The message sent when it opens or closes (a trigger, a Close part, Escape,
 a press outside).
+
+#### `on_change`
+
+```gleam
+pub fn on_change(
+  dialog: Dialog(msg),
+  on_change: fn(Change) -> msg,
+) -> Dialog(msg)
+```
+
+`on_open_change`, told why and with what: the reason, and the `value` of
+the Close part that closed it (an alert's answer). It takes the place of
+`on_open_change`.
+
+```gleam
+dialog.on_change(fn(change) {
+  case change.return_value {
+    Some("confirm") -> UserConfirmed
+    _ -> UserLeftTheDialog(change.open)
+  }
+})
+```
+
+#### `on_dismiss_attempt`
+
+```gleam
+pub fn on_dismiss_attempt(
+  dialog: Dialog(msg),
+  on_dismiss_attempt: fn(DismissReason) -> msg,
+) -> Dialog(msg)
+```
+
+The message sent when a dismissal was refused: `dismissible(False)`, an
+alert's outside press, or a Close part whose work runs. Ask "Discard
+changes?" here.
+
+#### `shortcut`
+
+```gleam
+pub fn shortcut(dialog: Dialog(msg), keys: String) -> Dialog(msg)
+```
+
+Keys that open it from anywhere on the page, as `mod+k` (`mod`: Command
+on Apple platforms, Control elsewhere). They go on its triggers, which
+say them to screen readers; `keys` shows them inside one. A modal dialog
+pauses the page's shortcuts while it is open.
 
 #### `modal`
 
@@ -287,6 +449,18 @@ pub fn view(dialog: Dialog(msg), children: List(Element(msg))) -> Element(msg)
 ```
 
 The dialog, around its trigger and its content.
+
+#### `keys`
+
+```gleam
+pub fn keys(
+  dialog: Dialog(msg),
+  attributes: List(Attribute(msg)),
+) -> Element(msg)
+```
+
+The keys of `shortcut`, as each platform writes them (`⌘K`, `Ctrl+K`):
+put it inside a trigger's button, after its label.
 
 #### `trigger`
 
@@ -373,6 +547,19 @@ row: Cancel first, the main action last. One or two sit side by side, one
 width each; two that do not fit, or three, stack, the main one on top.
 `stack: True` stacks them always.
 
+#### `footer_with`
+
+```gleam
+pub fn footer_with(
+  stack: Stack,
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg)
+```
+
+`footer`, saying when the answers stack: `StackNever` keeps three in a
+row.
+
 #### `close`
 
 ```gleam
@@ -387,3 +574,31 @@ pub fn close(
 
 A button that closes the dialog. Its `value` is what it closes with (an
 alert's `"confirm"`). A press lights the pane where it lands.
+
+#### `close_action`
+
+```gleam
+pub fn close_action(
+  dialog: Dialog(msg),
+  variant: Variant,
+  value: Option(String),
+  work: Work,
+  on_press: msg,
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg)
+```
+
+A Close part whose press starts work (saving, deleting) and closes the
+dialog only once it is done. The press sends `on_press`; your update sets
+`work` to `Running` and starts the work, then to `Idle` when it is done
+(the dialog closes, with reason `"action"`) or to `Failed` (it stays open,
+for another press). While it runs the part is pending (`data-pending`,
+`aria-busy`) and nothing but your `open` closes the dialog. An update that
+starts no work lets the dialog close, as a plain Close part does.
+
+```gleam
+dialog.close_action(rename, dialog.Solid, None, model.saving, UserSaved, [], [
+  html.text("Save"),
+])
+```

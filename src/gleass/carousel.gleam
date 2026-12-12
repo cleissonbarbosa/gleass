@@ -94,6 +94,10 @@ pub opaque type Carousel(msg) {
     content_class: String,
     item_class: String,
     control_class: String,
+    previous_icon: Option(Element(msg)),
+    next_icon: Option(Element(msg)),
+    play_icon: Option(Element(msg)),
+    pause_icon: Option(Element(msg)),
   )
 }
 
@@ -134,6 +138,10 @@ pub fn new() -> Carousel(msg) {
     window_class: "",
     content_class: "",
     item_class: "",
+    previous_icon: None,
+    next_icon: None,
+    play_icon: None,
+    pause_icon: None,
     control_class: "",
   )
 }
@@ -299,6 +307,26 @@ pub fn play_labels(
   Carousel(..carousel, play_label: play, pause_label: pause)
 }
 
+/// Icons of yours on the play button, in place of its own (about 18 px).
+pub fn play_icons(
+  carousel: Carousel(msg),
+  play play: Element(msg),
+  pause pause: Element(msg),
+) -> Carousel(msg) {
+  Carousel(..carousel, play_icon: Some(play), pause_icon: Some(pause))
+}
+
+/// Icons of yours on previous and next, in place of their arrows (about
+/// 18 px). Beside a horizontal carousel they turn round in a right-to-left
+/// page, as the arrows do.
+pub fn step_icons(
+  carousel: Carousel(msg),
+  previous previous: Element(msg),
+  next next: Element(msg),
+) -> Carousel(msg) {
+  Carousel(..carousel, previous_icon: Some(previous), next_icon: Some(next))
+}
+
 /// What previous and next are called.
 pub fn step_labels(
   carousel: Carousel(msg),
@@ -389,6 +417,22 @@ fn set(bend: Bend, key: String, value: Float) -> Bend {
 pub fn view(
   carousel: Carousel(msg),
   slides: List(Element(msg)),
+) -> Element(msg) {
+  view_with(carousel, list.map(slides, fn(slide) { #("", slide) }))
+}
+
+/// `view`, each slide with classes of its own, on its item (after
+/// `item_class`'s).
+///
+/// ```gleam
+/// carousel.view_with(gallery, [
+///   #("basis-full", cover),
+///   #("basis-1/2", detail),
+/// ])
+/// ```
+pub fn view_with(
+  carousel: Carousel(msg),
+  slides: List(#(String, Element(msg))),
 ) -> Element(msg) {
   let vertical = carousel.orientation == Vertical
   let rotates =
@@ -539,7 +583,7 @@ fn flag(name: String, on: Bool) -> Option(Attribute(msg)) {
 fn frame(
   carousel: Carousel(msg),
   vertical: Bool,
-  slides: List(Element(msg)),
+  slides: List(#(String, Element(msg))),
 ) -> Element(msg) {
   let bent = option.is_some(carousel.bend)
   let roomy = carousel.fade || bent
@@ -551,6 +595,7 @@ fn frame(
     }
   let items =
     list.map(slides, fn(slide) {
+      let #(class, slide) = slide
       element.element(
         "ui-carousel-item",
         [
@@ -563,6 +608,7 @@ fn frame(
               },
               "shrink-0 grow-0 basis-(--glass-carousel-slide)",
               carousel.item_class,
+              class,
             ]),
           ),
         ],
@@ -716,7 +762,7 @@ fn steps(carousel: Carousel(msg), vertical: Bool) -> List(Element(msg)) {
           attribute("data-glass-carousel-step", ""),
           attribute.aria_label(carousel.previous_label),
         ],
-        [chevron(vertical, False)],
+        [chevron(carousel, vertical, False)],
       ),
     disc(carousel, vertical, False)
       |> button.view_as(
@@ -725,9 +771,9 @@ fn steps(carousel: Carousel(msg), vertical: Bool) -> List(Element(msg)) {
           attribute("data-glass-carousel-step", ""),
           attribute.aria_label(carousel.next_label),
         ],
-        [chevron(vertical, True)],
+        [chevron(carousel, vertical, True)],
       ),
-    twin(vertical),
+    twin(carousel, vertical),
   ]
 }
 
@@ -748,14 +794,14 @@ fn play(carousel: Carousel(msg), vertical: Bool) -> Element(msg) {
           attribute("data-glass-carousel-icon", "play"),
           attribute.class("inline-flex"),
         ],
-        [glyph(play_path)],
+        [play_glyph(carousel)],
       ),
       html.span(
         [
           attribute("data-glass-carousel-icon", "pause"),
           attribute.class("inline-flex"),
         ],
-        [glyph(pause_path)],
+        [pause_glyph(carousel)],
       ),
     ],
   )
@@ -862,10 +908,10 @@ fn pill(
                 ],
                 [
                   html.span([attribute("data-glass-carousel-bud-play", "")], [
-                    glyph(play_path),
+                    play_glyph(carousel),
                   ]),
                   html.span([attribute("data-glass-carousel-bud-pause", "")], [
-                    glyph(pause_path),
+                    pause_glyph(carousel),
                   ]),
                 ],
               ),
@@ -933,7 +979,7 @@ fn dot(carousel: Carousel(msg), vertical: Bool, slide: Int) -> Element(msg) {
 /// The glass of previous and next while the two arrive: their own glass, held
 /// still over the second of them, with a stand-in for the first as its
 /// droplet. The bridge places it, lights it and takes it away.
-fn twin(vertical: Bool) -> Element(msg) {
+fn twin(carousel: Carousel(msg), vertical: Bool) -> Element(msg) {
   html.span(
     [
       attribute.aria_hidden(True),
@@ -948,7 +994,7 @@ fn twin(vertical: Bool) -> Element(msg) {
         attribute.aria_hidden(True),
         attribute("data-layer-swell", "false"),
       ]),
-      chevron(vertical, True),
+      chevron(carousel, vertical, True),
       html.span(
         [
           attribute("data-glass-carousel-drop", drop_side(vertical)),
@@ -962,7 +1008,7 @@ fn twin(vertical: Bool) -> Element(msg) {
               attribute("data-glass-carousel-rides", ""),
               attribute.class("grid place-items-center"),
             ],
-            [chevron(vertical, False)],
+            [chevron(carousel, vertical, False)],
           ),
         ],
       ),
@@ -988,19 +1034,57 @@ fn small_icons(vertical: Bool) -> String {
 
 /// The arrow of a step: to the slide before or the one after, up and down in a
 /// vertical carousel.
-fn chevron(vertical: Bool, after: Bool) -> Element(msg) {
-  case vertical, after {
-    True, True -> icon("m6 9 6 6 6-6")
-    True, False -> icon("m18 15-6-6-6 6")
-    False, True ->
+fn chevron(
+  carousel: Carousel(msg),
+  vertical: Bool,
+  after: Bool,
+) -> Element(msg) {
+  let own = case after {
+    True -> carousel.next_icon
+    False -> carousel.previous_icon
+  }
+  case own, vertical, after {
+    Some(own), True, _ -> own_icon(own)
+    Some(own), False, _ ->
+      html.span([attribute.class("inline-flex rtl:-scale-x-100")], [
+        own_icon(own),
+      ])
+    None, True, True -> icon("m6 9 6 6 6-6")
+    None, True, False -> icon("m18 15-6-6-6 6")
+    None, False, True ->
       html.span([attribute.class("inline-flex rtl:-scale-x-100")], [
         icon("m9 18 6-6-6-6"),
       ])
-    False, False ->
+    None, False, False ->
       html.span([attribute.class("inline-flex rtl:-scale-x-100")], [
         icon("m15 18-6-6 6-6"),
       ])
   }
+}
+
+fn play_glyph(carousel: Carousel(msg)) -> Element(msg) {
+  case carousel.play_icon {
+    Some(own) -> own_icon(own)
+    None -> glyph(play_path)
+  }
+}
+
+fn pause_glyph(carousel: Carousel(msg)) -> Element(msg) {
+  case carousel.pause_icon {
+    Some(own) -> own_icon(own)
+    None -> glyph(pause_path)
+  }
+}
+
+/// An icon of yours, where one of ours would be: out of the pointer's way.
+fn own_icon(own: Element(msg)) -> Element(msg) {
+  html.span(
+    [
+      attribute.aria_hidden(True),
+      attribute.class("pointer-events-none inline-flex"),
+    ],
+    [own],
+  )
 }
 
 fn icon(path: String) -> Element(msg) {
