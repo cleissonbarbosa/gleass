@@ -12,8 +12,9 @@
 ////
 //// UI SDK's `ui-slider` owns the behaviour: the keys (arrows, Page Up and
 //// Down, Home, End), the label, screen readers' gestures, the value a form
-//// reads. The drag is the glass's own. Without WebGL2 the slider is there,
-//// without its picture.
+//// reads. The drag is the glass's own. The value beside the label rolls to
+//// its new one on drums, the way it went (`gleass/counter`). Without WebGL2
+//// the slider is there, without its picture.
 
 import gleam/dynamic/decode
 import gleam/float
@@ -21,6 +22,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import gleass/counter
 import gleass/glass.{type Theme}
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
@@ -157,7 +159,9 @@ pub fn end_icon(
   RangeSlider(..slider, end_icon: Some(icon))
 }
 
-/// Whether the value is written beside the label (default `True`).
+/// Whether the value is written beside the label (default `True`). Its
+/// digits roll to the new value on drums, up for a larger value and down for
+/// a smaller one, and keep turning while the thumb is dragged.
 pub fn show_value(slider: RangeSlider(msg), show: Bool) -> RangeSlider(msg) {
   RangeSlider(..slider, show_value: show)
 }
@@ -268,12 +272,16 @@ pub fn view(
             [html.text(label)],
           ),
           ..case show {
+            // UI SDK writes the value, for screen readers; the drums show it.
             True -> [
-              element.element(
-                "ui-slider-value",
-                [attribute.class("text-neutral-500 tabular-nums")],
-                [],
-              ),
+              html.span([attribute.class("text-neutral-500")], [
+                counter.slider_reel(),
+                element.element(
+                  "ui-slider-value",
+                  [attribute.class("sr-only")],
+                  [],
+                ),
+              ]),
             ]
             False -> []
           }

@@ -842,51 +842,73 @@ export const MORPH = {
 }
 
 /**
- * The growing popup: a control whose glass becomes its menu. One shape on one spring: the
- * control's own outline grows into the menu's, wherever the menu lies (below, above or beside
- * it), and shrinks back along the same path to close. The side the menu lies on runs ahead and
- * the other follows, so the glass pours towards its place instead of scaling up. The control's
- * label goes as the glass leaves it; the menu's content stays where it is and the glass opens
- * over it. A close that is interrupted carries on from where it is, at the speed it has. It takes
- * no light from a press (GLOW is not used here). Used by
- * GlassPopup with `opening: 'grow'` (`glass-popup.tsx`). The motion and its numbers are those of
- * Glass HQ's liquid-glass 0.0.2 (MIT, https://github.com/Glass-HQ/liquid-glass). These values
- * are the look: do not tune them casually.
+ * The growing popup: a control whose glass becomes its menu. The control's own outline is thrown
+ * towards where the menu lies (below, above or beside it) and swells into it as it goes: the edge
+ * that leads runs on one spring and the size on another, on each of the two axes, so the edge on
+ * the control's side is carried along behind the body before it comes back to its place, and the
+ * glass lands past the menu and settles. On the way it is a pill, round all the way, and takes
+ * the menu's own corners once it is there. The control's label goes at once and its clear glass gives
+ * way to the card's early on; the menu's content comes into focus
+ * under the glass a little larger than it is, from the edge by the control, and settles to its
+ * size. Closing, every spring runs back as one: the shape shrinks into the control, box to box.
+ * A close that is interrupted carries on from where it is, at the speed it has. It takes no light
+ * from a press (GLOW is not used here). Used by GlassPopup with `opening: 'grow'`
+ * (`glass-popup.tsx`). The opening is the context menu of iOS 26, measured frame by frame on a
+ * screen recording (the box of the glass, its corners and the size of the content on every frame
+ * of five openings) and played over this menu's own time; the springs below are the fits. The
+ * growing shape itself, and what lies on it, came with Glass HQ's liquid-glass 0.0.2 (MIT,
+ * https://github.com/Glass-HQ/liquid-glass). These values are the look: do not tune them casually.
  */
 export const MENU = {
   /**
-   * The opening spring's period in seconds (`open`); it lands a little past the menu (`openBounce`:
-   * 0 = not at all, towards 1 = more). 0.94 settles in about 0.59 s, as Popover's shape does.
+   * The pace of the opening, a spring's period in seconds (`open`) and its bounce: what lies on
+   * the glass follows it (the label, the content, the frost, the corners). 0.94 settles in about
+   * 0.59 s, as Popover's shape does.
    */
   open: 0.94,
   openBounce: 0.18,
-  /** Closing: the same, on its own spring. 0.56 settles in about 0.42 s, as Popover's closing does. */
+  /** Closing: one spring for everything. 0.56 settles in about 0.42 s, as Popover's closing does. */
   close: 0.56,
   closeBounce: 0.1,
   /**
-   * The side the menu lies on leads and the other follows, both as exponents: the leading side
-   * goes as 1 − (1 − p)^lead, the other as p^follow (1 and 1: both sides grow evenly).
+   * The shape, opening, along the way to the menu: the edge that leads (`reach`, a period in
+   * seconds, and how far past the menu it lands, `reachBounce`) and the size (`size`,
+   * `sizeBounce`). The size is there first and the edge lands past its place, so the whole body
+   * is thrown past the menu and comes back.
    */
-  lead: 1.6,
-  follow: 1.4,
+  reach: 0.43,
+  reachBounce: 0.47,
+  size: 0.33,
+  sizeBounce: 0,
+  /** The same across it: slower, and only a little past the menu. */
+  reachAcross: 0.54,
+  reachAcrossBounce: 0.28,
+  sizeAcross: 0.58,
+  sizeAcrossBounce: 0.2,
   /**
-   * On the way the corners stay round: no tighter than `round` × the shape's shorter side, until
-   * the motion is `roundFrom` of the way (0–1), easing to the menu's own corners by `roundUntil`.
+   * On the way the corners stay round: no tighter than `round` × the shape's shorter side (0.5: a
+   * pill), until the pace is `roundFrom` of the way (0–1), easing to the menu's own corners by `roundUntil`.
    */
-  round: 0.34,
-  roundFrom: 0.35,
-  roundUntil: 0.8,
+  round: 0.5,
+  roundFrom: 0.55,
+  roundUntil: 0.85,
   /** The control's label goes between these two points of the way (0–1), softening by `labelBlur` CSS px. */
-  labelFrom: 0.02,
-  labelTo: 0.3,
+  labelFrom: 0.01,
+  labelTo: 0.12,
   labelBlur: 3,
   /** The menu's content shows between these two points, coming out of a blur of `contentBlur` CSS px (0 = none: the cheapest). */
-  contentFrom: 0.4,
-  contentTo: 0.9,
+  contentFrom: 0.3,
+  contentTo: 0.7,
   /** Closing, the content does not wait for the glass: it is gone this long (seconds) after the close begins. */
   closeFade: 0.12,
-  contentBlur: 6,
-  /** The control's glass (clear, lit) gives way to the card's between these two points. Done by `labelTo`, so the label is gone before the menu's layer takes the glass over. */
+  contentBlur: 8,
+  /**
+   * The content shows larger than it is by `contentZoom` (0.2: a fifth), from the edge by the
+   * control, and is its own size by the end of the way; it starts to settle `contentZoomFrom` of the way along.
+   */
+  contentZoom: 0.22,
+  contentZoomFrom: 0.45,
+  /** The control's glass (clear, lit) gives way to the card's between these two points. */
   frostFrom: 0,
   frostTo: 0.3,
 }
@@ -1666,7 +1688,7 @@ void main() {
 
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
-  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false })
+  const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)

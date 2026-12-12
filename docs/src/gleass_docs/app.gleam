@@ -32,6 +32,7 @@ pub type Model {
     notify: Bool,
     remember: Bool,
     volume: Float,
+    count: Int,
     deploy: action_button.State,
     sync: action_button.State,
     sync_failed: Bool,
@@ -89,6 +90,7 @@ pub type Msg {
   UserToggledNotify(Bool)
   UserToggledRemember(Bool)
   UserSetVolume(Float)
+  UserCounted(Int)
   UserPressedDeploy
   DeployFinished
   UserResetDeploy
@@ -159,6 +161,7 @@ pub fn init(flags: #(Route, Bool)) -> #(Model, Effect(Msg)) {
       notify: True,
       remember: False,
       volume: 40.0,
+      count: 7,
       deploy: action_button.Idle,
       sync: action_button.Idle,
       sync_failed: False,
@@ -241,6 +244,7 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     UserToggledNotify(notify) -> #(Model(..model, notify:), effect.none())
     UserToggledRemember(remember) -> #(Model(..model, remember:), effect.none())
     UserSetVolume(volume) -> #(Model(..model, volume:), effect.none())
+    UserCounted(by) -> #(Model(..model, count: model.count + by), effect.none())
     UserPressedDeploy -> #(
       Model(..model, deploy: action_button.Pending),
       later(1500, DeployFinished),

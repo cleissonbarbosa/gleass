@@ -29,6 +29,7 @@
 
 import gleam/float
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
@@ -41,6 +42,7 @@ import gleass/button_group
 import gleass/card
 import gleass/carousel
 import gleass/checkbox
+import gleass/counter
 import gleass/date_reel
 import gleass/dialog
 import gleass/dropdown_menu
@@ -91,6 +93,7 @@ type Model {
     notify: Bool,
     remember: Bool,
     volume: Float,
+    count: Int,
     deploy: action_button.State,
     sync: action_button.State,
     sync_failed: Bool,
@@ -148,6 +151,7 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       notify: True,
       remember: False,
       volume: 40.0,
+      count: 7,
       deploy: action_button.Idle,
       sync: action_button.Idle,
       sync_failed: False,
@@ -206,6 +210,7 @@ type Msg {
   UserToggledNotify(Bool)
   UserToggledRemember(Bool)
   UserSetVolume(Float)
+  UserCounted(Int)
   UserPressedDeploy
   DeployFinished
   UserResetDeploy
@@ -298,6 +303,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     UserToggledNotify(notify) -> #(Model(..model, notify:), effect.none())
     UserToggledRemember(remember) -> #(Model(..model, remember:), effect.none())
     UserSetVolume(volume) -> #(Model(..model, volume:), effect.none())
+    UserCounted(by) -> #(Model(..model, count: model.count + by), effect.none())
     UserPressedDeploy -> #(
       Model(..model, deploy: action_button.Pending),
       later(1500, DeployFinished),
@@ -504,6 +510,8 @@ fn view(model: Model) -> Element(Msg) {
         sweep_stage(model),
         heading("Fase 6 · Textarea, Tab panels e File picker"),
         forms_stage(model),
+        heading("Fase 7 · Contador"),
+        counter_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -1912,6 +1920,45 @@ fn rejection_text(rejected: List(file_picker.Rejection)) -> String {
     <> ")"
   })
   |> string.join("; ")
+}
+
+/// Phase 7 (upstream 3.4.8): a number whose digits roll on drums, onward and
+/// the way the value went (a range slider's value rolls the same way).
+fn counter_stage(model: Model) -> Element(Msg) {
+  let value = int.to_float(model.count)
+  let step = fn(by, label, name) {
+    button.new()
+    |> button.on_press(UserCounted(by))
+    |> button.view([attribute.aria_label(name)], [html.text(label)])
+  }
+  html.section([attribute.class("flex flex-col items-center gap-6")], [
+    html.div([attribute.class("flex items-end gap-12")], [
+      counter.new(value)
+        |> counter.view([
+          attribute.id("demo-counter"),
+          attribute.class("text-6xl font-semibold tracking-tight"),
+        ]),
+      counter.new(value)
+        |> counter.follow(True)
+        |> counter.view([
+          attribute.id("demo-counter-follow"),
+          attribute.class("text-6xl font-semibold tracking-tight"),
+        ]),
+      counter.new(value *. 19.99)
+        |> counter.locale("pt-BR")
+        |> counter.format("style", json.string("currency"))
+        |> counter.format("currency", json.string("BRL"))
+        |> counter.view([
+          attribute.id("demo-counter-price"),
+          attribute.class("text-3xl font-semibold"),
+        ]),
+    ]),
+    html.div([attribute.class("flex gap-3")], [
+      step(-1, "−1", "Um a menos"),
+      step(1, "+1", "Um a mais"),
+      step(25, "+25", "Mais 25"),
+    ]),
+  ])
 }
 
 fn forms_stage(model: Model) -> Element(Msg) {
