@@ -277,7 +277,7 @@ pub fn view(panels: TabPanels(msg)) -> Element(msg) {
     False -> "flex flex-col items-start gap-4"
   }
   element.element(
-    "ui-tabs",
+    ui_tag(),
     list.flatten([
       [
         attribute("value", selected),
@@ -454,3 +454,6 @@ fn stacked(size: Size) -> String {
     Lg -> "rounded-[24px]"
   }
 }
+
+@external(javascript, "./ui/tabs.mjs", "tag")
+fn ui_tag() -> String

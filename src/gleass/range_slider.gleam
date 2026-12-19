@@ -362,7 +362,7 @@ pub fn view(
     ],
     [
       element.element(
-        "ui-slider",
+        ui_tag(),
         list.flatten([
           [
             attribute.class("flex flex-col gap-2"),
@@ -451,3 +451,6 @@ fn size_name(size: Size) -> String {
     Xl -> "xl"
   }
 }
+
+@external(javascript, "./ui/slider.mjs", "tag")
+fn ui_tag() -> String

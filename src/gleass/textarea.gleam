@@ -235,7 +235,7 @@ pub fn view(
       // The glass layer must be the host's first child.
       glass.view(layer),
       element.element(
-        "ui-textarea",
+        ui_tag(),
         list.flatten([
           case textarea.resize {
             Grow -> [attribute("auto-resize", "")]
@@ -302,3 +302,6 @@ fn grow_bounds(class: String) -> String {
     False -> " max-h-60"
   }
 }
+
+@external(javascript, "./ui/textarea.mjs", "tag")
+fn ui_tag() -> String

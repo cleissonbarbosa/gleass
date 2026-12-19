@@ -712,7 +712,7 @@ fn maybe(card: a, value: Option(b), set: fn(a, b) -> a) -> a {
 fn tag(dialog: Dialog(msg), part: String) -> String {
   case dialog.alert {
     True -> "ui-alert-dialog" <> part
-    False -> "ui-dialog" <> part
+    False -> ui_tag() <> part
   }
 }
 
@@ -791,3 +791,6 @@ fn look(variant: Variant) -> String {
       "bg-neutral-900/10 text-[#ff383c] hover:bg-neutral-900/15 group-data-[glass-tone=dark]/glass:bg-white/10 group-data-[glass-tone=dark]/glass:text-[#ff4245] group-data-[glass-tone=dark]/glass:hover:bg-white/15"
   }
 }
+
+@external(javascript, "./ui/dialog.mjs", "tag")
+fn ui_tag() -> String

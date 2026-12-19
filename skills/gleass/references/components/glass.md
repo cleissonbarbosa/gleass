@@ -457,3 +457,14 @@ pub fn light(selector: String) -> Effect(msg)
 Lights the glass of the hosts `selector` finds once, at their centre, with
 no press behind it: for glass that has landed by itself (`lightGlass`). A
 button takes the light of a press, a surface the soft light of a choice.
+
+#### `register`
+
+```gleam
+pub fn register() -> Nil
+```
+
+Start the glass with only the UI SDK elements imported by the component
+modules in your app. Call once before `lustre.start`. Use `gleass.register()`
+if you also use raw UI SDK tags and want all of gleass's elements defined.
+Both entry points use the same WebGL2 engine and watcher.

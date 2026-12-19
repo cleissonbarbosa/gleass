@@ -19,8 +19,11 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 
 const tags = new Set()
 const gleam = join(root, 'src/gleass')
-for (const file of readdirSync(gleam).filter(f => f.endsWith('.gleam')).sort()) {
-  for (const [, tag] of readFileSync(join(gleam, file), 'utf8').matchAll(/"(ui-[a-z]+(?:-[a-z]+)*)"/g)) tags.add(tag)
+// A component's root tag lives beside the UI SDK entry that defines it.
+for (const [dir, ext] of [[gleam, '.gleam'], [join(gleam, 'ui'), '.mjs']]) {
+  for (const file of readdirSync(dir).filter(f => f.endsWith(ext))) {
+    for (const [, tag] of readFileSync(join(dir, file), 'utf8').matchAll(/"(ui-[a-z]+(?:-[a-z]+)*)"/g)) tags.add(tag)
+  }
 }
 const roots = ['[data-glass-host]', '[data-glass-date-reel]', ...[...tags].sort()]
 

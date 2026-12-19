@@ -183,7 +183,7 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
   }
   let selected = option.unwrap(tabs.value, "")
   keyed.element(
-    "ui-segmented-control",
+    ui_tag(),
     list.flatten([
       [
         attribute("aria-label", tabs.aria_label),
@@ -289,3 +289,6 @@ fn stacked(size: Size) -> String {
     Lg -> "rounded-[24px]"
   }
 }
+
+@external(javascript, "./ui/segmented_control.mjs", "tag")
+fn ui_tag() -> String

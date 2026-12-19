@@ -146,7 +146,7 @@ pub fn view(
 ) -> Element(msg) {
   let control =
     element.element(
-      "ui-checkbox",
+      ui_tag(),
       list.flatten([
         [
           attribute.class(
@@ -305,3 +305,6 @@ fn size_name(size: Size) -> String {
     Lg -> "lg"
   }
 }
+
+@external(javascript, "./ui/checkbox.mjs", "tag")
+fn ui_tag() -> String

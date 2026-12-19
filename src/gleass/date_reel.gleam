@@ -243,7 +243,7 @@ pub fn class(reel: DateReel(msg), class: String) -> DateReel(msg) {
 pub fn view(reel: DateReel(msg)) -> Element(msg) {
   let tag = case reel.mode {
     Time -> "ui-time-input"
-    _ -> "ui-date-input"
+    _ -> ui_tag()
   }
   let root =
     list.flatten([
@@ -427,3 +427,6 @@ const window =
 
 const field =
   "absolute inset-0 z-[3] size-full cursor-[inherit] appearance-none rounded-xl bg-transparent text-transparent caret-transparent outline-none! selection:bg-transparent data-pressed:opacity-0 focus-visible:not-data-pressed:ring-2 focus-visible:not-data-pressed:ring-[#3291FF]"
+
+@external(javascript, "./ui/date_input.mjs", "tag")
+fn ui_tag() -> String

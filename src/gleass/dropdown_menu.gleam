@@ -234,7 +234,7 @@ pub fn view_on(
     _, _ -> ""
   }
   element.element(
-    "ui-menu",
+    ui_tag(),
     list.flatten([
       popup.root(glass_popup),
       menu.root_state(
@@ -276,3 +276,6 @@ pub fn view_on(
     ],
   )
 }
+
+@external(javascript, "./ui/menu.mjs", "tag")
+fn ui_tag() -> String

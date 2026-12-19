@@ -733,7 +733,7 @@ pub fn view_on(
   }
   let glass_popup = popup.solid(glass_popup, menu.solid)
   element.element(
-    "ui-menu",
+    ui_tag(),
     list.flatten([
       popup.root(glass_popup),
       root_state(menu.open, menu.on_open_change, menu.on_action),
@@ -796,3 +796,6 @@ pub fn root_state(
     },
   ])
 }
+
+@external(javascript, "./ui/menu.mjs", "tag")
+fn ui_tag() -> String

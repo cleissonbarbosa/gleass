@@ -154,7 +154,7 @@ pub fn view(
 ) -> Element(msg) {
   let control =
     element.element(
-      "ui-switch",
+      ui_tag(),
       list.flatten([
         [
           attribute.class(
@@ -284,3 +284,6 @@ fn size_name(size: Size) -> String {
 fn number(name: String, value: Option(Float)) -> Option(Attribute(msg)) {
   option.map(value, fn(value) { attribute(name, float.to_string(value)) })
 }
+
+@external(javascript, "./ui/switch.mjs", "tag")
+fn ui_tag() -> String
