@@ -7426,6 +7426,15 @@ ${RANGE_HOST}>ui-slider-thumb::after{width:18px;height:18px;left:50%;top:50%;tra
   [data-glass-host],[data-glass-host][data-glass-ready],[data-glass-popup],[data-glass-anchor]{
     background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText!important
   }
+  /* Forced colours suppress the box shadows used for keyboard focus rings. */
+  :where([data-glass-host],[data-glass-anchor],[data-glass-item],[data-glass-carousel-window]):focus-visible,
+  :where([data-glass-host],[data-glass-popup],[data-glass-anchor]) :focus-visible,
+  ui-tabs:has(>ui-tabs-list[data-glass-host]) ui-tabs-panel:focus-visible,
+  [data-glass-date-reel] [data-reel-column]:has(>input:focus-visible){
+    outline:2px solid Highlight;outline-offset:2px
+  }
+  /* The bend normally redraws the masked edges on the hidden canvases. */
+  [data-glass-carousel-window]{-webkit-mask-image:none!important;mask-image:none!important}
   [data-glass-ready] [data-glass-fallback]{visibility:visible}
   [data-glass-highlight],[data-glass-slide=disc]{opacity:1!important;outline:2px solid Highlight;outline-offset:-2px}
 }

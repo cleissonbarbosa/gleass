@@ -64,3 +64,30 @@ test('forced colours replace painted glass without changing focus or state', asy
   await expect(toggle).not.toHaveAttribute('data-checked')
   expect((await mark(toggle)).display).toBe('none')
 })
+
+test('forced colours keep keyboard focus visible without box shadows', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await page.goto('/')
+  await page.keyboard.press('Tab')
+  for (const control of [
+    page.locator('#glass-clear'),
+    page.locator('#demo-tab-panels ui-tabs-tab button').first(),
+  ]) {
+    await control.focus()
+    await expect(control).toBeFocused()
+    expect(await control.evaluate(el => el.matches(':focus-visible'))).toBe(true)
+    await expect(control).toHaveCSS('outline-style', 'solid')
+    await expect(control).toHaveCSS('outline-width', '2px')
+  }
+})
+
+test('forced colours show the carousel edges when its glass is hidden', async ({ page }) => {
+  await page.goto('/')
+  const viewport = page.locator('[data-glass-carousel-window]').first()
+  await viewport.scrollIntoViewIfNeeded()
+  await expect(viewport).toHaveCSS('mask-image', /linear-gradient/)
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(viewport).toHaveCSS('mask-image', 'none')
+  await page.emulateMedia({ forcedColors: 'none' })
+  await expect(viewport).toHaveCSS('mask-image', /linear-gradient/)
+})
