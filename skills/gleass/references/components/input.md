@@ -359,6 +359,7 @@ pub fn class(input: Input(msg), class: String) -> Input(msg)
 
 Classes on the glass: its width (`w-80`, `w-full`; 18rem by default) and,
 for tinted glass, its `bg-*`.
+Each call adds to the classes already given.
 
 #### `input_class`
 

@@ -179,6 +179,19 @@ pub fn class(menu: DropdownMenu(msg), class: String) -> DropdownMenu(msg)
 ```
 
 Classes for the list's surface.
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  menu: DropdownMenu(msg),
+  attributes: List(Attribute(msg)),
+) -> DropdownMenu(msg)
+```
+
+Adds attributes to the trigger button in `view`. In `view_on`, put them on
+your own control.
 
 #### `on_action`
 

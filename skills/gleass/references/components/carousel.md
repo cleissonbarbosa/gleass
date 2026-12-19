@@ -414,6 +414,18 @@ pub fn class(carousel: Carousel(msg), class: String) -> Carousel(msg)
 ```
 
 Classes of your own on the carousel.
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  carousel: Carousel(msg),
+  attributes: List(Attribute(msg)),
+) -> Carousel(msg)
+```
+
+Adds attributes to the `ui-carousel` around the slides and controls.
 
 #### `window_class`
 

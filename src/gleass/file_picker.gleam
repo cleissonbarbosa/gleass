@@ -263,8 +263,9 @@ pub fn remove_label(
 }
 
 /// Classes of yours on the picker (`ui-file-input`, a column).
+/// Each call adds to the classes already given.
 pub fn class(picker: FilePicker(msg), class: String) -> FilePicker(msg) {
-  FilePicker(..picker, class:)
+  FilePicker(..picker, class: string.trim(picker.class <> " " <> class))
 }
 
 /// The picker. `attributes` go on `ui-file-input`.

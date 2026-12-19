@@ -63,6 +63,7 @@ pub opaque type Popover(msg) {
     align: popup.Align,
     side_offset: Option(Int),
     trigger_class: String,
+    attributes: List(Attribute(msg)),
     class: String,
     open: Option(Bool),
     on_open_change: Option(fn(Bool) -> msg),
@@ -85,6 +86,7 @@ pub fn new(label: String) -> Popover(msg) {
     align: popup.Center,
     side_offset: None,
     trigger_class: "",
+    attributes: [],
     class: "",
     open: None,
     on_open_change: None,
@@ -146,12 +148,24 @@ pub fn side_offset(popover: Popover(msg), px: Int) -> Popover(msg) {
 
 /// Classes for the button.
 pub fn trigger_class(popover: Popover(msg), class: String) -> Popover(msg) {
-  Popover(..popover, trigger_class: class)
+  Popover(
+    ..popover,
+    trigger_class: glass.add_class(popover.trigger_class, class),
+  )
 }
 
 /// Classes for the popover (`w-72` and `p-4` unless you say otherwise).
+/// Each call adds to the classes already given.
 pub fn class(popover: Popover(msg), class: String) -> Popover(msg) {
-  Popover(..popover, class:)
+  Popover(..popover, class: glass.add_class(popover.class, class))
+}
+
+/// Adds attributes to the button that opens the popover.
+pub fn attributes(
+  popover: Popover(msg),
+  attributes: List(Attribute(msg)),
+) -> Popover(msg) {
+  Popover(..popover, attributes: list.append(popover.attributes, attributes))
 }
 
 /// Whether it is open, from your model: keep it in step with
@@ -237,9 +251,12 @@ pub fn view(
             attribute.type_("button"),
             glass.host(),
             attribute.class(trigger <> " " <> popover.trigger_class),
-            ..option.values([
-              option.map(popover.aria_label, attribute.aria_label),
-            ])
+            ..list.append(
+              option.values([
+                option.map(popover.aria_label, attribute.aria_label),
+              ]),
+              popover.attributes,
+            )
           ],
           [
             popup.anchor(),

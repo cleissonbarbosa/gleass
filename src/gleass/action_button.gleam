@@ -205,6 +205,7 @@ pub fn disabled(
 }
 
 /// Classes of your own: a `bg-*` and `text-*` for tinted glass.
+/// Each call adds to the classes already given.
 pub fn class(button: ActionButton(msg), class: String) -> ActionButton(msg) {
   ActionButton(..button, class: string.trim(button.class <> " " <> class))
 }

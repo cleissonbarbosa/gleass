@@ -592,6 +592,7 @@ pub opaque type Menu(msg) {
     align: popup.Align,
     side_offset: Int,
     trigger_class: String,
+    attributes: List(Attribute(msg)),
     class: String,
     on_action: Option(fn(String) -> msg),
     open: Option(Bool),
@@ -611,6 +612,7 @@ pub fn new(label: List(Element(msg))) -> Menu(msg) {
     align: popup.Start,
     side_offset: 8,
     trigger_class: "",
+    attributes: [],
     class: "",
     on_action: None,
     open: None,
@@ -649,12 +651,22 @@ pub fn side_offset(menu: Menu(msg), px: Int) -> Menu(msg) {
 /// Classes for the button: round it for a single icon (`"w-12 px-0"`, with
 /// an `aria_label`).
 pub fn trigger_class(menu: Menu(msg), class: String) -> Menu(msg) {
-  Menu(..menu, trigger_class: class)
+  Menu(..menu, trigger_class: glass.add_class(menu.trigger_class, class))
 }
 
 /// Classes for the menu's surface.
+/// Each call adds to the classes already given.
 pub fn class(menu: Menu(msg), class: String) -> Menu(msg) {
-  Menu(..menu, class:)
+  Menu(..menu, class: glass.add_class(menu.class, class))
+}
+
+/// Adds attributes to the trigger button in `view`. In `view_on`, put them on
+/// your own control.
+pub fn attributes(
+  menu: Menu(msg),
+  attributes: List(Attribute(msg)),
+) -> Menu(msg) {
+  Menu(..menu, attributes: list.append(menu.attributes, attributes))
 }
 
 /// The message sent with an action's `value` when it is chosen (in a
@@ -701,10 +713,12 @@ pub fn view(menu: Menu(msg), items: List(Item(msg))) -> Element(msg) {
           attribute.type_("button"),
           glass.host(),
           attribute.class(trigger <> " " <> menu.trigger_class),
-          ..case menu.aria_label {
-            Some(label) -> [attribute.aria_label(label)]
-            None -> []
-          }
+          ..list.append(
+            option.values([
+              option.map(menu.aria_label, attribute.aria_label),
+            ]),
+            menu.attributes,
+          )
         ],
         [
           popup.anchor(),

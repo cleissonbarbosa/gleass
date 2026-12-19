@@ -93,6 +93,7 @@ pub opaque type Carousel(msg) {
     pause_label: String,
     previous_label: String,
     next_label: String,
+    attributes: List(Attribute(msg)),
     class: String,
     window_class: String,
     content_class: String,
@@ -138,6 +139,7 @@ pub fn new() -> Carousel(msg) {
     pause_label: "Pause slide rotation",
     previous_label: "Previous slide",
     next_label: "Next slide",
+    attributes: [],
     class: "",
     window_class: "",
     content_class: "",
@@ -341,28 +343,46 @@ pub fn step_labels(
 }
 
 /// Classes of your own on the carousel.
+/// Each call adds to the classes already given.
 pub fn class(carousel: Carousel(msg), class: String) -> Carousel(msg) {
-  Carousel(..carousel, class: string.trim(carousel.class <> " " <> class))
+  Carousel(..carousel, class: glass.add_class(carousel.class, class))
+}
+
+/// Adds attributes to the `ui-carousel` around the slides and controls.
+pub fn attributes(
+  carousel: Carousel(msg),
+  attributes: List(Attribute(msg)),
+) -> Carousel(msg) {
+  Carousel(..carousel, attributes: list.append(carousel.attributes, attributes))
 }
 
 /// The window onto the slides (its corners: `rounded-[20px]` by default).
 pub fn window_class(carousel: Carousel(msg), class: String) -> Carousel(msg) {
-  Carousel(..carousel, window_class: class)
+  Carousel(
+    ..carousel,
+    window_class: glass.add_class(carousel.window_class, class),
+  )
 }
 
 /// The row of slides inside it (the gap between two: `gap-4` by default).
 pub fn content_class(carousel: Carousel(msg), class: String) -> Carousel(msg) {
-  Carousel(..carousel, content_class: class)
+  Carousel(
+    ..carousel,
+    content_class: glass.add_class(carousel.content_class, class),
+  )
 }
 
 /// Every slide element.
 pub fn item_class(carousel: Carousel(msg), class: String) -> Carousel(msg) {
-  Carousel(..carousel, item_class: class)
+  Carousel(..carousel, item_class: glass.add_class(carousel.item_class, class))
 }
 
 /// The controls (the discs and the pill of dots): a `bg-*` for tinted glass.
 pub fn control_class(carousel: Carousel(msg), class: String) -> Carousel(msg) {
-  Carousel(..carousel, control_class: class)
+  Carousel(
+    ..carousel,
+    control_class: glass.add_class(carousel.control_class, class),
+  )
 }
 
 // THE GLASS ON THE ENDS -------------------------------------------------------
@@ -565,6 +585,7 @@ fn root(carousel: Carousel(msg), vertical: Bool) -> List(Attribute(msg)) {
     }),
   ]
   |> option.values
+  |> list.append(carousel.attributes)
 }
 
 /// What a UI SDK event carries: `event.detail.value`.

@@ -317,6 +317,7 @@ pub fn class(toaster: Toaster, class: String) -> Toaster
 ```
 
 Classes for the stack (`w-[min(22.5rem,calc(100vw-2rem))]` by default).
+Each call adds to the classes already given.
 
 #### `toast_class`
 

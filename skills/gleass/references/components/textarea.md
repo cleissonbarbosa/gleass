@@ -251,6 +251,7 @@ pub fn class(textarea: Textarea(msg), class: String) -> Textarea(msg)
 
 Classes on the glass: its width (`w-96`, `w-full`; 18rem by default), its
 corners (`rounded-[20px]` by default) and, for tinted glass, its `bg-*`.
+Each call adds to the classes already given.
 
 #### `textarea_class`
 

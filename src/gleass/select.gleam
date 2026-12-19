@@ -22,7 +22,7 @@ import gleam/option.{type Option, None, Some}
 import gleass/glass
 import gleass/internal/control
 import gleass/popup
-import lustre/attribute.{attribute}
+import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/svg
@@ -72,9 +72,11 @@ pub opaque type Select(msg) {
     on_change: Option(fn(Option(String)) -> msg),
     placeholder: Option(String),
     disabled: Bool,
+    required: Bool,
     name: Option(String),
     tempo: Option(glass.Tempo),
     solid: Bool,
+    attributes: List(Attribute(msg)),
     class: String,
   )
 }
@@ -89,15 +91,17 @@ pub fn new(label: String, options: List(Choice)) -> Select(msg) {
     on_change: None,
     placeholder: None,
     disabled: False,
+    required: False,
     name: None,
     tempo: None,
     solid: False,
+    attributes: [],
     class: "",
   )
 }
 
-/// The chosen value, from your model (`None`: nothing yet): keep it in step
-/// with `on_change`.
+/// The chosen value from your model. `None` clears the selection. Keep it
+/// in step with `on_change`.
 pub fn value(select: Select(msg), value: Option(String)) -> Select(msg) {
   Select(..select, value: Some(value))
 }
@@ -126,6 +130,11 @@ pub fn disabled(select: Select(msg), disabled: Bool) -> Select(msg) {
   Select(..select, disabled:)
 }
 
+/// Whether the form requires a choice before it can be submitted.
+pub fn required(select: Select(msg), required: Bool) -> Select(msg) {
+  Select(..select, required:)
+}
+
 /// The name the value submits under, in a form.
 pub fn name(select: Select(msg), name: String) -> Select(msg) {
   Select(..select, name: Some(name))
@@ -149,12 +158,26 @@ pub fn solid(select: Select(msg), solid: Bool) -> Select(msg) {
 
 /// Classes for the select's column (its label and its button: `w-64` unless
 /// you say otherwise).
+/// Each call adds to the classes already given.
 pub fn class(select: Select(msg), class: String) -> Select(msg) {
-  Select(..select, class:)
+  Select(..select, class: glass.add_class(select.class, class))
+}
+
+/// Adds attributes to the button that takes focus (the combobox). Use
+/// `required` and `name` for form options.
+pub fn attributes(
+  select: Select(msg),
+  attributes: List(Attribute(msg)),
+) -> Select(msg) {
+  Select(..select, attributes: list.append(select.attributes, attributes))
 }
 
 /// The select: its label, its button and its list.
 pub fn view(select: Select(msg)) -> Element(msg) {
+  let width = case glass.has_width(select.class) {
+    True -> select.class
+    False -> glass.add_class("w-64", select.class)
+  }
   let glass_popup =
     popup.new(popup.Stretch)
     |> popup.match_width(True)
@@ -195,13 +218,17 @@ pub fn view(select: Select(msg)) -> Element(msg) {
         True -> [attribute("disabled", "")]
         False -> []
       },
+      case select.required {
+        True -> [attribute.required(True)]
+        False -> []
+      },
       case select.name {
         Some(name) -> [attribute.name(name)]
         None -> []
       },
     ]),
     [
-      html.div([attribute.class("flex w-64 flex-col gap-2 " <> select.class)], [
+      html.div([attribute.class("flex flex-col gap-2 " <> width)], [
         element.element(
           "ui-select-label",
           [
@@ -219,6 +246,7 @@ pub fn view(select: Select(msg)) -> Element(msg) {
               attribute.class(
                 "flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900",
               ),
+              ..select.attributes
             ],
             [
               popup.anchor(),

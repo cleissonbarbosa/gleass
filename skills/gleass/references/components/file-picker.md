@@ -388,6 +388,7 @@ pub fn class(picker: FilePicker(msg), class: String) -> FilePicker(msg)
 ```
 
 Classes of yours on the picker (`ui-file-input`, a column).
+Each call adds to the classes already given.
 
 #### `view`
 

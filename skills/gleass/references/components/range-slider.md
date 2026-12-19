@@ -330,6 +330,7 @@ pub fn class(slider: RangeSlider(msg), class: String) -> RangeSlider(msg)
 
 Classes of your own on the field around it (its width: `max-w-md` by
 default).
+Each call adds to the classes already given.
 
 #### `view`
 

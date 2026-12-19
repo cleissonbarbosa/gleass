@@ -473,6 +473,19 @@ pub fn class(dialog: Dialog(msg), class: String) -> Dialog(msg)
 Classes of your own on the pane. It is never a scroll box itself (the glass
 is drawn a little past its edge), so long content scrolls in an element of
 its own inside (`min-h-0 overflow-y-auto`).
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  dialog: Dialog(msg),
+  attributes: List(Attribute(msg)),
+) -> Dialog(msg)
+```
+
+Adds attributes to the `ui-dialog` or `ui-alert-dialog` around the trigger
+and content.
 
 #### `view`
 

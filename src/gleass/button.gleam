@@ -125,6 +125,7 @@ pub fn tempo(button: Button(msg), tempo: Tempo) -> Button(msg) {
 /// pill unless you bring your own corners: any `rounded-*` class given here
 /// replaces `rounded-full`. (Classes passed as attributes are merged too, but
 /// only these are read for corners.)
+/// Each call adds to the classes already given.
 pub fn class(button: Button(msg), class: String) -> Button(msg) {
   Button(..button, class: string.trim(button.class <> " " <> class))
 }

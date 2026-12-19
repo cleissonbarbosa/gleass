@@ -325,7 +325,16 @@ function turnToValue(picker: Picker, only?: Type) {
   for (const s of picker.segments) {
     if (!s.editable || (only && s.type !== only)) continue
     const reel = reels.reels.get(s.type)
-    if (!reel || s.value === null) continue
+    if (!reel) continue
+    if (s.value === null) {
+      // Clearing a picker also cancels a turn that has yet to commit.
+      reel.value = null
+      reel.commit = false
+      // The model may clear the picker without moving focus off a pressed
+      // segment. Let its empty placeholder replace the drum in that case too.
+      reel.el?.querySelector('input')?.removeAttribute('data-pressed')
+      continue
+    }
     // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.
     const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)))
     const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target
@@ -576,5 +585,11 @@ export function syncDateReel(root: HTMLElement) {
 /** Attributes whose change can mean something here (to add to the page observer's filter). */
 export const DATE_REEL_ATTRIBUTES = ['data-mode', 'data-minute-step', 'data-locale']
 
-/** The text between UI SDK's segments stays out of sight: the reels stand side by side. */
-export const DATE_REEL_CSS = `${ROOT} [data-reel-column][data-type=literal]{display:none!important}`
+// Hide separators. An empty segment shows UI SDK's placeholder until a press
+// puts the drum under the pointer again.
+export const DATE_REEL_CSS = `
+${ROOT} [data-reel-column][data-type=literal]{display:none!important}
+${ROOT} [data-reel-column]:has(>input[data-empty]:not([data-pressed]))>[data-reel-drum]{visibility:hidden}
+${ROOT} [data-reel-column]>input[data-empty]{text-align:center}
+${ROOT} [data-reel-column]>input[data-empty]::placeholder{color:var(--color-neutral-500,#737373)}
+`

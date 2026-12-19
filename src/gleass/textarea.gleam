@@ -161,6 +161,7 @@ pub fn optics(textarea: Textarea(msg), optics: List(Optic)) -> Textarea(msg) {
 
 /// Classes on the glass: its width (`w-96`, `w-full`; 18rem by default), its
 /// corners (`rounded-[20px]` by default) and, for tinted glass, its `bg-*`.
+/// Each call adds to the classes already given.
 pub fn class(textarea: Textarea(msg), class: String) -> Textarea(msg) {
   Textarea(..textarea, class: string.trim(textarea.class <> " " <> class))
 }
@@ -186,7 +187,7 @@ pub fn view(
     |> glass.blur(option.unwrap(textarea.blur, 3.5))
     |> glass.swell(False)
     |> glass.optics(list.append(input.field_optics, textarea.optics))
-  let width = case input.has_width(textarea.class) {
+  let width = case glass.has_width(textarea.class) {
     True -> ""
     False -> "w-72 max-w-full"
   }

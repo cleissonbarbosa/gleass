@@ -66,7 +66,7 @@ pub type MinuteStep {
 pub opaque type DateReel(msg) {
   DateReel(
     mode: Mode,
-    value: Option(String),
+    value: Option(Option(String)),
     default_value: Option(String),
     on_change: Option(fn(Option(String)) -> msg),
     min: String,
@@ -83,6 +83,7 @@ pub opaque type DateReel(msg) {
     form: String,
     label: String,
     labelled_by: String,
+    attributes: List(Attribute(msg)),
     class: String,
   )
 }
@@ -108,6 +109,7 @@ pub fn new() -> DateReel(msg) {
     form: "",
     label: "",
     labelled_by: "",
+    attributes: [],
     class: "",
   )
 }
@@ -117,9 +119,10 @@ pub fn mode(reel: DateReel(msg), mode: Mode) -> DateReel(msg) {
 }
 
 /// The value, set from outside: the reels turn to it whenever it changes.
-/// `None` leaves the picker where it is.
+/// `None` clears the value. Omit this setter to let the picker start at
+/// `default_value` or the current date and time.
 pub fn value(reel: DateReel(msg), value: Option(String)) -> DateReel(msg) {
-  DateReel(..reel, value:)
+  DateReel(..reel, value: Some(value))
 }
 
 /// The value it starts with (and goes back to when its form resets). Left
@@ -274,8 +277,18 @@ pub fn labelled_by(reel: DateReel(msg), id: String) -> DateReel(msg) {
 }
 
 /// Classes for the picker (it is as wide as its reels by default).
+/// Each call adds to the classes already given.
 pub fn class(reel: DateReel(msg), class: String) -> DateReel(msg) {
-  DateReel(..reel, class:)
+  DateReel(..reel, class: glass.add_class(reel.class, class))
+}
+
+/// Adds attributes to the `ui-date-input` or `ui-time-input` that groups the
+/// segments.
+pub fn attributes(
+  reel: DateReel(msg),
+  attributes: List(Attribute(msg)),
+) -> DateReel(msg) {
+  DateReel(..reel, attributes: list.append(reel.attributes, attributes))
 }
 
 /// The picker.
@@ -336,7 +349,9 @@ fn input_attributes(reel: DateReel(msg)) -> List(Attribute(msg)) {
       Time -> []
     },
     case reel.value {
-      Some(value) -> [attribute("value", value)]
+      // UI SDK treats an empty value as null. Its presence also tells the
+      // reel bridge not to seed the picker with the current date and time.
+      Some(value) -> [attribute("value", option.unwrap(value, ""))]
       None -> []
     },
     case reel.default_value {
@@ -363,6 +378,7 @@ fn input_attributes(reel: DateReel(msg)) -> List(Attribute(msg)) {
     text("form", reel.form),
     text("aria-label", reel.label),
     text("aria-labelledby", reel.labelled_by),
+    reel.attributes,
     case reel.on_change {
       Some(handler) -> [
         event.advanced("valuechange", {

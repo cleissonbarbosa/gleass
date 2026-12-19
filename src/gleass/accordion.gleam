@@ -68,6 +68,7 @@ pub opaque type Accordion(msg) {
     tint: Option(Float),
     blur: Option(Float),
     optics: List(Optic),
+    attributes: List(Attribute(msg)),
     class: String,
   )
 }
@@ -89,6 +90,7 @@ pub fn new() -> Accordion(msg) {
     tint: None,
     blur: None,
     optics: [],
+    attributes: [],
     class: "",
   )
 }
@@ -189,8 +191,20 @@ pub fn optics(
   Accordion(..accordion, optics: list.append(accordion.optics, optics))
 }
 
+/// Each call adds to the classes already given.
 pub fn class(accordion: Accordion(msg), class: String) -> Accordion(msg) {
-  Accordion(..accordion, class:)
+  Accordion(..accordion, class: glass.add_class(accordion.class, class))
+}
+
+/// Adds attributes to the `ui-accordion` around the items.
+pub fn attributes(
+  accordion: Accordion(msg),
+  attributes: List(Attribute(msg)),
+) -> Accordion(msg) {
+  Accordion(
+    ..accordion,
+    attributes: list.append(accordion.attributes, attributes),
+  )
 }
 
 // ── The look ──────────────────────────────────────────────────────────────
@@ -289,6 +303,7 @@ pub fn view(
       [attribute.class(join([classes, accordion.class]))],
       root_state(accordion),
       look(accordion),
+      accordion.attributes,
     ]),
     children,
   )

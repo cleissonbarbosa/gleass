@@ -26,7 +26,7 @@ import gleam/string
 import gleass/glass
 import gleass/internal/control
 import gleass/lens
-import lustre/attribute.{attribute}
+import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
@@ -92,15 +92,17 @@ pub opaque type Tabs(msg) {
     size: Size,
     solid: Bool,
     highlight: String,
+    attributes: List(Attribute(msg)),
     class: String,
   )
 }
 
 /// Options named by `aria_label`, nothing selected yet.
+/// When tab values repeat, only the first tab for each value is shown.
 pub fn new(aria_label: String, tabs: List(Tab(msg))) -> Tabs(msg) {
   Tabs(
     aria_label:,
-    tabs:,
+    tabs: lens.unique(tabs, by: fn(tab) { tab.value }),
     value: None,
     on_change: None,
     orientation: Horizontal,
@@ -108,6 +110,7 @@ pub fn new(aria_label: String, tabs: List(Tab(msg))) -> Tabs(msg) {
     size: Md,
     solid: False,
     highlight: "bg-white dark:bg-neutral-700",
+    attributes: [],
     class: "",
   )
 }
@@ -152,8 +155,17 @@ pub fn highlight(tabs: Tabs(msg), class: String) -> Tabs(msg) {
 }
 
 /// Classes of your own on the control. Only these are read for corners.
+/// Each call adds to the classes already given.
 pub fn class(tabs: Tabs(msg), class: String) -> Tabs(msg) {
   Tabs(..tabs, class: string.trim(tabs.class <> " " <> class))
+}
+
+/// Adds attributes to the `ui-segmented-control` (the radio group).
+pub fn attributes(
+  tabs: Tabs(msg),
+  attributes: List(Attribute(msg)),
+) -> Tabs(msg) {
+  Tabs(..tabs, attributes: list.append(tabs.attributes, attributes))
 }
 
 pub fn view(tabs: Tabs(msg)) -> Element(msg) {
@@ -181,7 +193,6 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
     ]
     None -> []
   }
-  let selected = option.unwrap(tabs.value, "")
   keyed.element(
     ui_tag(),
     list.flatten([
@@ -205,6 +216,7 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
         option.map(tabs.name, attribute.name),
       ]),
       change,
+      tabs.attributes,
     ]),
     [
       #(
@@ -219,7 +231,7 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
           |> lens.view,
       ),
       ..list.map(tabs.tabs, fn(tab) {
-        #("tab:" <> tab.value, item(tabs, tab, tab.value == selected))
+        #("tab:" <> tab.value, item(tabs, tab, Some(tab.value) == tabs.value))
       })
     ],
   )

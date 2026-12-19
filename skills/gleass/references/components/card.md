@@ -168,6 +168,7 @@ pub fn class(card: Card, class: String) -> Card
 
 Classes of your own: size, padding, corners, a background for tinted
 glass. Only these are read for corners.
+Each call adds to the classes already given.
 
 #### `view`
 

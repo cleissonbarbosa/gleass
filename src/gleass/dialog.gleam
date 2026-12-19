@@ -131,6 +131,7 @@ pub opaque type Dialog(msg) {
     optics: List(Optic),
     solid: Bool,
     inline: Bool,
+    attributes: List(Attribute(msg)),
     class: String,
   )
 }
@@ -154,6 +155,7 @@ pub fn new() -> Dialog(msg) {
     optics: [],
     solid: False,
     inline: False,
+    attributes: [],
     class: "",
   )
 }
@@ -284,8 +286,18 @@ pub fn inline(dialog: Dialog(msg), inline: Bool) -> Dialog(msg) {
 /// Classes of your own on the pane. It is never a scroll box itself (the glass
 /// is drawn a little past its edge), so long content scrolls in an element of
 /// its own inside (`min-h-0 overflow-y-auto`).
+/// Each call adds to the classes already given.
 pub fn class(dialog: Dialog(msg), class: String) -> Dialog(msg) {
   Dialog(..dialog, class: string.trim(dialog.class <> " " <> class))
+}
+
+/// Adds attributes to the `ui-dialog` or `ui-alert-dialog` around the trigger
+/// and content.
+pub fn attributes(
+  dialog: Dialog(msg),
+  attributes: List(Attribute(msg)),
+) -> Dialog(msg) {
+  Dialog(..dialog, attributes: list.append(dialog.attributes, attributes))
 }
 
 /// The dialog, around its trigger and its content.
@@ -295,6 +307,7 @@ pub fn view(dialog: Dialog(msg), children: List(Element(msg))) -> Element(msg) {
     Some(False) -> [attribute("open", "false")]
     None -> []
   }
+  let open = list.append(open, dialog.attributes)
   let default_open = case dialog.default_open {
     True -> [attribute("default-open", "true")]
     False -> []

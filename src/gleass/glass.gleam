@@ -214,6 +214,25 @@ pub fn view(layer: Layer) -> Element(msg) {
   ])
 }
 
+@internal
+pub fn add_class(existing: String, class: String) -> String {
+  string.trim(existing <> " " <> class)
+}
+
+/// A width of yours: a class that starts with `w-` or `max-w-full` (`!` first
+/// counts too).
+@internal
+pub fn has_width(class: String) -> Bool {
+  string.split(class, " ")
+  |> list.any(fn(word) {
+    let word = case word {
+      "!" <> rest -> rest
+      word -> word
+    }
+    string.starts_with(word, "w-") || string.starts_with(word, "max-w-full")
+  })
+}
+
 /// Whether classes bring their own corners (`rounded-*`, `!rounded-*`): a
 /// glass component's default corners give way to them.
 @internal
