@@ -46,8 +46,48 @@ const RANGE_PROPS = [
  */
 export const CONTROL_ATTRIBUTES = ['data-glass-switch', 'data-glass-checkbox', 'data-glass-range', ...SWITCH_PROPS, ...CHECKBOX_PROPS, ...RANGE_PROPS, 'data-checked', 'value', 'min', 'max']
 
+const SWITCH_HOST = `ui-switch:has(>${SWITCH})`
+const CHECKBOX_HOST = `ui-checkbox:has(>${CHECKBOX})`
+const CHECKABLE_HOST = `:is(${SWITCH_HOST},${CHECKBOX_HOST})`
+const RANGE_HOST = `ui-slider-track:has(>${RANGE})`
+
 /** The canvases as the components rendered them (`pointer-events-none absolute`), until placed. */
-export const CONTROL_CSS = `${ALL}{position:absolute;pointer-events:none;max-width:none}`
+export const CONTROL_CSS = `${ALL}{position:absolute;pointer-events:none;max-width:none}
+/* The real controls keep their focus and layout. UI SDK places the thumb and sets data-checked. */
+${CHECKABLE_HOST}::before,${CHECKABLE_HOST}::after,${RANGE_HOST}::before,${RANGE_HOST}>ui-slider-thumb::after{
+  content:"";pointer-events:none;position:absolute;box-sizing:border-box;border-radius:inherit
+}
+${CHECKABLE_HOST}::before{inset:0;background:ButtonFace;border:2px solid ButtonText}
+${CHECKABLE_HOST}[data-checked]::before{background:Highlight}
+${SWITCH_HOST}::after{inset:16% 54% 16% 7%;background:ButtonText}
+${SWITCH_HOST}[data-checked]::after{left:54%;right:7%;background:HighlightText}
+${CHECKBOX_HOST}::after{content:none}
+${CHECKBOX_HOST}[data-checked]::after{
+  content:"";inset:18% 34% 30%;border:solid HighlightText;border-width:0 3px 3px 0;border-radius:0;transform:rotate(45deg)
+}
+${RANGE_HOST}::before{inset:calc(50% - 2px) 0 auto;height:4px;background:ButtonText}
+${RANGE_HOST}>ui-slider-thumb::after{width:18px;height:18px;left:50%;top:50%;translate:-50% -50%;border:2px solid ButtonText;border-radius:50%;background:Highlight}
+:is(${ALL}):not([data-glass-painted]){visibility:hidden}
+@media not (forced-colors:active) {
+  ${CHECKABLE_HOST}:has(>canvas[data-glass-painted])::before,${CHECKABLE_HOST}:has(>canvas[data-glass-painted])::after,
+  ${RANGE_HOST}:has(>canvas[data-glass-painted])::before,${RANGE_HOST}:has(>canvas[data-glass-painted])>ui-slider-thumb::after{display:none}
+}
+@media (forced-colors:active) {
+  /* Preserve the chosen system palette on the marks. Canvas pixels themselves are never remapped. */
+  ${CHECKABLE_HOST}::before,${CHECKABLE_HOST}::after,${RANGE_HOST}::before,${RANGE_HOST}>ui-slider-thumb::after{forced-color-adjust:none}
+  ${CHECKABLE_HOST}[data-disabled]{opacity:1}
+  ${CHECKABLE_HOST}[data-disabled]::before{border-color:GrayText}
+  ${CHECKABLE_HOST}[data-disabled][data-checked]::before{background:GrayText}
+  ${SWITCH_HOST}[data-disabled]:not([data-checked])::after{background:GrayText}
+  ${ALL},[data-glass-slide-root]>canvas,canvas:is([data-glass-layer],[data-glass-popup-anchor],[data-glass-popup-surface],
+    [data-glass-badge],[data-glass-lens],[data-glass-carousel-glass],[data-glass-gather],[data-sweep-band]){visibility:hidden!important}
+  [data-glass-host],[data-glass-host][data-glass-ready],[data-glass-popup],[data-glass-anchor]{
+    background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText!important
+  }
+  [data-glass-ready] [data-glass-fallback]{visibility:visible}
+  [data-glass-highlight],[data-glass-slide=disc]{opacity:1!important;outline:2px solid Highlight;outline-offset:-2px}
+}
+`
 
 // UI SDK's elements, as far as the glass uses them.
 type Checkable = HTMLElement & { checked: boolean | 'indeterminate'; api?: { setChecked: (checked: boolean, details?: { reason?: string; event?: Event }) => boolean } }
@@ -69,6 +109,8 @@ const text = (c: Element, name: string) => {
 const oneOf = <T extends string>(v: string | null, of: readonly T[], fallback: T): T => (of.includes(v as T) ? (v as T) : fallback)
 const disabledOf = (el: Element) => el.hasAttribute('data-disabled')
 
+let rendererWarningShown = false
+
 /** useGlassCanvas: registers the canvas with the shared renderer, which reads the spec every frame. */
 function glassCanvas(canvas: HTMLCanvasElement, spec: () => GlassViewSpec) {
   // It only ever shows what the renderer's WebGL drew, which is never tainted: a picture of the
@@ -84,7 +126,10 @@ function glassCanvas(canvas: HTMLCanvasElement, spec: () => GlassViewSpec) {
       if (disposed) view.dispose()
       else handle = view
     })
-    .catch((error) => console.warn('Liquid glass renderer unavailable', error))
+    .catch((error) => {
+      if (!rendererWarningShown) console.warn('Liquid glass renderer unavailable', error)
+      rendererWarningShown = true
+    })
   return {
     invalidate: () => handle?.invalidate(),
     dispose: () => {

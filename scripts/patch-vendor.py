@@ -11,7 +11,8 @@ is made. They take away waits the page had for the GPU, measured on the gallery 
   everything the GPU still had to do, up to 600 ms on the page's first frames.
 - dom-snapshot.ts, engine.ts: a picture of the page trusts the glass's own canvases (they only show
   what WebGL drew) instead of reading each one back to see whether it is tainted.
-- controls/glass/runtime.ts: the controls' program links as the glass's does.
+- controls/glass/runtime.ts: the controls' program links as the glass's does. CSS stays
+  in use until a view has drawn and comes back on context loss.
 
 Every replacement must match the number of times it expects, so an upstream change that moves
 things around fails here instead of patching wrong. A patch already made is found and left as it
@@ -370,6 +371,30 @@ patch(
     // gleass: is the picture a fade has just begun to anything new (see GLANCE_LEVEL)?
     if (picture && begun) glanceLater(picture, devW, devH)
 """,
+)
+
+# --- controls/glass/runtime.ts: the CSS fallback lasts until the first real frame ----------------
+
+patch(
+    RUNTIME,
+    "    v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH)\n",
+    "    v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH)\n"
+    "    // gleass: only the first frame replaces the CSS fallback.\n"
+    "    v.canvas.toggleAttribute('data-glass-painted', true)\n",
+)
+patch(
+    RUNTIME,
+    "    alive = false\n  })",
+    "    alive = false\n"
+    "    // gleass: while the context is lost the old frame no longer follows the control.\n"
+    "    for (const v of views) v.canvas.removeAttribute('data-glass-painted')\n  })",
+)
+patch(
+    RUNTIME,
+    "          views.delete(view)\n",
+    "          views.delete(view)\n"
+    "          // gleass: the same canvas may be attached elsewhere later.\n"
+    "          canvas.removeAttribute('data-glass-painted')\n",
 )
 
 # --- controls/glass/runtime.ts: the program links beside the page --------------------------------

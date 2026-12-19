@@ -3687,6 +3687,7 @@ async function createRuntime() {
   glCanvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     alive = false;
+    for (const v of views) v.canvas.removeAttribute("data-glass-painted");
   });
   glCanvas.addEventListener("webglcontextrestored", () => {
     for (const v of views) {
@@ -3912,6 +3913,7 @@ async function createRuntime() {
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     v.ctx.clearRect(0, 0, v.devW, v.devH);
     v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH);
+    v.canvas.toggleAttribute("data-glass-painted", true);
   }
   function render2(v, refresh) {
     const t0 = performance.now();
@@ -4048,6 +4050,7 @@ async function createRuntime() {
         stats: () => ({ renders: view.renders, ms: view.renderMs }),
         dispose: () => {
           views.delete(view);
+          canvas.removeAttribute("data-glass-painted");
           io.unobserve(canvas);
           gl.deleteTexture(view.bgTex);
           gl.deleteTexture(view.fgTex);
@@ -7387,7 +7390,46 @@ var RANGE_PROPS = [
   "data-range-press-bounce"
 ];
 var CONTROL_ATTRIBUTES = ["data-glass-switch", "data-glass-checkbox", "data-glass-range", ...SWITCH_PROPS, ...CHECKBOX_PROPS, ...RANGE_PROPS, "data-checked", "value", "min", "max"];
-var CONTROL_CSS = `${ALL}{position:absolute;pointer-events:none;max-width:none}`;
+var SWITCH_HOST = `ui-switch:has(>${SWITCH})`;
+var CHECKBOX_HOST = `ui-checkbox:has(>${CHECKBOX})`;
+var CHECKABLE_HOST = `:is(${SWITCH_HOST},${CHECKBOX_HOST})`;
+var RANGE_HOST = `ui-slider-track:has(>${RANGE})`;
+var CONTROL_CSS = `${ALL}{position:absolute;pointer-events:none;max-width:none}
+/* The real controls keep their focus and layout. UI SDK places the thumb and sets data-checked. */
+${CHECKABLE_HOST}::before,${CHECKABLE_HOST}::after,${RANGE_HOST}::before,${RANGE_HOST}>ui-slider-thumb::after{
+  content:"";pointer-events:none;position:absolute;box-sizing:border-box;border-radius:inherit
+}
+${CHECKABLE_HOST}::before{inset:0;background:ButtonFace;border:2px solid ButtonText}
+${CHECKABLE_HOST}[data-checked]::before{background:Highlight}
+${SWITCH_HOST}::after{inset:16% 54% 16% 7%;background:ButtonText}
+${SWITCH_HOST}[data-checked]::after{left:54%;right:7%;background:HighlightText}
+${CHECKBOX_HOST}::after{content:none}
+${CHECKBOX_HOST}[data-checked]::after{
+  content:"";inset:18% 34% 30%;border:solid HighlightText;border-width:0 3px 3px 0;border-radius:0;transform:rotate(45deg)
+}
+${RANGE_HOST}::before{inset:calc(50% - 2px) 0 auto;height:4px;background:ButtonText}
+${RANGE_HOST}>ui-slider-thumb::after{width:18px;height:18px;left:50%;top:50%;translate:-50% -50%;border:2px solid ButtonText;border-radius:50%;background:Highlight}
+:is(${ALL}):not([data-glass-painted]){visibility:hidden}
+@media not (forced-colors:active) {
+  ${CHECKABLE_HOST}:has(>canvas[data-glass-painted])::before,${CHECKABLE_HOST}:has(>canvas[data-glass-painted])::after,
+  ${RANGE_HOST}:has(>canvas[data-glass-painted])::before,${RANGE_HOST}:has(>canvas[data-glass-painted])>ui-slider-thumb::after{display:none}
+}
+@media (forced-colors:active) {
+  /* Preserve the chosen system palette on the marks. Canvas pixels themselves are never remapped. */
+  ${CHECKABLE_HOST}::before,${CHECKABLE_HOST}::after,${RANGE_HOST}::before,${RANGE_HOST}>ui-slider-thumb::after{forced-color-adjust:none}
+  ${CHECKABLE_HOST}[data-disabled]{opacity:1}
+  ${CHECKABLE_HOST}[data-disabled]::before{border-color:GrayText}
+  ${CHECKABLE_HOST}[data-disabled][data-checked]::before{background:GrayText}
+  ${SWITCH_HOST}[data-disabled]:not([data-checked])::after{background:GrayText}
+  ${ALL},[data-glass-slide-root]>canvas,canvas:is([data-glass-layer],[data-glass-popup-anchor],[data-glass-popup-surface],
+    [data-glass-badge],[data-glass-lens],[data-glass-carousel-glass],[data-glass-gather],[data-sweep-band]){visibility:hidden!important}
+  [data-glass-host],[data-glass-host][data-glass-ready],[data-glass-popup],[data-glass-anchor]{
+    background:ButtonFace!important;color:ButtonText!important;border:1px solid ButtonText!important
+  }
+  [data-glass-ready] [data-glass-fallback]{visibility:visible}
+  [data-glass-highlight],[data-glass-slide=disc]{opacity:1!important;outline:2px solid Highlight;outline-offset:-2px}
+}
+`;
 var attached = /* @__PURE__ */ new Map();
 var number = (c, name, fallback) => {
   const v = c.getAttribute(name);
@@ -7400,6 +7442,7 @@ var text = (c, name) => {
 };
 var oneOf = (v, of, fallback) => of.includes(v) ? v : fallback;
 var disabledOf = (el) => el.hasAttribute("data-disabled");
+var rendererWarningShown = false;
 function glassCanvas(canvas, spec) {
   KNOWN_CLEAN.add(canvas);
   let disposed = false;
@@ -7407,7 +7450,10 @@ function glassCanvas(canvas, spec) {
   Promise.resolve().then(() => (init_runtime(), runtime_exports)).then(({ getGlassRuntime: getGlassRuntime2 }) => getGlassRuntime2()).then((runtime2) => runtime2.createView(canvas, spec)).then((view) => {
     if (disposed) view.dispose();
     else handle = view;
-  }).catch((error) => console.warn("Liquid glass renderer unavailable", error));
+  }).catch((error) => {
+    if (!rendererWarningShown) console.warn("Liquid glass renderer unavailable", error);
+    rendererWarningShown = true;
+  });
   return {
     invalidate: () => handle?.invalidate(),
     dispose: () => {

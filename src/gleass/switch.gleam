@@ -12,7 +12,7 @@
 ////
 //// UI SDK's `ui-switch` owns the behaviour: the `switch` role, Space, the
 //// label, the value a form reads. The glass is drawn by the kit's controls
-//// renderer; without WebGL2 the switch is there, without its picture.
+//// renderer. Without WebGL2 or in forced colours, CSS draws the switch.
 
 import gleam/dynamic/decode
 import gleam/float

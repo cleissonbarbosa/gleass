@@ -14,7 +14,7 @@
 //// Down, Home, End), the label, screen readers' gestures, the value a form
 //// reads. The drag is the glass's own. The value beside the label rolls to
 //// its new one on drums, the way it went (`gleass/counter`). Without WebGL2
-//// the slider is there, without its picture.
+//// or in forced colours, CSS draws the track and thumb.
 
 import gleam/dynamic/decode
 import gleam/float
