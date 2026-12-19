@@ -60,13 +60,17 @@ for, where the browser supports it.)
 
 Every glass element wears a CSS look of its own (a frosted fill, a border and
 a shadow) until the glass draws its first frame. If WebGL2 is missing, or the
-browser takes the context away, the glass never draws and the CSS look stays:
-the page is still readable and every component still works.
+browser takes the context away, the CSS look keeps the page readable
+and the controls usable.
 
-## One context, at rest when still
+## Shared contexts and recovery
 
-A browser allows a page only a few WebGL contexts. The engine draws every
-glass surface on the page with one shared WebGL2 context and copies each
-result to the surface's own 2D canvas, so a page full of glass never runs out.
-It draws only while something moves, and only what is on screen: at rest it
-stops completely.
+A browser allows a page only a few WebGL contexts. The glass engine uses one
+shared WebGL2 context and copies each result to the surface's own 2D canvas.
+The controls share another, and all bent carousels share one for their ends.
+At rest the engine stops drawing.
+
+If the browser restores a lost context, the engine rebuilds its resources
+and draws the glass again, including any surfaces mounted in the meantime.
+If the shader cannot link, the CSS look stays for the rest of the page's
+lifetime.

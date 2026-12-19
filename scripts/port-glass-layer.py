@@ -60,6 +60,13 @@ cleanup_end = find("}, [material, backdrop", cleanup_start)
 body = "\n".join(lines[body_start:cleanup_start])
 cleanup = lines[cleanup_start + 1 : cleanup_end - 1]  # inside `return () => { ... }`
 
+# A recovered canvas has to draw its first frame and read its backdrop again.
+body = replace(
+    body,
+    "      lost: () => {\n        delete host.dataset.glassReady",
+    "      lost: () => {\n        ready = false\n        page.stale = true\n        delete host.dataset.glassReady",
+    1,
+)
 body = replace(body, "dropletRef.current", "opts.droplet", 4)
 body = replace(body, "tuneRef.current.optics", "opts.optics", 2)
 body = replace(body, "tuneRef.current.restHeight", "opts.restHeight", 1)

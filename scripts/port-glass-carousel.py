@@ -2,8 +2,8 @@
 js/carousel-effect.ts without React.
 
 Copied as they are: the look in numbers (CAROUSEL), the window's fade (fadeOf), the carousel's CSS
-(UPRIGHT, UPRIGHT_CSS, CAROUSEL_CSS), the glass on the ends (BENT … createBend: its shaders, the
-slides' pictures, the canvases over the ends) and how an icon rides with its droplet (rides). The
+(UPRIGHT, UPRIGHT_CSS, CAROUSEL_CSS), the shaders and slide pictures on the ends
+(BENT … createBend, adapted here to draw through a shared context) and how an icon rides with its droplet (rides). The
 slides' effect (GlassCarouselSlides' useEffect: the glide, where every slide is, the tap on a
 neighbour, the observers) is copied line for line into `slides(...)`: only what React did is
 replaced (the refs become arguments, `tuned.current` the `tuned` function, the effect's `redraw`
@@ -69,12 +69,9 @@ css = replace(css, "\nconst CAROUSEL_CSS = `", "\nexport const CAROUSEL_CSS = `"
 bend = "\n".join(lines[doc(find("const BENT = ")) : doc(find("export function GlassCarouselSlides("))]).rstrip()
 bend = replace(bend, "\ntype Bent = ", "\nexport type Bent = ", 1)
 bend = replace(bend, "\nfunction createBend(", "\nexport function createBend(", 1)
-bend = replace(bend, "The canvases are React's: one", "The canvases are the page's: one", 1)
-bend = replace(bend, "(this effect only runs again: React's StrictMode, a hot update)", "(the carousel is only bound again)", 1)
-
-# gleass: an end's program links beside the page (KHR_parallel_shader_compile) and is asked whether
+# gleass: the shared program links beside the page (KHR_parallel_shader_compile) and is asked whether
 # it has linked only once it has, as the engine's is (scripts/patch-vendor.py): asked at once, the
-# page waited for it, behind the glass's own shader. Until both ends have linked, they show the
+# page waited for it, behind the glass's own shader. Until the program has linked, they show the
 # slides themselves, as they do whenever they cannot draw, and the next frame asks again.
 bend = replace(
     bend,
@@ -85,7 +82,7 @@ bend = replace(
 bend = replace(
     bend,
     "/** One end's program, and the texture the slides' pictures go to, on that end's context. */\nfunction buildBend(gl: WebGL2RenderingContext) {\n  const program = gl.createProgram()\n",
-    "/** Starts linking one end's program, on that end's context (see `buildBend`). (gleass) */\n"
+    "/** Starts linking the shared program (see `buildBend`). (gleass) */\n"
     "function linkBend(gl: WebGL2RenderingContext) {\n"
     "  // (Asked for before anything compiles.)\n"
     "  gl.getExtension('KHR_parallel_shader_compile')\n"
@@ -101,50 +98,130 @@ bend = replace(
     "  return program\n"
     "}\n"
     "\n"
-    "/** One end's program once it has linked (`linkBend`), and the texture the slides' pictures go to, on that end's context: undefined while it links (asked without waiting for it), null if it did not link. (gleass) */\n"
+    "/** The shared program once it has linked (`linkBend`), and the texture the slides' pictures go to: undefined while it links (asked without waiting for it), null if it did not link. (gleass) */\n"
     "function buildBend(gl: WebGL2RenderingContext, program: WebGLProgram) {\n"
     "  const parallel = gl.getExtension('KHR_parallel_shader_compile')\n"
     "  if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return undefined\n"
     "  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {\n",
     1,
 )
+# Share the program and the staging canvas. The two visible canvases on every carousel
+# only hold 2D copies, as the glass engine's views do.
 bend = replace(
     bend,
-    "made: ReturnType<typeof buildBend>; version: number }[] = []",
-    "program: WebGLProgram | null; made: ReturnType<typeof buildBend>; version: number }[] = []",
+    """/** Lets the browser hand back a context it took. (One function: adding it to a canvas again adds nothing.) */
+const handBack = (e: Event) => e.preventDefault()
+""",
+    """// gleass: all carousel ends share one drawing buffer and one copy of the shader.
+function makeBendRenderer() {
+  const surface = document.createElement('canvas')
+  const gl = surface.getContext('webgl2', { premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
+  if (!gl) return null
+  let program: WebGLProgram | null
+  let made: ReturnType<typeof buildBend>
+  const link = () => {
+    program = linkBend(gl)
+    made = program ? undefined : null
+  }
+  surface.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    program = made = null
+  })
+  surface.addEventListener('webglcontextrestored', link)
+  link()
+  return {
+    surface, gl,
+    sheet: null as HTMLCanvasElement | null, version: -1,
+    ready() {
+      if (gl.isContextLost()) return null
+      if (made === undefined && program) made = buildBend(gl, program)
+      return made
+    },
+  }
+}
+
+let bendRenderer: ReturnType<typeof makeBendRenderer> | undefined
+""",
+    1,
+)
+start = find("const sides: { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext;")
+end = find("let ratio = 1", start)
+bend = replace(
+    bend,
+    "\n".join(lines[start:end]),
+    """  if (bendRenderer === undefined) bendRenderer = makeBendRenderer()
+  const renderer = bendRenderer
+  if (!renderer) return null
+  const { surface, gl } = renderer
+  const sides = canvases.map((canvas) => ({ canvas, ctx: canvas.getContext('2d') }))
+  if (sides.some((side) => !side.ctx)) return null
+""",
+    1,
+)
+start = find("const gone = () => {", end)
+end = find("if (!items.length || items.length > BENT)", start)
+bend = replace(
+    bend,
+    "\n".join(lines[start:end]),
+    """  const gone = () => show(false)
+  surface.addEventListener('webglcontextlost', gone)
+  surface.addEventListener('webglcontextrestored', late)
+
+  let linking = 0
+  const paint = (items: HTMLElement[], slides: Bent[]) => {
+    if (dead) return false
+    const made = renderer.ready()
+    if (made === undefined && !linking) linking = requestAnimationFrame(() => {
+      linking = 0
+      if (!dead) again()
+    })
+    if (!made) return false""",
     1,
 )
 bend = replace(
     bend,
-    "    for (const { canvas, gl, made } of sides) {\n      if (made) {\n        gl.deleteProgram(made.program)\n        gl.deleteBuffer(made.buffer)\n        gl.deleteTexture(made.texture)\n      }\n",
-    "    for (const { canvas, gl, made, program } of sides) {\n      if (made) {\n        gl.deleteProgram(made.program)\n        gl.deleteBuffer(made.buffer)\n        gl.deleteTexture(made.texture)\n      } else if (program) gl.deleteProgram(program)\n",
+    "      const { canvas, gl, made } = side\n      if (!made) return\n",
+    "      const { canvas, ctx } = side\n      if (!ctx) return\n",
     1,
 )
 bend = replace(
     bend,
-    "    const made = gl.isContextLost() ? null : buildBend(gl)\n    sides.push({ canvas, gl, made, version: -1 })\n    if (!made && !gl.isContextLost()) {\n",
-    "    const program = gl.isContextLost() ? null : linkBend(gl)\n    sides.push({ canvas, gl, program, made: program ? undefined : null, version: -1 })\n    if (!program && !gl.isContextLost()) {\n",
+    "      gl.viewport(0, 0, w, h)\n",
+    "      if (surface.width < w) surface.width = w\n"
+    "      if (surface.height < h) surface.height = h\n"
+    "      gl.viewport(0, 0, w, h)\n",
     1,
 )
 bend = replace(
     bend,
-    "      side.made = buildBend(side.gl)\n",
-    "      side.program = linkBend(side.gl)\n      side.made = side.program ? undefined : null\n",
+    "      if (side.version !== version) {\n        side.version = version\n",
+    "      if (renderer.sheet !== sheet || renderer.version !== version) {\n"
+    "        renderer.sheet = sheet\n"
+    "        renderer.version = version\n",
     1,
 )
 bend = replace(
     bend,
-    "  const paint = (items: HTMLElement[], slides: Bent[]) => {\n    if (dead || sides.some((side) => !side.made)) return false\n",
-    "  /** The frame asked for while an end's program links. */\n"
-    "  let linking = 0\n"
-    "  const paint = (items: HTMLElement[], slides: Bent[]) => {\n"
-    "    for (const side of sides) if (side.made === undefined && side.program) side.made = buildBend(side.gl, side.program)\n"
-    "    if (!dead && !linking && sides.some((side) => side.made === undefined))\n"
-    "      linking = requestAnimationFrame(() => {\n"
-    "        linking = 0\n"
-    "        if (!dead) again()\n"
-    "      })\n"
-    "    if (dead || sides.some((side) => !side.made)) return false\n",
+    "      gl.drawArrays(gl.TRIANGLES, 0, 3)\n",
+    "      gl.drawArrays(gl.TRIANGLES, 0, 3)\n"
+    "      // The viewport starts at the bottom of the shared canvas, 2D copies start at the top.\n"
+    "      ctx.clearRect(0, 0, w, h)\n"
+    "      ctx.drawImage(surface, 0, surface.height - h, w, h, 0, 0, w, h)\n",
+    1,
+)
+bend = replace(
+    bend,
+    """      for (const { canvas } of sides) {
+        canvas.removeEventListener('webglcontextlost', gone)
+        canvas.removeEventListener('webglcontextrestored', back)
+      }
+      free()
+""",
+    """      cancelAnimationFrame(linking)
+      surface.removeEventListener('webglcontextlost', gone)
+      surface.removeEventListener('webglcontextrestored', late)
+      if (renderer.sheet === sheet) renderer.sheet = null
+""",
     1,
 )
 

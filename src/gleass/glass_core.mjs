@@ -814,8 +814,7 @@ function surfaceColorOf(el) {
   }
   return getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "black" : "white";
 }
-function createEngine() {
-  const glCanvas = document.createElement("canvas");
+function createEngine(glCanvas = document.createElement("canvas"), views = /* @__PURE__ */ new Set(), drivers = /* @__PURE__ */ new Set()) {
   const gl = glCanvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
   const compile2 = (type, src) => {
@@ -1098,10 +1097,14 @@ void main() {
   let frostPassAt = null;
   let linked = false;
   const ready = () => {
+    if (gl.isContextLost()) return false;
     if (linked !== false) return linked === true;
     if (parallel && !gl.getProgramParameter(program2, parallel.COMPLETION_STATUS_KHR)) return false;
     if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
+      if (gl.isContextLost()) return false;
       linked = null;
+      engine = null;
+      teardown();
       for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("[liquid-glass] shader failed to compile", gl.getShaderInfoLog(s));
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       return false;
@@ -1171,7 +1174,6 @@ void main() {
     }
   };
   const shown = /* @__PURE__ */ new WeakMap();
-  const views = /* @__PURE__ */ new Set();
   const reduced2 = window.matchMedia("(prefers-reduced-motion: reduce)");
   let dead = false;
   const probeCanvas = document.createElement("canvas");
@@ -1920,7 +1922,6 @@ void main() {
     } else v.ctx.drawImage(glCanvas, 0, glCanvas.height - devH, devW, devH, 0, 0, devW, devH);
     v.drawn?.();
   };
-  const drivers = /* @__PURE__ */ new Set();
   const stepDrivers = (dt) => {
     let moving = false;
     for (const step3 of [...drivers]) {
@@ -1931,7 +1932,9 @@ void main() {
   };
   let coasting = false;
   let coastedAt = 0;
+  let resumed = false;
   const coast = (now2) => {
+    if (resumed) return;
     const dt = coastedAt ? Math.min((now2 - coastedAt) / 1e3, 1 / 30) : 1 / 60;
     coastedAt = now2;
     coasting = stepDrivers(dt);
@@ -1951,6 +1954,7 @@ void main() {
     const dt = last ? Math.min((now2 - last) / 1e3, 1 / 30) : 1 / 60;
     last = now2;
     if (!ready()) {
+      if (dead) return;
       stepDrivers(dt);
       wake();
       return;
@@ -2045,6 +2049,9 @@ void main() {
     wake();
   };
   const AROUND_REST = 120;
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const listenWindow = (type, listener, options) => window.addEventListener(type, listener, { ...typeof options === "boolean" ? { capture: options } : options, signal });
   const scrolling = { at: 0, timer: 0, boxes: /* @__PURE__ */ new Set(), beside: /* @__PURE__ */ new Set() };
   const rested = () => {
     const left2 = AROUND_REST - (performance.now() - scrolling.at);
@@ -2063,7 +2070,7 @@ void main() {
     scrolling.beside.clear();
     if (any) wake();
   };
-  window.addEventListener(
+  listenWindow(
     "scroll",
     (e) => {
       const box = e.target instanceof Element ? e.target : null;
@@ -2085,7 +2092,7 @@ void main() {
     },
     { passive: true, capture: true }
   );
-  window.addEventListener(
+  listenWindow(
     "pointermove",
     (e) => {
       if (e.pointerType !== "mouse") return;
@@ -2101,8 +2108,8 @@ void main() {
     pointer2.active = false;
     pointer2.moved = true;
     wake();
-  });
-  window.addEventListener(
+  }, { signal });
+  listenWindow(
     "pointerdown",
     (e) => {
       if (!PULL.on || e.button !== 0 || reduced2.matches || !(e.target instanceof Node) || HANDED_ON.has(e)) return;
@@ -2131,7 +2138,7 @@ void main() {
     },
     { passive: true, capture: true }
   );
-  window.addEventListener(
+  listenWindow(
     "pointermove",
     (e) => {
       for (const p of pulls2.values()) {
@@ -2150,13 +2157,13 @@ void main() {
       wake();
     }
   };
-  window.addEventListener("pointerup", unhold, { passive: true, capture: true });
-  window.addEventListener("pointercancel", unhold, { passive: true, capture: true });
+  listenWindow("pointerup", unhold, { passive: true, capture: true });
+  listenWindow("pointercancel", unhold, { passive: true, capture: true });
   const lightMoved = () => {
     pointer2.moved = true;
     wake();
   };
-  window.addEventListener(
+  listenWindow(
     "pointermove",
     (e) => {
       if (!LIGHT.on || e.pointerId !== beam.id) return;
@@ -2167,7 +2174,7 @@ void main() {
     },
     { passive: true, capture: true }
   );
-  window.addEventListener(
+  listenWindow(
     "pointerdown",
     (e) => {
       if (!LIGHT.on || e.button !== 0 || HANDED_ON.has(e)) return;
@@ -2185,9 +2192,9 @@ void main() {
     for (const s of lights.values()) s.press = false;
     lightMoved();
   };
-  window.addEventListener("pointerup", lift, { passive: true, capture: true });
-  window.addEventListener("pointercancel", lift, { passive: true, capture: true });
-  window.addEventListener(
+  listenWindow("pointerup", lift, { passive: true, capture: true });
+  listenWindow("pointercancel", lift, { passive: true, capture: true });
+  listenWindow(
     "pointerdown",
     (e) => {
       if (e.button !== 0 || HANDED_ON.has(e) || !(e.target instanceof Node)) return;
@@ -2216,8 +2223,8 @@ void main() {
       wake();
     }
   };
-  window.addEventListener("pointerup", unflash, { passive: true, capture: true });
-  window.addEventListener("pointercancel", unflash, { passive: true, capture: true });
+  listenWindow("pointerup", unflash, { passive: true, capture: true });
+  listenWindow("pointercancel", unflash, { passive: true, capture: true });
   const flashKey = (e) => {
     if (e.key !== " " && e.key !== "Enter") return;
     const down = e.type === "keydown";
@@ -2251,9 +2258,9 @@ void main() {
     }
     wake();
   };
-  window.addEventListener("keydown", flashKey, true);
-  window.addEventListener("keyup", flashKey, true);
-  window.addEventListener(
+  listenWindow("keydown", flashKey, true);
+  listenWindow("keyup", flashKey, true);
+  listenWindow(
     "focusout",
     () => {
       for (const f of flashes.values()) f.key = false;
@@ -2276,9 +2283,9 @@ void main() {
     }
     wake();
   };
-  window.addEventListener("keydown", key, true);
-  window.addEventListener("keyup", key, true);
-  window.addEventListener(
+  listenWindow("keydown", key, true);
+  listenWindow("keyup", key, true);
+  listenWindow(
     "focusout",
     () => {
       for (const s of lights.values()) s.key = false;
@@ -2286,16 +2293,23 @@ void main() {
     },
     true
   );
-  new MutationObserver(invalidateAll).observe(document.documentElement, {
+  const themeObserver = new MutationObserver(invalidateAll);
+  themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["class", "data-theme", "style"]
   });
-  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ["data-theme"], subtree: true });
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", invalidateAll);
-  window.addEventListener("resize", invalidateAll, { passive: true });
-  glCanvas.addEventListener("webglcontextlost", () => {
+  themeObserver.observe(document.body, { attributes: true, attributeFilter: ["data-theme"], subtree: true });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", invalidateAll, { signal });
+  listenWindow("resize", invalidateAll, { passive: true });
+  const teardown = () => {
     dead = true;
+    listeners.abort();
+    themeObserver.disconnect();
+    cancelAnimationFrame(raf);
+    clearTimeout(scrolling.timer);
+    for (const a of mirrored.values()) clearTimeout(a.timer);
     for (const v of views) {
+      v.near = v.pulled = v.around = void 0;
       v.lost();
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height);
     }
@@ -2307,12 +2321,31 @@ void main() {
     }
     pulls2.clear();
     startCoast();
-    engine = void 0;
-  });
+  };
+  glCanvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    teardown();
+    glCanvas.addEventListener("webglcontextrestored", () => {
+      if (!engine) return;
+      const next2 = createEngine(glCanvas, views, drivers);
+      if (!next2) {
+        engine = null;
+        return;
+      }
+      resumed = true;
+      Object.assign(engine, next2);
+      for (const v of views) {
+        v.dirty = true;
+        v.restored?.();
+      }
+      next2.wake();
+    }, { once: true });
+  }, { signal });
   return {
     add: (v) => {
       views.add(v);
       KNOWN_CLEAN.add(v.canvas);
+      if (dead) v.lost();
       meltsChanged = true;
       wake();
     },
@@ -3618,7 +3651,9 @@ async function createRuntime() {
   let at;
   let block = new Float32Array(0);
   let alive = false;
+  let generation = 0;
   async function setUp() {
+    const own = ++generation;
     const parallel = gl.getExtension("KHR_parallel_shader_compile");
     const compile2 = (type, src) => {
       const sh = gl.createShader(type);
@@ -3634,7 +3669,8 @@ async function createRuntime() {
     gl.bindAttribLocation(program2, 0, "aPos");
     gl.bindAttribLocation(program2, 1, "aUv");
     gl.linkProgram(program2);
-    if (parallel) while (!gl.getProgramParameter(program2, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done));
+    if (parallel) while (own === generation && !gl.isContextLost() && !gl.getProgramParameter(program2, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done));
+    if (own !== generation || gl.isContextLost()) return false;
     if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) {
       if (gl.isContextLost()) return false;
       for (const sh of [vs, fs]) if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.warn("[liquid-glass] control shader failed to compile", gl.getShaderInfoLog(sh));
@@ -3661,9 +3697,9 @@ async function createRuntime() {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    alive = true;
     return true;
   }
-  alive = await setUp();
   function upload(tex, unit, layer, mipmapped) {
     gl.activeTexture(gl.TEXTURE0 + unit);
     if (!tex) {
@@ -3696,10 +3732,12 @@ async function createRuntime() {
     glW = glCanvas.width;
     glH = glCanvas.height;
     void setUp().then((ok) => {
-      alive = ok;
+      if (!ok) return;
+      for (const v of views) v.dirty = true;
       wake();
-    });
+    }).catch((error) => console.warn("Liquid glass renderer unavailable after restore", error));
   });
+  await setUp();
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       for (const v of views) {
@@ -4896,6 +4934,8 @@ function attachLayer(canvas, shape, opts) {
       host.dataset.glassReady = "";
     },
     lost: () => {
+      ready = false;
+      page.stale = true;
       delete host.dataset.glassReady;
       view.grow = 1;
     }
@@ -5583,36 +5623,45 @@ function buildBend(gl, program2) {
   for (const name of BEND_UNIFORMS) at[name] = gl.getUniformLocation(program2, name);
   return { program: program2, buffer, texture, at };
 }
-var handBack = (e) => e.preventDefault();
+function makeBendRenderer() {
+  const surface = document.createElement("canvas");
+  const gl = surface.getContext("webgl2", { premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  if (!gl) return null;
+  let program2;
+  let made;
+  const link = () => {
+    program2 = linkBend(gl);
+    made = program2 ? void 0 : null;
+  };
+  surface.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    program2 = made = null;
+  });
+  surface.addEventListener("webglcontextrestored", link);
+  link();
+  return {
+    surface,
+    gl,
+    sheet: null,
+    version: -1,
+    ready() {
+      if (gl.isContextLost()) return null;
+      if (made === void 0 && program2) made = buildBend(gl, program2);
+      return made;
+    }
+  };
+}
+var bendRenderer;
 function createBend(frame, viewport, canvases, tuned, again, vertical) {
   const sheet = document.createElement("canvas");
   const pen = sheet.getContext("2d");
   if (!pen) return null;
-  const sides = [];
-  const free = () => {
-    for (const { canvas, gl, made, program: program2 } of sides) {
-      if (made) {
-        gl.deleteProgram(made.program);
-        gl.deleteBuffer(made.buffer);
-        gl.deleteTexture(made.texture);
-      } else if (program2) gl.deleteProgram(program2);
-      if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
-    }
-  };
-  for (const canvas of canvases) {
-    const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
-    if (!gl) {
-      free();
-      return null;
-    }
-    canvas.addEventListener("webglcontextlost", handBack);
-    const program2 = gl.isContextLost() ? null : linkBend(gl);
-    sides.push({ canvas, gl, program: program2, made: program2 ? void 0 : null, version: -1 });
-    if (!program2 && !gl.isContextLost()) {
-      free();
-      return null;
-    }
-  }
+  if (bendRenderer === void 0) bendRenderer = makeBendRenderer();
+  const renderer = bendRenderer;
+  if (!renderer) return null;
+  const { surface, gl } = renderer;
+  const sides = canvases.map((canvas) => ({ canvas, ctx: canvas.getContext("2d") }));
+  if (sides.some((side) => !side.ctx)) return null;
   let ratio = 1;
   let cell = { w: 0, h: 0 };
   let cols = 1;
@@ -5660,33 +5709,18 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
     ready = on;
     frame.toggleAttribute("data-glass-carousel-bent", on);
   };
-  const gone = () => {
-    for (const side of sides) if (side.gl.isContextLost()) side.made = null;
-    show(false);
-  };
-  const back = () => {
-    for (const side of sides) {
-      if (side.made || side.gl.isContextLost()) continue;
-      side.program = linkBend(side.gl);
-      side.made = side.program ? void 0 : null;
-      side.version = -1;
-    }
-    stale = true;
-    again();
-  };
-  for (const { canvas } of sides) {
-    canvas.addEventListener("webglcontextlost", gone);
-    canvas.addEventListener("webglcontextrestored", back);
-  }
+  const gone = () => show(false);
+  surface.addEventListener("webglcontextlost", gone);
+  surface.addEventListener("webglcontextrestored", late);
   let linking = 0;
   const paint = (items, slides3) => {
-    for (const side of sides) if (side.made === void 0 && side.program) side.made = buildBend(side.gl, side.program);
-    if (!dead && !linking && sides.some((side) => side.made === void 0))
-      linking = requestAnimationFrame(() => {
-        linking = 0;
-        if (!dead) again();
-      });
-    if (dead || sides.some((side) => !side.made)) return false;
+    if (dead) return false;
+    const made = renderer.ready();
+    if (made === void 0 && !linking) linking = requestAnimationFrame(() => {
+      linking = 0;
+      if (!dead) again();
+    });
+    if (!made) return false;
     if (!items.length || items.length > BENT) return false;
     const box = viewport.getBoundingClientRect();
     const outer = frame.getBoundingClientRect();
@@ -5710,8 +5744,8 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
       frame.style.setProperty("--glass-carousel-pad", `${pad}px`);
     }
     sides.forEach((side, n) => {
-      const { canvas, gl, made } = side;
-      if (!made) return;
+      const { canvas, ctx } = side;
+      if (!ctx) return;
       const { at } = made;
       const deep = Math.round(now2 * ratio);
       const wide = Math.round((across + pad * 2) * ratio);
@@ -5722,13 +5756,16 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
         canvas.style.width = `${w / ratio}px`;
         canvas.style.height = `${h / ratio}px`;
       }
+      if (surface.width < w) surface.width = w;
+      if (surface.height < h) surface.height = h;
       gl.viewport(0, 0, w, h);
       const x = n === 0 ? 0 : along2 - now2;
       const [left2, top] = vertical ? [-pad, x] : [x, -pad];
       canvas.style.left = `${box.left - outer.left + left2}px`;
       canvas.style.top = `${box.top - outer.top + top}px`;
-      if (side.version !== version) {
-        side.version = version;
+      if (renderer.sheet !== sheet || renderer.version !== version) {
+        renderer.sheet = sheet;
+        renderer.version = version;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
@@ -5754,6 +5791,8 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(surface, 0, surface.height - h, w, h, 0, 0, w, h);
     });
     return true;
   };
@@ -5769,11 +5808,10 @@ function createBend(frame, viewport, canvases, tuned, again, vertical) {
     remove() {
       show(false);
       dead = true;
-      for (const { canvas } of sides) {
-        canvas.removeEventListener("webglcontextlost", gone);
-        canvas.removeEventListener("webglcontextrestored", back);
-      }
-      free();
+      cancelAnimationFrame(linking);
+      surface.removeEventListener("webglcontextlost", gone);
+      surface.removeEventListener("webglcontextrestored", late);
+      if (renderer.sheet === sheet) renderer.sheet = null;
     }
   };
 }
@@ -9639,10 +9677,12 @@ function createMorph(matchWidth, opening, from) {
       },
       drawn: () => {
         if (panelDrawn) return;
+        delete el.dataset.glassOff;
         panelDrawn = true;
         if (triggerView) triggerView.dirty = true;
       },
       lost: () => {
+        panelDrawn = false;
         el.dataset.glassOff = "";
       }
     };
@@ -10337,7 +10377,8 @@ function attachSlide(root, canvas, live, controller) {
   if (!track || !bed || !label || !fill || !copy || !status || !thumb || !disc || !done || !mark || !spinner || !check) return;
   const ink = mark.querySelector('[data-glass-slide="ink"]');
   const checkPath = check.querySelector("path");
-  let engine2 = getGlassEngine();
+  const shared = getGlassEngine();
+  let engine2 = shared;
   const reduced2 = window.matchMedia("(prefers-reduced-motion: reduce)");
   let W = 0;
   let h = 0;
@@ -10807,6 +10848,12 @@ function attachSlide(root, canvas, live, controller) {
       if (input !== "none" || press.x > 0.05) root.dataset.glassTraveling = "";
     },
     // The GPU context is gone: the plain disc takes over, on our own loop.
+    restored: () => {
+      cancelAnimationFrame(raf);
+      raf = last = 0;
+      engine2 = shared;
+      if (input !== "none") startLens();
+    },
     lost: () => {
       engine2 = null;
       stopLens();
@@ -10931,7 +10978,7 @@ function attachSlide(root, canvas, live, controller) {
   write2();
   engine2?.add(view);
   return () => {
-    engine2?.remove(view);
+    shared?.remove(view);
     cancelAnimationFrame(raf);
     clearInterval(nudge);
     bands.forEach((one) => one.cancel());

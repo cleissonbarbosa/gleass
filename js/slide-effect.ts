@@ -153,7 +153,8 @@ export function attachSlide(
   // The default chevron bends into the check; a custom `icon` fades to it instead.
   const ink = mark.querySelector('[data-glass-slide="ink"]')
   const checkPath = check.querySelector('path')
-  let engine = getGlassEngine()
+  const shared = getGlassEngine()
+  let engine = shared
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   // Geometry (CSS px): track width and height, thumb diameter and inset, the thumb's travel.
@@ -712,6 +713,12 @@ export function attachSlide(
       if (input !== 'none' || press.x > 0.05) root.dataset.glassTraveling = ''
     },
     // The GPU context is gone: the plain disc takes over, on our own loop.
+    restored: () => {
+      cancelAnimationFrame(raf)
+      raf = last = 0
+      engine = shared
+      if (input !== 'none') startLens()
+    },
     lost: () => {
       engine = null
       stopLens()
@@ -848,7 +855,7 @@ export function attachSlide(
   engine?.add(view)
 
   return () => {
-    engine?.remove(view)
+    shared?.remove(view)
     cancelAnimationFrame(raf)
     clearInterval(nudge)
     bands.forEach((one) => one.cancel())

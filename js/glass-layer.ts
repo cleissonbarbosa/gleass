@@ -980,6 +980,8 @@ export function attachLayer(canvas: HTMLCanvasElement, shape: LayerShape, opts: 
       host.dataset.glassReady = ''
     },
     lost: () => {
+      ready = false
+      page.stale = true
       delete host.dataset.glassReady
       view.grow = 1
     },
