@@ -224,6 +224,11 @@ pub fn has_corners(class: String) -> Bool {
   })
 }
 
+/// Opaque face shared by clear buttons and text fields.
+@internal
+pub const solid_control =
+  "border border-black/10 bg-white text-neutral-900 shadow-sm dark:border-white/15 dark:bg-neutral-800 dark:text-white"
+
 /// Marks the element the glass is drawn for.
 pub fn host() -> Attribute(msg) {
   attribute("data-glass-host", "")

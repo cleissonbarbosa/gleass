@@ -263,6 +263,16 @@ pub fn material(input: Input(msg), material: glass.Material) -> Input(msg)
 `Clear` (default) frosts and bends what is behind; `Tinted` takes the
 field's own `bg-*` class.
 
+#### `solid`
+
+```gleam
+pub fn solid(input: Input(msg), solid: Bool) -> Input(msg)
+```
+
+Give the field an opaque surface without replacing the input or its
+clear button. Tinted fields keep your `bg-*` class. The text, selection
+and focus stay in place when you change this.
+
 #### `tint`
 
 ```gleam

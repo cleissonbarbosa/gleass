@@ -90,6 +90,7 @@ pub opaque type Tabs(msg) {
     orientation: Orientation,
     name: Option(String),
     size: Size,
+    solid: Bool,
     highlight: String,
     class: String,
   )
@@ -105,6 +106,7 @@ pub fn new(aria_label: String, tabs: List(Tab(msg))) -> Tabs(msg) {
     orientation: Horizontal,
     name: None,
     size: Md,
+    solid: False,
     highlight: "bg-white dark:bg-neutral-700",
     class: "",
   )
@@ -133,6 +135,13 @@ pub fn name(tabs: Tabs(msg), name: String) -> Tabs(msg) {
 
 pub fn size(tabs: Tabs(msg), size: Size) -> Tabs(msg) {
   Tabs(..tabs, size:)
+}
+
+/// Make the strip opaque and turn off the sliding lens. The selected
+/// option keeps its `highlight`. Focus and the selection stay in place
+/// when you change this.
+pub fn solid(tabs: Tabs(msg), solid: Bool) -> Tabs(msg) {
+  Tabs(..tabs, solid:)
 }
 
 /// Classes of the selected (resting) pill; its background colour is the
@@ -184,7 +193,9 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
           <> layout
           <> " gap-1 "
           <> corners
-          <> " bg-black/[0.05] p-1 dark:bg-white/[0.08] "
+          <> " "
+          <> lens.strip_face(tabs.solid)
+          <> " "
           <> tabs.class,
         ),
       ],
@@ -198,6 +209,7 @@ pub fn view(tabs: Tabs(msg)) -> Element(msg) {
       #(
         "lens",
         lens.new()
+          |> lens.disabled(tabs.solid)
           |> lens.value(tabs.value)
           |> lens.orientation(case vertical {
             True -> lens.Vertical

@@ -39,13 +39,15 @@ Nothing else needs to be done in your app.
 
 ## Less transparency
 
-Glass is see-through by design: over a busy page, a popup's text can be hard
-to read. A select, a menu, a dropdown menu and a popover each take
-`solid(True)`, which makes them opaque panels in the page's own colours that
-bend nothing behind them. Their keys, roles and dismissal are the same, and the
-mode can change while one is open: the highlighted item and the focus stay
-where they were. Tie it to a setting of your app, or to what the reader's
-system asks for:
+Pass `solid(True)` to a button, input, text area, card, tab strip, dialog,
+select, menu, dropdown menu or popover for an opaque surface. The glass
+stops drawing. Tinted surfaces keep the `bg-*` colour you supplied. Both
+`tabs` and `tab_panels` keep the selected highlight without the sliding lens.
+
+You can change this setting while editing a field or using an open dialog.
+The text, selection and focus stay in place. A dialog applies its setting
+to the pane and its trigger button. Pass the same setting to the controls
+inside it, for example with `input.solid(model.prefers_less_transparency)`.
 
 ```gleam
 menu.new([html.text("Settings")])

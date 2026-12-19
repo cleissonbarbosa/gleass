@@ -58,6 +58,7 @@ pub opaque type Input(msg) {
     clear_label: String,
     shake: Bool,
     material: glass.Material,
+    solid: Bool,
     tint: Option(Float),
     blur: Option(Float),
     optics: List(Optic),
@@ -79,6 +80,7 @@ pub fn new() -> Input(msg) {
     clear_label: "Clear",
     shake: True,
     material: glass.Clear,
+    solid: False,
     tint: None,
     blur: None,
     optics: [],
@@ -146,6 +148,13 @@ pub fn material(input: Input(msg), material: glass.Material) -> Input(msg) {
   Input(..input, material:)
 }
 
+/// Give the field an opaque surface without replacing the input or its
+/// clear button. Tinted fields keep your `bg-*` class. The text, selection
+/// and focus stay in place when you change this.
+pub fn solid(input: Input(msg), solid: Bool) -> Input(msg) {
+  Input(..input, solid:)
+}
+
 /// Clear glass: how much tint covers the backdrop (0–1, default 0.74).
 pub fn tint(input: Input(msg), tint: Float) -> Input(msg) {
   Input(..input, tint: Some(tint))
@@ -202,6 +211,7 @@ pub fn view(
   let layer =
     glass.layer()
     |> glass.material(input.material)
+    |> glass.disabled(input.solid)
     |> glass.tint(option.unwrap(input.tint, 0.74))
     |> glass.blur(option.unwrap(input.blur, 3.5))
     |> glass.swell(False)
@@ -237,7 +247,7 @@ pub fn view(
             "group/glass relative inline-flex shrink-0 cursor-text items-center gap-2 rounded-full has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40",
             s.host,
             width,
-            fallback(input.material),
+            fallback(input.material, input.solid),
             input.class,
           ]
           |> list.filter(fn(part) { part != "" })
@@ -406,11 +416,12 @@ fn cross() -> Element(msg) {
 /// The look before the glass draws (first paint, and the permanent look
 /// without WebGL2). Text follows the glass's own tone once it draws.
 @internal
-pub fn fallback(material: glass.Material) -> String {
-  case material {
-    glass.Clear ->
+pub fn fallback(material: glass.Material, solid: Bool) -> String {
+  case material, solid {
+    glass.Clear, True -> glass.solid_control
+    glass.Clear, False ->
       "border border-black/10 bg-white/70 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
-    glass.Tinted -> ""
+    glass.Tinted, _ -> ""
   }
 }
 

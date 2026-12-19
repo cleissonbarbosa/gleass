@@ -128,6 +128,7 @@ pub opaque type Dialog(msg) {
     tint: Option(Float),
     blur: Option(Float),
     optics: List(Optic),
+    solid: Bool,
     inline: Bool,
     class: String,
   )
@@ -149,6 +150,7 @@ pub fn new() -> Dialog(msg) {
     tint: None,
     blur: None,
     optics: [],
+    solid: False,
     inline: False,
     class: "",
   )
@@ -250,6 +252,13 @@ pub fn blur(dialog: Dialog(msg), blur: Float) -> Dialog(msg) {
 /// yours applies to dark glass too.
 pub fn optics(dialog: Dialog(msg), optics: List(Optic)) -> Dialog(msg) {
   Dialog(..dialog, optics: list.append(dialog.optics, optics))
+}
+
+/// Make the pane and its `trigger` button opaque. The dialog can stay
+/// open as this changes. Set `solid` separately on the fields inside the
+/// pane and on any custom button you pass to `trigger_as`.
+pub fn solid(dialog: Dialog(msg), solid: Bool) -> Dialog(msg) {
+  Dialog(..dialog, solid:)
 }
 
 /// Keep the dialog and its dim inside the positioned box around it (an app
@@ -363,6 +372,10 @@ pub fn trigger(
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
+  let button = case dialog.solid {
+    True -> button.solid(button, True)
+    False -> button
+  }
   element.element(tag(dialog, "-trigger"), trigger_attributes(dialog), [
     button.view_as(
       button,
@@ -439,6 +452,7 @@ pub fn content(
     // The pane's own tint and frost are in the page's glass styles, under
     // data-glass-dialog: UI SDK writes its own properties in the pane's
     // `style`, which is left alone unless you set a tint or a frost of yours.
+    |> card.solid(dialog.solid)
     |> card.defaults(tint: 0.6, dark_tint: 0.6, blur: 10.25)
     |> maybe(dialog.tint, card.tint)
     |> maybe(dialog.blur, card.blur)
