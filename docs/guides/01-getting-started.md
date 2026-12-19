@@ -39,6 +39,33 @@ The components are styled with Tailwind CSS classes. Point Tailwind at the
 package, or load the prebuilt stylesheet instead: [Styling](#/guides/styling)
 shows both.
 
+## Register only the components you import
+
+For a smaller bundle, import `gleass/glass` and call `glass.register()` before
+`lustre.start`. Omit the root `gleass` import. The component modules bring
+their own UI SDK definitions, including the ones they use internally. A
+button-only app brings in just `@ui-sdk/web/button`. A slider brings in the
+slider and field definitions. A date reel supports both date and time inputs.
+
+```gleam
+import gleass/glass
+import lustre
+
+pub fn main() {
+  glass.register()
+  let assert Ok(_) = lustre.start(lustre.simple(init, update, view), "#app", Nil)
+}
+```
+
+If you also write raw UI SDK tags, import their definitions in your JavaScript
+entry or keep `gleass.register()` for the complete set used by gleass.
+
+Both registration functions include the shared glass engine and its bridges.
+The glass and sweep effects, toast queue and file keys use the same bundle.
+Number formatting and search text folding have no engine or registration imports.
+To compare the compiled button example with both entry points in this repository,
+run `gleam build` followed by `node scripts/check-registration.mjs`.
+
 ## A first component
 
 Every component is a builder: start with `new`, set what you need, and end with

@@ -282,7 +282,7 @@ type Row(msg) {
 
 /// Letters compare without case or accents (ç = c, İ = i), so "sik" finds
 /// "Şikâyet".
-@external(javascript, "../gleass/ffi.mjs", "fold")
+@external(javascript, "../gleass/format.mjs", "fold")
 fn fold(text: String) -> String
 
 /// How well a result answers what was typed: 0 = not at all. The start of the
@@ -441,7 +441,7 @@ pub fn view(search: Search(msg)) -> Element(msg) {
     })
   let open = active && { rows != [] || !loading }
   element.element(
-    "ui-command",
+    ui_tag(),
     list.flatten([
       [
         attribute("data-glass-search", ""),
@@ -1008,3 +1008,6 @@ fn join(classes: List(String)) -> String {
   |> list.filter(fn(class) { class != "" })
   |> string.join(" ")
 }
+
+@external(javascript, "./ui/command.mjs", "tag")
+fn ui_tag() -> String

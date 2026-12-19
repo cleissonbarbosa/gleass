@@ -164,7 +164,7 @@ pub fn view(select: Select(msg)) -> Element(msg) {
     None -> glass_popup
   }
   element.element(
-    "ui-select",
+    ui_tag(),
     list.flatten([
       popup.root(glass_popup),
       case select.value {
@@ -321,3 +321,6 @@ pub fn view(select: Select(msg)) -> Element(msg) {
     ],
   )
 }
+
+@external(javascript, "./ui/select.mjs", "tag")
+fn ui_tag() -> String

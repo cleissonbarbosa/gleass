@@ -20,7 +20,7 @@ pub fn view(
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
-  element.element("ui-field", attributes, children)
+  element.element(ui_tag(), attributes, children)
 }
 
 /// The control's visible name. Pressing it focuses the control.
@@ -59,3 +59,6 @@ pub fn invalid(invalid: Bool) -> Attribute(msg) {
 pub fn disabled(disabled: Bool) -> Attribute(msg) {
   attribute.disabled(disabled)
 }
+
+@external(javascript, "./ui/field.mjs", "tag")
+fn ui_tag() -> String

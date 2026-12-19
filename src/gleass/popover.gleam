@@ -205,7 +205,7 @@ pub fn view(
     None -> #(0, popup.over_class(popover.over))
   }
   element.element(
-    "ui-popover",
+    ui_tag(),
     list.flatten([
       popup.root(glass_popup),
       case popover.open {
@@ -341,3 +341,6 @@ pub fn close(
     ),
   ])
 }
+
+@external(javascript, "./ui/popover.mjs", "tag")
+fn ui_tag() -> String

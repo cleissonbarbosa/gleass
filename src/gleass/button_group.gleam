@@ -263,7 +263,7 @@ fn frame(
 ) -> Element(msg) {
   let tag = case nested {
     True -> "ui-toolbar-group"
-    False -> "ui-toolbar"
+    False -> ui_tag()
   }
   let own = case nested {
     True -> []
@@ -571,3 +571,6 @@ fn gap(size: Size) -> Int {
     Md | Lg -> 8
   }
 }
+
+@external(javascript, "./ui/toolbar.mjs", "tag")
+fn ui_tag() -> String

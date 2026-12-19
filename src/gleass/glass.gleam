@@ -541,3 +541,10 @@ fn flag(name: String, value: Bool, default: Bool) -> Option(#(String, String)) {
     False, False -> Some(#(name, "false"))
   }
 }
+
+/// Start the glass with only the UI SDK elements imported by the component
+/// modules in your app. Call once before `lustre.start`. Use `gleass.register()`
+/// if you also use raw UI SDK tags and want all of gleass's elements defined.
+/// Both entry points use the same WebGL2 engine and watcher.
+@external(javascript, "./ffi.mjs", "register")
+pub fn register() -> Nil

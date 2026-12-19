@@ -289,7 +289,7 @@ pub fn view(
     _, _ -> []
   }
   keyed.element(
-    "ui-file-input",
+    ui_tag(),
     list.flatten([root(picker), handlers(picker), attributes]),
     [
       // UI SDK takes this input as the picker's own (it keeps it hidden).
@@ -498,3 +498,6 @@ fn reason(name: String) -> Reason {
     other -> Other(other)
   }
 }
+
+@external(javascript, "./ui/file_input.mjs", "tag")
+fn ui_tag() -> String

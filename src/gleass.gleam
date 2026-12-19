@@ -16,5 +16,8 @@
 /// leaves) and registers the UI SDK elements the kit is built on. Safe to call
 /// more than once, and on the server, where it does nothing.
 ///
-@external(javascript, "./gleass/ffi.mjs", "register")
+/// For a smaller bundle, import `gleass/glass` and call `glass.register()`. It loads
+/// only the elements brought in by your component modules.
+///
+@external(javascript, "./gleass/all.mjs", "register")
 pub fn register() -> Nil

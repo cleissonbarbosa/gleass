@@ -33,7 +33,6 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
-import gleass
 import gleass/accordion
 import gleass/action_button
 import gleass/badge
@@ -72,7 +71,7 @@ import lustre/element/svg
 import lustre/event
 
 pub fn main() -> Nil {
-  gleass.register()
+  glass.register()
   let app = lustre.application(init, update, view)
   let assert Ok(_) = lustre.start(app, "#app", Nil)
   Nil

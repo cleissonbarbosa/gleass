@@ -231,7 +231,7 @@ pub fn view(toaster: Toaster) -> Element(msg) {
   // (Both are templates: UI SDK clones the first for each toast, the toaster
   // the second for the list's header. Their markup is written whole into
   // them, as a template's content is not its children.)
-  element.element("ui-toast-region", attributes, [
+  element.element(ui_tag(), attributes, [
     template([], one(toaster)),
     template(
       [
@@ -968,3 +968,6 @@ const motion =
 /// The buttons on a toast: the action a soft pill, the cancel plain text.
 const buttons =
   "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale,opacity] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 data-[pending]:opacity-60"
+
+@external(javascript, "./ui/toast.mjs", "tag")
+fn ui_tag() -> String

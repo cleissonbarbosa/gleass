@@ -126,5 +126,5 @@ fn reel(attributes: List(Attribute(msg))) -> Element(msg) {
   )
 }
 
-@external(javascript, "./ffi.mjs", "format_number")
+@external(javascript, "./format.mjs", "format_number")
 fn format_number(value: Float, locale: String, options: String) -> String

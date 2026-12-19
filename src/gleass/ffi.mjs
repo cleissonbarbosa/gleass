@@ -1,33 +1,10 @@
-// The UI SDK elements the kit is built on register themselves when imported (and do nothing
-// on the server). The glass itself waits for `register()`.
-import "@ui-sdk/web/button"
-import "@ui-sdk/web/segmented-control"
-import "@ui-sdk/web/dialog"
-import "@ui-sdk/web/alert-dialog"
-import "@ui-sdk/web/switch"
-import "@ui-sdk/web/checkbox"
-import "@ui-sdk/web/slider"
-import "@ui-sdk/web/field"
-import "@ui-sdk/web/input"
-import "@ui-sdk/web/textarea"
-import { formatFileSize } from "@ui-sdk/web/file-input"
-import "@ui-sdk/web/tabs"
-import "@ui-sdk/web/select"
-import "@ui-sdk/web/menu"
-import "@ui-sdk/web/popover"
-import "@ui-sdk/web/toolbar"
-import "@ui-sdk/web/accordion"
-import "@ui-sdk/web/command"
-import "@ui-sdk/web/toast"
-import "@ui-sdk/web/date-input"
-import "@ui-sdk/web/time-input"
-import "@ui-sdk/web/carousel"
+// Registration of UI SDK elements belongs to all.mjs or each view's ui/ entry.
+// Use the formatting helper from core so it doesn't define file inputs.
+import { formatFileSize } from "@ui-sdk/core/file-input"
 import { toast } from "@ui-sdk/web"
-import { beginSweep, fileKey, followGlass, landSweep, letGoSweep, lightGlass, setGlassTempo, startGlass, useToaster, warmSweepAt } from "./glass_core.mjs"
+import { beginSweep, fileKey, followGlass, landSweep, letGoSweep, lightGlass, setGlassTempo, startGlass, warmSweepAt } from "./glass_core.mjs"
 
 export function register() {
-  // The toasters on the page show the queue `toast()` adds to: hand it to the glass.
-  useToaster(toast)
   startGlass()
 }
 
@@ -46,15 +23,6 @@ export function follow(selector) {
 export function light(selector) {
   if (typeof document === "undefined") return
   for (const el of document.querySelectorAll(selector)) lightGlass(el)
-}
-
-/** Letters without case or accents (ç = c, İ = i), as GlassSearch compares them. */
-export function fold(text) {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/ı/g, "i")
-    .toLowerCase()
 }
 
 /**
@@ -136,35 +104,4 @@ export function file_size_label(file) {
 /** The key the page knows this file by, the same for as long as the file lives. */
 export function file_key(file) {
   return fileKey(file)
-}
-
-// ── numbers (gleass/counter) ────────────────────────────────────────────────
-
-/** One Intl.NumberFormat per locale and options: a slider being dragged writes its value often. */
-const numberFormats = new Map()
-
-/**
- * `value` as Intl.NumberFormat writes it, for `locale` ("" for the browser's) and `options` (a
- * JSON object). A locale or options it refuses are left out, one after the other.
- */
-export function format_number(value, locale, options) {
-  const key = `${locale}\u0000${options}`
-  let format = numberFormats.get(key)
-  if (!format) {
-    const tries = [
-      () => new Intl.NumberFormat(locale || undefined, JSON.parse(options)),
-      () => new Intl.NumberFormat(locale || undefined),
-      () => new Intl.NumberFormat(),
-    ]
-    for (const make of tries) {
-      try {
-        format = make()
-        break
-      } catch {
-        // Refused: the next one.
-      }
-    }
-    numberFormats.set(key, format)
-  }
-  return format.format(value)
 }

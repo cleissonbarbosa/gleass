@@ -149,7 +149,7 @@ pub fn view(
       },
     ]
     |> option.values
-  element.element("ui-button", behaviour, [
+  element.element(ui_tag(), behaviour, [
     html.button(host(button, attributes), content(button, children)),
   ])
 }
@@ -274,3 +274,6 @@ fn fallback(material: Material) -> String {
     Tinted -> ""
   }
 }
+
+@external(javascript, "./ui/button.mjs", "tag")
+fn ui_tag() -> String

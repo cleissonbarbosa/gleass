@@ -227,7 +227,7 @@ pub fn view(
     }
   }
   element.element(
-    "ui-input-group",
+    ui_tag(),
     list.flatten([
       [
         glass.host(),
@@ -562,3 +562,6 @@ fn match_name(match: Match) -> Option(String) {
     Own -> Some("true")
   }
 }
+
+@external(javascript, "./ui/input.mjs", "tag")
+fn ui_tag() -> String

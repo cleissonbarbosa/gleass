@@ -283,7 +283,7 @@ pub fn view(
     )
   }
   element.element(
-    "ui-accordion",
+    ui_tag(),
     list.flatten([
       variant,
       [attribute.class(join([classes, accordion.class]))],
@@ -763,3 +763,6 @@ fn join(classes: List(String)) -> String {
   |> list.filter(fn(class) { class != "" })
   |> string.join(" ")
 }
+
+@external(javascript, "./ui/accordion.mjs", "tag")
+fn ui_tag() -> String
