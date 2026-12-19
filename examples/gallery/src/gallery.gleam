@@ -745,7 +745,10 @@ fn controls_stage(model: Model) -> Element(Msg) {
         |> range_slider.color("#34c759")
         |> range_slider.default_value(70.0)
         |> range_slider.view([]),
-      range_slider.new("Fino, em vidro claro")
+      range_slider.new("")
+        |> range_slider.aria_label("Volume secundário")
+        |> range_slider.start_icon(speaker(False))
+        |> range_slider.end_icon(speaker(True))
         |> range_slider.size(range_slider.Sm)
         |> range_slider.rest_frost(0.0)
         |> range_slider.default_value(20.0)

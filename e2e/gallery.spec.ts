@@ -423,6 +423,13 @@ test('a counter rolls to its new number, onward or the way it went', async ({ pa
   expect(errors).toEqual([])
 })
 
+test('a slider named by its thumb has no empty field label hiding that name', async ({ page }) => {
+  await open(page)
+  const input = page.getByRole('slider', { name: 'Volume secundário' })
+  await expect(input).toHaveAttribute('type', 'range')
+  await expect(page.locator('#glass-range input')).toHaveAccessibleName('Volume')
+})
+
 test('a slider shows its value on drums, and UI SDK still writes it for screen readers', async ({ page }) => {
   await open(page)
   const slider = page.locator('#glass-range')
