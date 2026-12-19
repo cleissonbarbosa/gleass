@@ -35,25 +35,23 @@ function crossed(event: PointerEvent): HTMLElement | null {
   return item
 }
 
-let listening = false
-
 /** Listens once, on the whole page, for the pointer and the focus coming to and leaving an item. */
-export function listenGroups() {
-  if (listening || typeof document === 'undefined') return
-  listening = true
-  document.addEventListener('pointerover', (event) => {
+export function listenGroups(tree: Document | ShadowRoot) {
+  tree.addEventListener('pointerover', (event) => {
+    if (!(event instanceof PointerEvent)) return
     const item = crossed(event)
     if (item) turn(item, true)
   })
-  document.addEventListener('pointerout', (event) => {
+  tree.addEventListener('pointerout', (event) => {
+    if (!(event instanceof PointerEvent)) return
     const item = crossed(event)
     if (item) turn(item, false, event.pointerType === 'touch' ? TOUCH_HOLD : 0)
   })
-  document.addEventListener('focusin', (event) => {
+  tree.addEventListener('focusin', (event) => {
     const item = event.target instanceof HTMLElement && event.target.matches(ITEM) ? event.target : null
     if (item?.matches(':focus-visible')) turn(item, true)
   })
-  document.addEventListener('focusout', (event) => {
+  tree.addEventListener('focusout', (event) => {
     const item = event.target instanceof HTMLElement && event.target.matches(ITEM) ? event.target : null
     if (item) turn(item, false)
   })

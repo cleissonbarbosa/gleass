@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test'
+
+test('a Lustre component draws its first and later controls and handles its own clear button', async ({ page }) => {
+  await page.goto('/')
+  const component = page.locator('gallery-shadow')
+  const button = component.locator('[data-glass-host]').first()
+  await component.scrollIntoViewIfNeeded()
+  await expect(button).toHaveAttribute('data-glass-ready')
+  await expect(button).toHaveCSS('position', 'relative')
+
+  await button.click()
+  const field = component.locator('[data-glass-input]')
+  await expect(field).toHaveAttribute('data-glass-ready')
+  const input = field.locator('input')
+  await input.fill('Maria')
+  await field.locator('button[data-glass-drop]').click()
+  await expect(input).toHaveValue('')
+  await expect(input).toBeFocused()
+  await button.click()
+  await expect(field).toHaveCount(0)
+})
+
+test('removing and reconnecting the component releases and reattaches its glass', async ({ page }) => {
+  await page.goto('/')
+  const component = page.locator('gallery-shadow')
+  await component.scrollIntoViewIfNeeded()
+  const button = component.locator('[data-glass-host]').first()
+  await expect(button).toHaveAttribute('data-glass-ready')
+  const host = await component.elementHandle()
+  await host.evaluate(el => el.remove())
+  await expect.poll(() => host.evaluate(el => !!el.shadowRoot?.querySelector('[data-glass-ready]'))).toBe(false)
+  await host.evaluate(el => { document.body.prepend(el) })
+  await component.scrollIntoViewIfNeeded()
+  await expect(button).toHaveAttribute('data-glass-ready')
+})

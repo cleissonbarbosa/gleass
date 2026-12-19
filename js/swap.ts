@@ -30,17 +30,12 @@ function still(slots: Iterable<Element>) {
   }
 }
 
-/** Every slot already on the page (when watching begins). */
-export function scanSwaps(root: ParentNode) {
-  still(root.querySelectorAll(SWAP))
-}
-
 /**
  * Slots added in this batch of mutations. Faces added to a slot that was already there are left
  * alone: they are a change, and come in. (Run it before anything that reads styles, so a still
  * face never starts its animation.)
  */
-export function swapMutations(records: MutationRecord[]) {
+export function swapMutations(records: { addedNodes: Iterable<Node> }[]) {
   const fresh = new Set<Element>()
   for (const r of records) for (const n of r.addedNodes) slotsIn(n, fresh)
   still(fresh)

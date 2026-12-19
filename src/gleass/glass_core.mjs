@@ -5376,8 +5376,8 @@ function wakeAccordion(el) {
   const root = el.closest(ROOT);
   if (root) syncSteps(root);
 }
-function listenAccordions() {
-  document.addEventListener("click", (event) => {
+function listenAccordions(tree) {
+  tree.addEventListener("click", (event) => {
     const step3 = event.target instanceof Element ? event.target.closest(STEP) : null;
     const root = step3?.closest(ROOT);
     const accordion = root && accordions.get(root);
@@ -5392,8 +5392,8 @@ function listenAccordions() {
     const to = next(accordion.entries, api.getValue(), kind === "-1" ? -1 : 1);
     if (to) api.setValue([to.value]);
   });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+  tree.addEventListener("keydown", (event) => {
+    if (!(event instanceof KeyboardEvent) || event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
     const root = event.target.closest(ROOT);
     const api = root && accordions.get(root)?.variant === "pills" ? apiOf(root) : void 0;
     if (!api?.getValue().length) return;
@@ -6326,9 +6326,9 @@ var DATE_REEL = {
 var SIDE = 5;
 var NODES = SIDE * 2 + 1;
 var onPageLang = (change) => {
-  const watch = new MutationObserver(change);
-  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  return () => watch.disconnect();
+  const watch2 = new MutationObserver(change);
+  watch2.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  return () => watch2.disconnect();
 };
 var fade = (order) => `opacity ${DATE_REEL.reveal.duration}s ${DATE_REEL.reveal.ease} ${order * DATE_REEL.stagger}s`;
 var mod = (a, n) => (a % n + n) % n;
@@ -6597,8 +6597,8 @@ function bind2(root) {
   const read3 = () => reels.reduced = media.matches;
   read3();
   media.addEventListener("change", read3);
-  const watch = new MutationObserver(() => sync(picker));
-  watch.observe(input, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-valuenow", "aria-valuemin", "aria-valuemax", "inputmode", "min", "max"] });
+  const watch2 = new MutationObserver(() => sync(picker));
+  watch2.observe(input, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-valuenow", "aria-valuemin", "aria-valuemax", "inputmode", "min", "max"] });
   let io = null;
   if (picker.intro === "wait") {
     root.setAttribute("data-reel-intro", "");
@@ -6631,7 +6631,7 @@ function bind2(root) {
   }
   picker.undo = () => {
     io?.disconnect();
-    watch.disconnect();
+    watch2.disconnect();
     stopLang();
     media.removeEventListener("change", read3);
     reels.stop();
@@ -7936,11 +7936,8 @@ function workOf(part2) {
     requestAnimationFrame(look2);
   });
 }
-var listening = false;
-function listenDialogs() {
-  if (listening || typeof document === "undefined") return;
-  listening = true;
-  document.addEventListener(
+function listenDialogs(tree) {
+  tree.addEventListener(
     "action",
     (event) => {
       const part2 = event.target instanceof Element ? event.target.closest(PART) : null;
@@ -8029,11 +8026,8 @@ var afterRender = (run) => requestAnimationFrame(() => requestAnimationFrame(run
 function removeButtons(picker) {
   return [...picker.querySelectorAll(REMOVE)].filter((b) => b.closest(PICKER) === picker);
 }
-var listening2 = false;
-function listenFiles() {
-  if (listening2 || typeof document === "undefined") return;
-  listening2 = true;
-  document.addEventListener(
+function listenFiles(tree) {
+  tree.addEventListener(
     "valuechange",
     (event) => {
       const picker = event.target instanceof HTMLElement && event.target.matches(PICKER) ? event.target : null;
@@ -8041,14 +8035,14 @@ function listenFiles() {
     },
     true
   );
-  document.addEventListener("click", (event) => {
+  tree.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest(REMOVE) : null;
     const picker = button?.closest(PICKER);
     if (!button || !picker || button.matches(":disabled")) return;
     const file = fileOf(button.getAttribute("data-glass-file-remove") ?? "");
     if (!file) return;
     const index2 = removeButtons(picker).indexOf(button);
-    const focused = button.contains(document.activeElement);
+    const focused = button.contains(tree.activeElement);
     if (!picker.api?.removeFile(file, { reason: "remove-press", event }) || !focused) return;
     afterRender(() => {
       if (button.isConnected) return;
@@ -8116,23 +8110,22 @@ function crossed(event) {
   if (!item || event.relatedTarget instanceof Node && item.contains(event.relatedTarget)) return null;
   return item;
 }
-var listening3 = false;
-function listenGroups() {
-  if (listening3 || typeof document === "undefined") return;
-  listening3 = true;
-  document.addEventListener("pointerover", (event) => {
+function listenGroups(tree) {
+  tree.addEventListener("pointerover", (event) => {
+    if (!(event instanceof PointerEvent)) return;
     const item = crossed(event);
     if (item) turn(item, true);
   });
-  document.addEventListener("pointerout", (event) => {
+  tree.addEventListener("pointerout", (event) => {
+    if (!(event instanceof PointerEvent)) return;
     const item = crossed(event);
     if (item) turn(item, false, event.pointerType === "touch" ? TOUCH_HOLD : 0);
   });
-  document.addEventListener("focusin", (event) => {
+  tree.addEventListener("focusin", (event) => {
     const item = event.target instanceof HTMLElement && event.target.matches(ITEM) ? event.target : null;
     if (item?.matches(":focus-visible")) turn(item, true);
   });
-  document.addEventListener("focusout", (event) => {
+  tree.addEventListener("focusout", (event) => {
     const item = event.target instanceof HTMLElement && event.target.matches(ITEM) ? event.target : null;
     if (item) turn(item, false);
   });
@@ -8319,11 +8312,8 @@ function told(error, s) {
   toggle(error, "data-glass-shown", shown ? "" : null);
   error.dispatchEvent(new CustomEvent("pillchange", { bubbles: true, detail: { shown } }));
 }
-var listening4 = false;
-function listenInputs() {
-  if (listening4 || typeof document === "undefined") return;
-  listening4 = true;
-  document.addEventListener("click", (event) => {
+function listenInputs(tree) {
+  tree.addEventListener("click", (event) => {
     const button = event.target?.closest?.(`${HOST} > button[data-glass-drop]`);
     const host = button?.parentElement;
     if (!host || !host.hasAttribute("data-glass-out")) return;
@@ -8331,7 +8321,7 @@ function listenInputs() {
     field2?.api?.clear({ reason: "clear-press", event });
     field2?.api?.focus();
   });
-  document.addEventListener(
+  tree.addEventListener(
     "invalid",
     (event) => {
       const control = event.target;
@@ -13994,9 +13984,6 @@ function still(slots) {
     for (const face of slot.children) if (!face.hasAttribute("data-glass-still")) face.setAttribute("data-glass-still", "");
   }
 }
-function scanSwaps(root) {
-  still(root.querySelectorAll(SWAP2));
-}
 function swapMutations(records) {
   const fresh = /* @__PURE__ */ new Set();
   for (const r of records) for (const n of r.addedNodes) slotsIn(n, fresh);
@@ -14055,7 +14042,7 @@ function arrive2(host, { side, gather, moved, seen }, setArriving) {
     if (host.hasAttribute("data-ending-style")) return;
     stood = { index: host.style.getPropertyValue("--toast-index"), offset: host.style.getPropertyValue("--toast-offset"), count: region?.style.getPropertyValue("--toast-count") ?? "", stack: region?.style.getPropertyValue("--toast-stack-height") ?? "" };
   };
-  const watch = new MutationObserver(() => {
+  const watch2 = new MutationObserver(() => {
     if (!host.hasAttribute("data-ending-style")) return void (frame ||= requestAnimationFrame(remember));
     if (!stood.index || host.style.getPropertyValue("--glass-toast-index")) return;
     host.style.setProperty("--glass-toast-index", stood.index);
@@ -14063,8 +14050,8 @@ function arrive2(host, { side, gather, moved, seen }, setArriving) {
     if (stood.count) host.style.setProperty("--glass-toast-count", stood.count);
     if (stood.stack) host.style.setProperty("--glass-toast-stack", stood.stack);
   });
-  watch.observe(host, { attributes: true, attributeFilter: ["style", "data-ending-style"] });
-  if (region) watch.observe(region, { attributes: true, attributeFilter: ["style"] });
+  watch2.observe(host, { attributes: true, attributeFilter: ["style", "data-ending-style"] });
+  if (region) watch2.observe(region, { attributes: true, attributeFilter: ["style"] });
   remember();
   if (region) seen(region);
   const met = gather && !!region && host.hasAttribute("data-front") && !host.hasAttribute("data-ending-style") && canGather();
@@ -14090,7 +14077,7 @@ function arrive2(host, { side, gather, moved, seen }, setArriving) {
     clearTimeout(timer);
     clearTimeout(begin);
     cancelAnimationFrame(frame);
-    watch.disconnect();
+    watch2.disconnect();
     host.removeEventListener("transitionrun", follow2);
     host.removeEventListener("pointerdown", follow2);
     host.removeEventListener("pointermove", drag);
@@ -15270,11 +15257,11 @@ function syncCanvas(c) {
   syncPopupCanvas(c);
 }
 var CARD_CSS = "[data-glass-card]{--glass-card-tint:85%;--glass-card-tint-dark:62%;--glass-card-blur:3px}[data-glass-card][data-glass-dialog]{--glass-card-tint:60%;--glass-card-tint-dark:60%;--glass-card-blur:10.25px}[data-glass-dim]{--glass-dialog-dim:30%}";
-function cancelOnCommandPeriod() {
-  document.addEventListener(
+function cancelOnCommandPeriod(tree) {
+  tree.addEventListener(
     "keydown",
     (event) => {
-      if (!event.metaKey || event.key !== ".") return;
+      if (!(event instanceof KeyboardEvent) || !event.metaKey || event.key !== ".") return;
       const pane = event.target instanceof Element ? event.target.closest("[data-glass-dialog]") : null;
       if (!pane) return;
       event.preventDefault();
@@ -15283,11 +15270,7 @@ function cancelOnCommandPeriod() {
     { capture: true }
   );
 }
-function injectGlassStyles() {
-  if (typeof document === "undefined" || document.querySelector("style[data-gleass]")) return;
-  const style = document.createElement("style");
-  style.setAttribute("data-gleass", "");
-  style.textContent = `${GLASS_CSS}
+var KIT_CSS = `${GLASS_CSS}
 ${LAYER_CSS}
 ${VIEW_CSS}
 ${CONTROL_CSS}
@@ -15304,82 +15287,67 @@ ${COUNTER_CSS}
 ${SWAP_CSS}
 ${CARD_CSS}
 `;
+function injectGlassStyles() {
+  if (typeof document === "undefined" || document.querySelector("style[data-gleass]")) return;
+  const style = document.createElement("style");
+  style.setAttribute("data-gleass", "");
+  style.textContent = KIT_CSS;
   document.head.prepend(style);
 }
 function startGlass() {
   if (started || typeof document === "undefined") return;
   started = true;
   injectGlassStyles();
-  cancelOnCommandPeriod();
-  listenInputs();
-  listenDialogs();
-  listenFiles();
-  listenGroups();
-  listenAccordions();
-  const root = document.documentElement;
-  scanSwaps(root);
-  for (const r of root.querySelectorAll(REVEAL)) syncReveal(r);
-  for (const f of root.querySelectorAll("[data-glass-fit]")) syncFit(f);
-  const hosts = /* @__PURE__ */ new Set();
-  const errors = /* @__PURE__ */ new Set();
-  inputsIn(root, hosts, errors);
-  for (const h of hosts) syncInput(h);
-  for (const e of errors) syncError(e);
-  const slides3 = /* @__PURE__ */ new Set();
-  slidesIn(root, slides3);
-  const canvases = /* @__PURE__ */ new Set();
-  layersIn(root, canvases);
-  viewsIn(root, canvases);
-  controlsIn(root, canvases);
-  popupsIn(root, canvases);
-  for (const c of canvases) syncCanvas(c);
-  for (const s of slides3) syncSlide(s);
-  const accordions2 = /* @__PURE__ */ new Set();
-  accordionsIn(root, accordions2);
-  for (const a of accordions2) syncAccordion(a);
-  const searches2 = /* @__PURE__ */ new Set();
-  searchesIn(root, searches2);
-  for (const s of searches2) syncSearch(s);
-  const toasters = /* @__PURE__ */ new Set();
-  toastersIn(root, toasters);
-  for (const t of toasters) syncToaster(t);
-  const reels = /* @__PURE__ */ new Set();
-  dateReelsIn(root, reels);
-  for (const d of reels) syncDateReel(d);
-  const carousels2 = /* @__PURE__ */ new Set();
-  carouselsIn(root, carousels2);
-  for (const c of carousels2) syncCarousel(c);
-  const counters = /* @__PURE__ */ new Set();
-  countersIn(root, counters);
-  for (const c of counters) syncCounter(c);
-  const pulls2 = /* @__PURE__ */ new Set();
-  pullsIn(root, pulls2);
-  for (const p of pulls2) syncPull(p);
-  const pickers2 = /* @__PURE__ */ new Set();
-  const previews = /* @__PURE__ */ new Set();
-  filesIn(root, pickers2, previews);
-  for (const p of pickers2) syncFiles(p);
-  for (const i of previews) syncPreview(i);
-  new MutationObserver((records) => {
+  watch(document);
+}
+var shadowScans = /* @__PURE__ */ new WeakMap();
+var shadowStyles;
+function observe(root) {
+  if (typeof ShadowRoot === "undefined" || !(root instanceof ShadowRoot) || shadowScans.has(root.host)) return;
+  startGlass();
+  if (!shadowStyles) {
+    shadowStyles = new CSSStyleSheet();
+    shadowStyles.replaceSync(KIT_CSS);
+  }
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, shadowStyles];
+  watch(root);
+}
+function watch(tree) {
+  cancelOnCommandPeriod(tree);
+  listenInputs(tree);
+  listenDialogs(tree);
+  listenFiles(tree);
+  listenGroups(tree);
+  listenAccordions(tree);
+  const scan = () => {
+    const children = [...tree.children];
+    sync4([{ type: "childList", target: tree, addedNodes: tree.isConnected ? children : [], removedNodes: tree.isConnected ? [] : children }]);
+  };
+  if (tree instanceof ShadowRoot) {
+    shadowScans.set(tree.host, scan);
+    tree.host.setAttribute("data-gleass-root", "");
+  }
+  function sync4(records) {
+    const nested = /* @__PURE__ */ new Set();
     swapMutations(records);
     const reveals = /* @__PURE__ */ new Set();
-    const canvases2 = /* @__PURE__ */ new Set();
+    const canvases = /* @__PURE__ */ new Set();
     const fits = /* @__PURE__ */ new Set();
-    const hosts2 = /* @__PURE__ */ new Set();
-    const errors2 = /* @__PURE__ */ new Set();
-    const slides4 = /* @__PURE__ */ new Set();
-    const accordions3 = /* @__PURE__ */ new Set();
-    const searches3 = /* @__PURE__ */ new Set();
-    const toasters2 = /* @__PURE__ */ new Set();
-    const reels2 = /* @__PURE__ */ new Set();
-    const carousels3 = /* @__PURE__ */ new Set();
-    const counters2 = /* @__PURE__ */ new Set();
-    const pulls3 = /* @__PURE__ */ new Set();
-    const pickers3 = /* @__PURE__ */ new Set();
-    const previews2 = /* @__PURE__ */ new Set();
+    const hosts = /* @__PURE__ */ new Set();
+    const errors = /* @__PURE__ */ new Set();
+    const slides3 = /* @__PURE__ */ new Set();
+    const accordions2 = /* @__PURE__ */ new Set();
+    const searches2 = /* @__PURE__ */ new Set();
+    const toasters = /* @__PURE__ */ new Set();
+    const reels = /* @__PURE__ */ new Set();
+    const carousels2 = /* @__PURE__ */ new Set();
+    const counters = /* @__PURE__ */ new Set();
+    const pulls2 = /* @__PURE__ */ new Set();
+    const pickers2 = /* @__PURE__ */ new Set();
+    const previews = /* @__PURE__ */ new Set();
     for (const r of records) {
       if (r.type === "attributes") {
-        if (r.target instanceof HTMLCanvasElement) canvases2.add(r.target);
+        if (r.target instanceof HTMLCanvasElement) canvases.add(r.target);
         else if (r.target instanceof HTMLElement) {
           reveals.add(r.target);
           wakeControl(r.target);
@@ -15388,54 +15356,69 @@ function startGlass() {
           wakeSlide(r.target);
           wakePopup(r.target);
           wakeAccordion(r.target);
-          searchAround(r.target, searches3);
-          toasterAround(r.target, toasters2);
-          dateReelAround(r.target, reels2);
-          carouselAround(r.target, carousels3);
-          counterChanged(r.target, counters2);
-          pullAround(r.target, pulls3);
+          searchAround(r.target, searches2);
+          toasterAround(r.target, toasters);
+          dateReelAround(r.target, reels);
+          carouselAround(r.target, carousels2);
+          counterChanged(r.target, counters);
+          pullAround(r.target, pulls2);
         }
         continue;
       }
       for (const n of [...r.addedNodes, ...r.removedNodes]) {
+        if (shadowStyles && n instanceof Element) {
+          const own = shadowScans.get(n);
+          if (own) nested.add(own);
+          for (const host of n.querySelectorAll("[data-gleass-root]")) {
+            const scanChild = shadowScans.get(host);
+            if (scanChild) nested.add(scanChild);
+          }
+        }
+        if (r.target === tree) {
+          slidesIn(n, slides3);
+          fitsIn(n, fits);
+        }
         revealsIn(n, reveals);
-        layersIn(n, canvases2);
-        viewsIn(n, canvases2);
-        controlsIn(n, canvases2);
-        popupsIn(n, canvases2);
-        accordionsIn(n, accordions3);
-        searchesIn(n, searches3);
-        toastersIn(n, toasters2);
-        dateReelsIn(n, reels2);
-        carouselsIn(n, carousels3);
-        countersIn(n, counters2);
-        pullsIn(n, pulls3);
-        filesIn(n, pickers3, previews2);
+        layersIn(n, canvases);
+        viewsIn(n, canvases);
+        controlsIn(n, canvases);
+        popupsIn(n, canvases);
+        accordionsIn(n, accordions2);
+        searchesIn(n, searches2);
+        toastersIn(n, toasters);
+        dateReelsIn(n, reels);
+        carouselsIn(n, carousels2);
+        countersIn(n, counters);
+        pullsIn(n, pulls2);
+        filesIn(n, pickers2, previews);
       }
-      searchAround(r.target, searches3);
-      toasterAround(r.target, toasters2);
-      dateReelAround(r.target, reels2);
-      counterShown(r.target, counters2);
-      for (const n of r.addedNodes) inputsIn(n, hosts2, errors2);
-      slidesIn(r.target, slides4);
+      searchAround(r.target, searches2);
+      toasterAround(r.target, toasters);
+      dateReelAround(r.target, reels);
+      counterShown(r.target, counters);
+      for (const n of r.addedNodes) inputsIn(n, hosts, errors);
+      slidesIn(r.target, slides3);
       if (r.addedNodes.length) fitsIn(r.target, fits);
     }
     for (const r of reveals) syncReveal(r);
     for (const f of fits) syncFit(f);
-    for (const h of hosts2) syncInput(h);
-    for (const e of errors2) syncError(e);
-    for (const c of canvases2) syncCanvas(c);
-    for (const s of slides4) syncSlide(s);
-    for (const a of accordions3) syncAccordion(a);
-    for (const s of searches3) syncSearch(s);
-    for (const t of toasters2) syncToaster(t);
-    for (const d of reels2) syncDateReel(d);
-    for (const c of carousels3) syncCarousel(c);
-    for (const c of counters2) syncCounter(c);
-    for (const p of pulls3) syncPull(p);
-    for (const p of pickers3) syncFiles(p);
-    for (const i of previews2) syncPreview(i);
-  }).observe(root, {
+    for (const h of hosts) syncInput(h);
+    for (const e of errors) syncError(e);
+    for (const c of canvases) syncCanvas(c);
+    for (const s of slides3) syncSlide(s);
+    for (const a of accordions2) syncAccordion(a);
+    for (const s of searches2) syncSearch(s);
+    for (const t of toasters) syncToaster(t);
+    for (const d of reels) syncDateReel(d);
+    for (const c of carousels2) syncCarousel(c);
+    for (const c of counters) syncCounter(c);
+    for (const p of pulls2) syncPull(p);
+    for (const p of pickers2) syncFiles(p);
+    for (const i of previews) syncPreview(i);
+    for (const scanChild of nested) scanChild();
+  }
+  scan();
+  new MutationObserver(sync4).observe(tree === document ? document.documentElement : tree, {
     childList: true,
     subtree: true,
     attributes: true,
@@ -15458,6 +15441,7 @@ export {
   landSweep,
   letGoSweep,
   lightGlass,
+  observe,
   setGlassTempo,
   startGlass,
   useToaster,

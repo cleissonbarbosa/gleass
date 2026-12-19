@@ -290,13 +290,9 @@ function told(error: HTMLElement, s: Pills) {
 
 // ── listeners ──────────────────────────────────────────────────────────────────────────────────
 
-let listening = false
-
 /** The page's own listeners, once: the clear buttons and `invalid` (which does not bubble). */
-export function listenInputs() {
-  if (listening || typeof document === 'undefined') return
-  listening = true
-  document.addEventListener('click', (event) => {
+export function listenInputs(tree: Document | ShadowRoot) {
+  tree.addEventListener('click', (event) => {
     const button = (event.target as Element | null)?.closest?.(`${HOST} > button[data-glass-drop]`)
     const host = button?.parentElement
     if (!host || !host.hasAttribute('data-glass-out')) return
@@ -305,7 +301,7 @@ export function listenInputs() {
     field?.api?.clear({ reason: 'clear-press', event })
     field?.api?.focus()
   })
-  document.addEventListener(
+  tree.addEventListener(
     'invalid',
     (event) => {
       const control = event.target
