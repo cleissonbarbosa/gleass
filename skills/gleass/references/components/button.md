@@ -273,4 +273,5 @@ pub fn view_as(
 
 The glass on your own element instead of a `<button>` (a link):
 `view_as(button, html.a, [attribute.href("/docs")], [html.text("Docs")])`.
-It has no UI SDK behaviour: it is your element, with the glass on it.
+It has no UI SDK behaviour. When disabled, the element leaves the tab
+order, ignores clicks and has no `href`. A link keeps its accessible role.

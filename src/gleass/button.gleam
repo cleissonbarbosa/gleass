@@ -156,21 +156,44 @@ pub fn view(
 
 /// The glass on your own element instead of a `<button>` (a link):
 /// `view_as(button, html.a, [attribute.href("/docs")], [html.text("Docs")])`.
-/// It has no UI SDK behaviour: it is your element, with the glass on it.
+/// It has no UI SDK behaviour. When disabled, the element leaves the tab
+/// order, ignores clicks and has no `href`. A link keeps its accessible role.
 pub fn view_as(
   button: Button(msg),
   render: fn(List(Attribute(msg)), List(Element(msg))) -> Element(msg),
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
-  let press = case button.on_press {
-    Some(msg) -> [event.on_click(msg)]
-    None -> []
+  let attributes = case button.disabled, button.on_press {
+    True, _ -> disabled_attributes(attributes)
+    False, Some(msg) -> list.append(attributes, [event.on_click(msg)])
+    False, None -> attributes
   }
-  render(
-    list.append(host(button, attributes), press),
-    content(button, children),
-  )
+  render(host(button, attributes), content(button, children))
+}
+
+// Only form controls honour `disabled`. An anchor needs to lose its destination
+// as well, including for middle clicks and the context menu.
+fn disabled_attributes(
+  attributes: List(Attribute(msg)),
+) -> List(Attribute(msg)) {
+  let link = list.any(attributes, fn(attr) { attr.name == "href" })
+  let role = list.any(attributes, fn(attr) { attr.name == "role" })
+  [
+    attribute.disabled(True),
+    attribute.aria_disabled(True),
+    attribute.tabindex(-1),
+    case link && !role {
+      True -> attribute.role("link")
+      False -> attribute.none()
+    },
+    ..list.filter(attributes, fn(attr) {
+      case attr.name {
+        "href" | "click" | "tabindex" | "disabled" | "aria-disabled" -> False
+        _ -> True
+      }
+    })
+  ]
 }
 
 fn host(
