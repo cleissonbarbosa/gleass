@@ -338,8 +338,8 @@ required reviewers, so that each release waits for your approval.
 
 ## Licence
 
-gleass is licensed under the GNU GPL v3 (`LICENSE`). It includes:
+gleass is licensed under GPL-3.0-only (see `LICENSE`). The package includes two MIT-licensed works.
 
-- the liquid-glass engine and effects, © Bilal Abdullah Gürşen, MIT
-  (`vendor/liquid-glass/LICENSE`), bundled into `src/gleass/glass_core.mjs`;
+- The liquid-glass engine and effects, © Bilal Abdullah Gürşen. The MIT
+  notice is at the end of `src/gleass/glass_core.mjs` in the Hex package.
 - Tailwind CSS's preflight, © Tailwind Labs, MIT, in `priv/static/gleass.css`.

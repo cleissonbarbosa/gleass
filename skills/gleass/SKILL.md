@@ -7,6 +7,8 @@ description: Builds liquid glass UI in a Gleam and Lustre web app with gleass (t
 
 gleass is liquid glass for [Lustre](https://hexdocs.pm/lustre/): glass that bends and frosts the page behind it, swells under the pointer and stretches like gel. One WebGL2 engine draws it; what each component does (focus, keys, ARIA, popups) comes from UI SDK's web components. This skill sets gleass up in a Lustre app, picks the module for a need and writes the code the way the package means it to be used.
 
+gleass is licensed under [GPL-3.0-only](https://spdx.org/licenses/GPL-3.0-only.html). If you distribute a frontend that combines your app and gleass into one program, license that program under GPLv3 and make its corresponding source available to recipients. See sections 5 and 6 of the licence.
+
 Every page of the documentation is beside this file. Read a module's page before writing its code:
 
 - `references/components/<page>.md`: one module's documentation, its examples (the code the site runs) and its whole API, every type and function with its signature. The page is the module's name with `-` for `_` (`action-button.md` for `gleass/action_button`); `setup.md` is the `gleass` module itself.

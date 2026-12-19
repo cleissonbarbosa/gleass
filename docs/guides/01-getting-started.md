@@ -9,6 +9,11 @@ gleass runs in the browser only, on Gleam's JavaScript target, through a
 bundler that resolves npm packages, such as [Vite](https://vite.dev) with
 [vite-gleam](https://www.npmjs.com/package/vite-gleam).
 
+gleass is licensed under [GPL-3.0-only](https://spdx.org/licenses/GPL-3.0-only.html).
+If you distribute a frontend that combines your app and gleass into one program,
+license that program under GPLv3 and make its corresponding source available to
+recipients. See sections 5 and 6 of the licence.
+
 ## Install
 
 ```sh

@@ -541,7 +541,9 @@ const SUMMARY =
   'components made of glass that bends and frosts the page behind it, drawn by one WebGL2 ' +
   'engine. It is a port of the liquid-glass React kit; what the components do (focus, keys, ' +
   "ARIA, popups) comes from UI SDK's web components. Every component is a builder: `new`, " +
-  'then what you need, then `view`.'
+  'then what you need, then `view`. ' +
+  'gleass is GPL-3.0-only. If you distribute your frontend with gleass as one program, ' +
+  'license the combined program under GPLv3 and make its corresponding source available to recipients.'
 
 /** The rules every agent gets first, in llms.txt and llms-full.txt (skills/gleass/SKILL.md says the same). */
 const RULES = `## Rules for AI agents
