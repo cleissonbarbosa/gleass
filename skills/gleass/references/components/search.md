@@ -171,8 +171,8 @@ pub fn item_pending(item: Item(msg), pending: Bool) -> Item(msg)
 Whether the action for this result is running. Pass the flag from your
 model on every render, starting with `False`. Set it to `True` in
 response to `on_action` and back to `False` when the work ends. While
-pending the result stays visible and ignores further presses. Use
-`pending` on a layer while fetching its results.
+pending the result ignores further presses, even if a query filters it
+out and brings it back. Use `pending` on a layer while fetching its results.
 
 #### `layer`
 

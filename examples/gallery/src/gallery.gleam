@@ -413,6 +413,15 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
             |> toast.action("Desfazer", UserUndid)
             |> toast.show,
         )
+        toast.Success -> #(
+          model,
+          toast.new("Sincronização concluída")
+            |> toast.kind(toast.Success)
+            |> toast.id("sync")
+            |> toast.action_link("Ver detalhes", "#toast-status")
+            |> toast.persistent
+            |> toast.show,
+        )
         toast.Warning -> #(
           model,
           toast.new("Sincronização pausada")

@@ -97,7 +97,7 @@ function partsOf(root: HTMLElement): Parts | null {
   return host && clip && body && row && room && ghost ? { host, clip, body, row, room, ghost } : null
 }
 
-function bind(root: HTMLElement) {
+function bind(root: HTMLElement & { glassPendingItems?: string[] }) {
   const parts = partsOf(root)
   if (!parts) return
   const { host, body } = parts
@@ -168,7 +168,10 @@ function bind(root: HTMLElement) {
     const items = root.querySelectorAll('ui-command-item[data-glass-work]')
     for (const item of items) {
       if (item.closest('ui-command') === root && item.getAttribute('value') === detail.value) {
-        detail.waitUntil(workOf(item))
+        // A change of query can unmount and recreate this item while the same
+        // action is running. Follow the model's keys on the command instead.
+        const key = detail.value
+        detail.waitUntil(workOf(root, () => root.glassPendingItems?.includes(key) ? 'running' : 'idle'))
         break
       }
     }

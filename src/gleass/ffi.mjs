@@ -72,22 +72,22 @@ export function show_toast(kind, title, description, id, duration, action, on_ac
   else if (action !== "" && extra.wait_for_update && id !== "") {
     options.action = { label: action, dismiss: false, onAction: () => untilToastChanges(id, on_action) }
   } else if (action !== "") options.action = { label: action, onAction: () => void on_action() }
-  // UI SDK merges options on update. Drop the previous action when the work ends.
-  else if (id && !extra.update_only && toast.toasts().find(item => item.id === id)?.action?.dismiss === false) {
-    options.action = undefined
-  }
+  // A show with the same id also replaces the previous action.
+  else if (id) options.action = undefined
   if (cancel !== "") options.cancel = { label: cancel, onCancel: () => void on_cancel() }
   if (extra.priority !== "") options.priority = extra.priority
   // Read by the toaster's renderToast (js/toast.ts): markup, and the icon.
   options.data = { glass: { title: extra.title, description: extra.description, icon: extra.icon } }
   if (extra.update_only) {
     if (!id) return ""
-    // Clear any previous text and callbacks that the replacement leaves out.
+    // UI SDK merges same-kind updates. Restore its defaults when the new
+    // toast omits a lifetime or priority, including after a persistent toast.
     const next = {
       title,
       type: kind === "plain" ? "default" : kind,
+      duration: kind === "loading" ? Infinity : 5000,
+      priority: kind === "error" ? "assertive" : "polite",
       description: undefined,
-      action: undefined,
       cancel: undefined,
       ...options,
     }

@@ -492,7 +492,8 @@ Shows the toast on the page's toasters.
 pub fn update(toast: Toast(msg), id: String) -> Effect(msg)
 ```
 
-Replace an existing toast by id. If it was dismissed while its work ran,
+Replace an existing toast by id. The new toast brings its own actions,
+duration and priority. If the old one was dismissed while its work ran,
 it stays dismissed. An empty id does nothing.
 
 #### `dismiss`

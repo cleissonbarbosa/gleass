@@ -130,20 +130,26 @@ function renderToast(item: ToastItem, el: HTMLElement) {
   else el.setAttribute('data-glass-toast-icon', icon === '' ? 'none' : 'own')
   const slot = el.querySelector('[data-glass-toast-own-icon]')
   if (slot && icon !== 'kind' && icon !== '') slot.replaceChildren(markup(icon))
-  const href = item.action?.href
   const action = el.querySelector('ui-toast-action')
-  if (href && action) {
-    let link = action.querySelector<HTMLAnchorElement>(':scope > a')
-    if (!link) {
-      const button = action.querySelector(':scope > button')
-      link = document.createElement('a')
-      for (const { name, value } of button?.attributes ?? []) if (name !== 'type') link.setAttribute(name, value)
-      ;(button ?? action.firstChild)?.replaceWith(link)
-      if (!link.parentNode) action.append(link)
-    }
-    link.href = href
-    link.textContent = item.action?.label ?? ''
+  if (!action) return
+  // UI SDK reuses the toast by id. Once we have switched its button to a
+  // link, the SDK treats that link's text as authored content. Keep the
+  // label and visibility in sync even when going back to a button.
+  const { href, label } = item.action ?? {}
+  const tag = href ? 'a' : 'button'
+  let target = action.querySelector<HTMLElement>(':scope > :is(a, button)')
+  if (!target || target.localName !== tag) {
+    const next = document.createElement(tag)
+    // Copy only the template's presentation, never pending state or a URL.
+    next.className = target?.className ?? ''
+    next.setAttribute('data-glass-pick', '')
+    if (!href) next.setAttribute('type', 'button')
+    action.replaceChildren(next)
+    target = next
   }
+  action.toggleAttribute('hidden', label == null)
+  if (href) target.setAttribute('href', href)
+  if (target.textContent !== (label ?? '')) target.textContent = label ?? ''
 }
 
 /** The markup gleass/toast wrote with Lustre's `element.to_string`, as nodes. */
