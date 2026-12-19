@@ -30,64 +30,7 @@ env:
 
 jobs:
   check:
-    name: Check
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: The tag names gleam.toml's version
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' gleam.toml)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME but gleam.toml's version is $version"
-            exit 1
-          fi
-
-      # The package is JavaScript only: Gleam needs no Erlang here.
-      - uses: erlef/setup-beam@v1
-        with:
-          otp-version: false
-          gleam-version: ${{ env.GLEAM_VERSION }}
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-
-      - run: npm ci
-
-      - name: TypeScript, formatting and unit tests
-        run: npm run check
-
-      - name: Build the core, the CSS and the gallery
-        run: npm run build
-
-      # A vendor/ that misses a patch is patched here, and so fails the next step.
-      - name: Patch vendor/, and port the effects from it again
-        run: |
-          python3 -I scripts/patch-vendor.py
-          for script in scripts/port-glass-*.py; do python3 -I "$script"; done
-
-      - name: The generated files are the committed ones
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --short
-            git diff --stat
-            echo "::error::Building changed committed files: run npm run patch:vendor, the port:* scripts and npm run build, and commit the result"
-            exit 1
-          fi
-
-      # In the Chrome the runner comes with (see playwright.config.ts).
-      - name: End-to-end tests
-        run: npm run e2e
-
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-traces
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: ignore
+    uses: ./.github/workflows/ci.yml
 
   publish:
     name: Publish
