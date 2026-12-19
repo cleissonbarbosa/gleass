@@ -18,7 +18,7 @@ test("server calls do not start a sweep or touch the shared toast queue", (t) =>
   assert.equal(dismiss.mock.callCount(), 0)
 })
 
-test("missing registration and version drift each warn once in the browser", (t) => {
+test("missing registration and version drift each warn once in the browser", async (t) => {
   const warnings = []
   t.mock.method(console, "warn", message => warnings.push(message))
   check_setup()
@@ -27,9 +27,21 @@ test("missing registration and version drift each warn once in the browser", (t)
   t.after(() => { delete globalThis.document })
   check_setup()
   check_setup()
+  await Promise.resolve()
   registered_with("0.1.0-beta.13", "0.1.0-beta.14")
   registered_with("0.1.0-beta.13", "0.1.0-beta.14")
   assert.equal(warnings.length, 2)
   assert.match(warnings[0], /gleass\.register/)
   assert.match(warnings[1], /core 0\.1\.0-beta\.14/)
+})
+
+test("a view constructed immediately before registration stays quiet", async (t) => {
+  const client = await import("../src/gleass/setup.mjs?early")
+  const warn = t.mock.method(console, "warn", () => {})
+  globalThis.document = {}
+  t.after(() => { delete globalThis.document })
+  client.check_setup()
+  client.registered_with("0.1.0-beta.13", "0.1.0-beta.13")
+  await Promise.resolve()
+  assert.equal(warn.mock.callCount(), 0)
 })

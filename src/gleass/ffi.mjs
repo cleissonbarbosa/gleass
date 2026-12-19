@@ -30,11 +30,10 @@ import core from "@ui-sdk/core/package.json" with { type: "json" }
 import { registered_with } from "./setup.mjs"
 
 export function register() {
-  if (typeof document === "undefined") return
-  registered_with(web.version, core.version)
   // The toasters on the page show the queue `toast()` adds to: hand it to the glass.
   useToaster(toast)
   startGlass()
+  registered_with(web.version, core.version)
 }
 
 /** The page's tempo: "default" or "quick". */

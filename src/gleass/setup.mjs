@@ -6,7 +6,10 @@ let warned = false
 export function check_setup() {
   if (registered || warned || typeof document === "undefined") return
   warned = true
-  console.warn("[gleass] Call gleass.register() before lustre.start. Without it, glass, slide confirmation and clear buttons won't work.")
+  // Allow an app to construct its initial view before registering in this turn.
+  queueMicrotask(() => {
+    if (!registered) console.warn("[gleass] Call gleass.register() before lustre.start. Without it, glass, slide confirmation and clear buttons won't work.")
+  })
 }
 
 const expected = "0.1.0-beta.13"
