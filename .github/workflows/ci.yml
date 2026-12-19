@@ -1,48 +1,12 @@
-# Runs the gallery's end-to-end tests (e2e/gallery.spec.ts) on every pull
-# request and on main, as publish.yml's Check does before a release: a test
-# that fails on CI shows up here, before a version tag is pushed.
-#
-# The gallery is built from the package itself (src/, js/, vendor/, css/), so
-# a change to any of them runs it.
+# Check the same package on pull requests, main and release tags.
 name: CI
 
 on:
   push:
     branches: [main]
-    paths:
-      - "src/**"
-      - "js/**"
-      - "vendor/**"
-      - "css/**"
-      - "priv/**"
-      - "examples/gallery/**"
-      - "e2e/**"
-      - "playwright.config.ts"
-      - "scripts/build-css.mjs"
-      - "tsconfig.json"
-      - "gleam.toml"
-      - "manifest.toml"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/ci.yml"
   pull_request:
-    paths:
-      - "src/**"
-      - "js/**"
-      - "vendor/**"
-      - "css/**"
-      - "priv/**"
-      - "examples/gallery/**"
-      - "e2e/**"
-      - "playwright.config.ts"
-      - "scripts/build-css.mjs"
-      - "tsconfig.json"
-      - "gleam.toml"
-      - "manifest.toml"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/ci.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -57,13 +21,22 @@ env:
   NODE_VERSION: "22"
 
 jobs:
-  gallery:
-    name: Gallery end-to-end tests
+  check:
+    name: Check
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
-      # JavaScript only: Gleam needs no Erlang here.
+      - name: The tag names gleam.toml's version
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' gleam.toml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but gleam.toml's version is $version"
+            exit 1
+          fi
+
+      # The package is JavaScript only: Gleam needs no Erlang here.
       - uses: erlef/setup-beam@v1
         with:
           otp-version: false
@@ -76,11 +49,31 @@ jobs:
 
       - run: npm ci
 
+      - name: TypeScript, formatting and unit tests
+        run: npm run check
+
+      - name: Check the vendored kit against the pinned commit
+        run: bash scripts/check-vendor.sh
+
+      # A vendor/ that misses a patch is patched here, and so fails the next step.
+      - name: Patch vendor/, and port the effects from it again
+        run: |
+          python3 -I scripts/patch-vendor.py
+          for script in scripts/port-glass-*.py; do python3 -I "$script"; done
+
       - name: Build the core, the CSS and the gallery
         run: npm run build
 
-      # In the Chrome the runner comes with, drawing WebGL2 on the CPU: GitHub
-      # sets CI, which playwright.config.ts reads.
+      - name: The generated files are the committed ones
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff --stat
+            echo "::error::Building changed committed files: run npm run patch:vendor, the port:* scripts and npm run build, and commit the result"
+            exit 1
+          fi
+
+      # In the Chrome the runner comes with (see playwright.config.ts).
       - name: End-to-end tests
         run: npm run e2e
 
