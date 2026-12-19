@@ -1,6 +1,6 @@
 """Ports vendor/liquid-glass/glass-layer.tsx to js/glass-layer.ts without React.
 
-The glass itself (the body of GlassLayer's one big effect, the constants, GLASS_CSS,
+The glass itself (the body of GlassLayer's one big effect, the constants,
 whenSettled, followGlass) is copied line for line. Only what React did is replaced:
 refs become fields of a mutable `opts` object, the effect becomes `attachLayer`, its
 cleanup becomes `handle.detach`. Every replacement must match the expected number of
@@ -47,9 +47,14 @@ def dedent(text: str, by: int) -> str:
 
 # Types, sizes, whenSettled and the growth steps: from `export type GlassMaterial` to GROW_WIDE.
 head = block("export type GlassMaterial", "const GROW_WIDE")
-# GLASS_CSS, as it is: from its first line to the line that closes the template string.
+# GLASS_CSS: from its first line to the line that closes the template string.
 css_start = find("export const GLASS_CSS")
-css = lines[css_start : find("`", css_start + 1) + 1]
+css = "\n".join(lines[css_start : find("`", css_start + 1) + 1])
+# The kit is inserted first. An anonymous layer keeps its default position
+# below utilities without declaring an application's named layers for it.
+css = replace(css, "@layer components{", "@layer{", 1)
+# Tailwind rings, including focus indicators, share the box-shadow property.
+css = replace(css, "box-shadow:none!important;", "", 1)
 # followGlass, as it is.
 follow = block("/** The roots whose glass is being followed. */", "/** Injects GLASS_CSS once")[:-1]
 
@@ -111,7 +116,7 @@ import {{
 
 {NL.join(head)}
 
-{NL.join(css)}
+{css}
 
 {NL.join(follow)}
 
