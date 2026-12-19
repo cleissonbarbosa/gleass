@@ -18,6 +18,21 @@ test('a Lustre component draws its first and later controls and handles its own 
   await expect(input).toBeFocused()
   await button.click()
   await expect(field).toHaveCount(0)
+  await button.evaluate(el => el.classList.add('absolute'))
+  await expect(button).toHaveCSS('position', 'absolute')
+})
+
+test('a pill in a shadow root moves focus into its card and back on Escape', async ({ page }) => {
+  await page.goto('/')
+  const component = page.locator('gallery-shadow')
+  const trigger = component.locator('ui-accordion-trigger button')
+  const panel = component.locator('ui-accordion-panel')
+  await trigger.press('Enter')
+  await expect(panel).toBeFocused()
+  await expect(trigger).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('removing and reconnecting the component releases and reattaches its glass', async ({ page }) => {

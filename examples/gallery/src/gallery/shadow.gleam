@@ -1,5 +1,6 @@
 // A component with its own model, shadow tree and glass.
 import gleass
+import gleass/accordion
 import gleass/button
 import gleass/input
 import lustre
@@ -22,6 +23,7 @@ pub fn register() -> Nil {
 }
 
 fn view(shown: Bool) -> Element(Nil) {
+  let pills = accordion.new()
   html.div([attribute.class("flex flex-wrap items-center gap-4")], [
     button.new()
       |> button.on_press(Nil)
@@ -38,5 +40,12 @@ fn view(shown: Bool) -> Element(Nil) {
         |> input.view([attribute.aria_label("Nome")])
       False -> element.none()
     },
+    accordion.view(pills, [
+      accordion.pills("", [
+        accordion.item(pills, "help", [html.text("Ajuda")], [
+          html.text("Pressione Esc para fechar."),
+        ]),
+      ]),
+    ]),
   ])
 }

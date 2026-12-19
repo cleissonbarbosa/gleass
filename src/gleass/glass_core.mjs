@@ -5159,7 +5159,7 @@ function bindPills(root, report, quick) {
     }
     follow(all(PILLS), own, placed);
     if (moving) frames.run();
-    const active = document.activeElement;
+    const active = root.getRootNode().activeElement;
     if (!(active instanceof HTMLElement) || !root.contains(active)) return;
     const onLabel = !!active.closest("[data-glass-accordion-heading]");
     if (opened && onLabel) part2(opened, "panel")?.focus({ preventScroll: true });
@@ -9645,7 +9645,7 @@ function createMorph(matchWidth, opening, from) {
     };
     const onKey = (ev) => {
       if (ev.key !== "Enter" && ev.key !== " ") return;
-      const item = document.activeElement?.closest(PICKS) ?? el.querySelector(`${ITEMS}[data-highlighted]`);
+      const item = el.getRootNode().activeElement?.closest(PICKS) ?? el.querySelector(`${ITEMS}[data-highlighted]`);
       if (!chosen(item) || !el.contains(item)) return;
       const r = item.getBoundingClientRect();
       light(r.left + r.width / 2, r.top + r.height / 2, 1, true);
@@ -15309,7 +15309,7 @@ function observe(root) {
     shadowStyles = new CSSStyleSheet();
     shadowStyles.replaceSync(KIT_CSS);
   }
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, shadowStyles];
+  if (!root.adoptedStyleSheets.includes(shadowStyles)) root.adoptedStyleSheets.unshift(shadowStyles);
   watch(root);
 }
 function watch(tree) {

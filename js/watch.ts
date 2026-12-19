@@ -98,7 +98,8 @@ export function observe(root: ShadowRoot) {
     shadowStyles = new CSSStyleSheet()
     shadowStyles.replaceSync(KIT_CSS)
   }
-  root.adoptedStyleSheets = [...root.adoptedStyleSheets, shadowStyles]
+  // As in the document, keep the default host position below the app's utility layers.
+  if (!root.adoptedStyleSheets.includes(shadowStyles)) root.adoptedStyleSheets.unshift(shadowStyles)
   watch(root)
 }
 
