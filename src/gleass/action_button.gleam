@@ -9,7 +9,10 @@
 ////                                  the glass swells, stretching the label
 //// ```
 ////
-//// The action is yours: the button sends `on_press` from `Idle`, your update
+//// Use `phase` to track `Ready`, `Running`, `Succeeded` and `Failed` in a single
+//// model field. A failed action shows `error_label` and can be retried.
+////
+//// With the original `state` API the button sends `on_press` from `Idle`, your update
 //// sets `Pending` and runs it, then `Success`, or `Idle` with `failed` when it
 //// fails (`error_label` takes the label's place until the next press). Set
 //// `Idle` again to split the droplet off ("Start over"), on a timer of yours
@@ -53,6 +56,16 @@ import lustre/element/html
 import lustre/element/svg
 import lustre/event
 
+/// All four phases of an action. Use this with `phase` to include failure
+/// in the model without a separate flag.
+pub type Phase {
+  Ready
+  Running
+  Succeeded
+  Failed
+}
+
+/// The original three states. Use `Phase` when you need to show failure.
 pub type State {
   Idle
   Pending
@@ -71,8 +84,7 @@ pub type Size {
 pub opaque type ActionButton(msg) {
   ActionButton(
     label: String,
-    state: State,
-    failed: Bool,
+    phase: Phase,
     on_press: Option(msg),
     pending_label: Option(String),
     success_label: Option(String),
@@ -90,8 +102,7 @@ pub opaque type ActionButton(msg) {
 pub fn new(label: String) -> ActionButton(msg) {
   ActionButton(
     label:,
-    state: Idle,
-    failed: False,
+    phase: Ready,
     on_press: None,
     pending_label: None,
     success_label: None,
@@ -105,15 +116,30 @@ pub fn new(label: String) -> ActionButton(msg) {
   )
 }
 
-/// Where the action is, from your model.
+/// Render the phase from your model. Both `Ready` and `Failed` accept a press.
+pub fn phase(button: ActionButton(msg), phase: Phase) -> ActionButton(msg) {
+  ActionButton(..button, phase:)
+}
+
+/// The three-state form of `phase`. For a retry, combine `state(Idle)` with
+/// `failed(True)` or use `phase(Failed)` on its own.
 pub fn state(button: ActionButton(msg), state: State) -> ActionButton(msg) {
-  ActionButton(..button, state:)
+  phase(button, case state {
+    Idle if button.phase == Failed -> Failed
+    Idle -> Ready
+    Pending -> Running
+    Success -> Succeeded
+  })
 }
 
 /// The last action failed: the idle label gives way to `error_label` until
 /// the next press.
 pub fn failed(button: ActionButton(msg), failed: Bool) -> ActionButton(msg) {
-  ActionButton(..button, failed:)
+  case button.phase, failed {
+    Ready, True -> phase(button, Failed)
+    Failed, False -> phase(button, Ready)
+    _, _ -> button
+  }
 }
 
 /// The message sent when it is pressed while idle.
@@ -189,24 +215,35 @@ pub fn view(
   attributes: List(Attribute(msg)),
 ) -> Element(msg) {
   let s = sizes(button.size)
-  let label = case button.state, button.failed {
-    Pending, _ -> option.unwrap(button.pending_label, button.label)
-    Success, _ -> option.unwrap(button.success_label, button.label)
-    Idle, True -> option.unwrap(button.error_label, button.label)
-    Idle, False -> button.label
+  let label = case button.phase {
+    Running -> option.unwrap(button.pending_label, button.label)
+    Succeeded -> option.unwrap(button.success_label, button.label)
+    Failed -> option.unwrap(button.error_label, button.label)
+    Ready -> button.label
   }
-  let key = state_name(button.state, button.failed)
+  let key = case button.phase {
+    Ready -> "idle"
+    Running -> "pending"
+    Succeeded -> "success"
+    Failed -> "failed"
+  }
+  // The two phases that can be pressed share the same idle glass.
+  let state = case button.phase {
+    Ready | Failed -> Idle
+    Running -> Pending
+    Succeeded -> Success
+  }
   let layer =
     glass.layer()
     |> glass.material(button.material)
-    |> glass.droplet(case button.state {
+    |> glass.droplet(case state {
       Idle -> glass.Apart
       _ -> glass.Merged
     })
     // A success swells the glass once, and it stays swollen until the label
     // and the check are in, and this much longer.
     |> glass.pulse_hold(swollen(label))
-  let layer = case button.state {
+  let layer = case state {
     Success -> glass.pulse(layer, 1)
     _ -> layer
   }
@@ -214,11 +251,11 @@ pub fn view(
     Some(tint) -> glass.tint(layer, tint)
     None -> layer
   }
-  let status = case button.state, button.failed {
-    Pending, _ -> option.unwrap(button.pending_label, "")
-    Success, _ -> option.unwrap(button.success_label, "")
-    Idle, True -> option.unwrap(button.error_label, "")
-    Idle, False -> ""
+  let status = case button.phase {
+    Running -> option.unwrap(button.pending_label, "")
+    Succeeded -> option.unwrap(button.success_label, "")
+    Failed -> option.unwrap(button.error_label, "")
+    Ready -> ""
   }
   html.button(
     list.flatten([
@@ -229,12 +266,12 @@ pub fn view(
         // Always the quick tempo: the label and the check come in over 250 ms
         // on a strong ease-out.
         glass.tempo(glass.Quick),
-        attribute("data-state", case button.state {
+        attribute("data-state", case state {
           Idle -> "idle"
           Pending -> "pending"
           Success -> "success"
         }),
-        attribute("aria-busy", case button.state {
+        attribute("aria-busy", case state {
           Pending -> "true"
           _ -> "false"
         }),
@@ -250,7 +287,7 @@ pub fn view(
           |> string.join(" "),
         ),
       ],
-      case button.state {
+      case state {
         Idle -> []
         _ -> [attribute("aria-disabled", "true")]
       },
@@ -258,7 +295,7 @@ pub fn view(
         True -> [attribute.disabled(True)]
         False -> []
       },
-      case button.on_press, button.state, button.disabled {
+      case button.on_press, state, button.disabled {
         Some(msg), Idle, False -> [event.on_click(msg)]
         _, _, _ -> []
       },
@@ -299,7 +336,7 @@ pub fn view(
             "shrink-0 transition-[width] "
             <> ease
             <> " "
-            <> case button.state {
+            <> case state {
               Idle -> s.spacer
               _ -> "w-0"
             },
@@ -310,7 +347,7 @@ pub fn view(
       // Divider for the plain CSS look; hidden once the glass draws the
       // droplet itself.
       ..list.append(
-        case button.state {
+        case state {
           Idle -> [
             html.span(
               [
@@ -338,14 +375,14 @@ pub fn view(
                 <> ease
                 <> " "
                 <> s.drop
-                <> case button.state {
+                <> case state {
                   Idle -> ""
                   _ -> " [translate:-3px]"
                 },
               ),
             ],
             [
-              glass.swap(key, case button.state {
+              glass.swap(key, case state {
                 Pending -> spinner()
                 Success -> check()
                 Idle -> option.unwrap(button.icon, arrow())
@@ -411,15 +448,6 @@ fn swollen(label: String) -> Float {
   let seconds = float.max(0.25 +. 0.01 *. letters, 0.54) +. 0.6
   // In hundredths: what is written stays short (1.14, not 1.1400000000000001).
   int.to_float(float.round(seconds *. 100.0)) /. 100.0
-}
-
-fn state_name(state: State, failed: Bool) -> String {
-  case state, failed {
-    Idle, False -> "idle"
-    Idle, True -> "failed"
-    Pending, _ -> "pending"
-    Success, _ -> "success"
-  }
 }
 
 // The look before the glass draws (first paint, and the permanent look without

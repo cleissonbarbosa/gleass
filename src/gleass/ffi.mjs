@@ -31,8 +31,8 @@ export function light(selector) {
 }
 
 /**
- * Shows a toast on the page's toaster. Empty strings and a negative duration are left out; a
- * duration of -2 keeps it until it is dismissed. `on_action` and `on_cancel` run when its
+ * Shows a toast on the page's toaster. A null duration leaves the timer to UI SDK.
+ * "forever" keeps it until it is dismissed. `on_action` and `on_cancel` run when its
  * buttons are pressed.
  */
 export function show_toast(kind, title, description, id, duration, action, on_action, cancel, on_cancel, dismissible, extra) {
@@ -40,8 +40,8 @@ export function show_toast(kind, title, description, id, duration, action, on_ac
   const options = { dismissible }
   if (description !== "") options.description = description
   if (id !== "") options.id = id
-  if (duration === -2) options.duration = Infinity
-  else if (duration >= 0) options.duration = duration
+  if (duration === "forever") options.duration = Infinity
+  else if (typeof duration === "number") options.duration = duration
   if (action !== "" && extra.href !== "") options.action = { label: action, href: extra.href }
   else if (action !== "" && extra.wait_for_update && id !== "") {
     options.action = { label: action, dismiss: false, onAction: () => untilToastChanges(id, on_action) }

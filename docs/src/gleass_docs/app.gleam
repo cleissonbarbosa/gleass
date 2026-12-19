@@ -35,8 +35,7 @@ pub type Model {
     volume: Float,
     count: Int,
     deploy: action_button.State,
-    sync: action_button.State,
-    sync_failed: Bool,
+    sync: action_button.Phase,
     email: String,
     taken: Bool,
     sent: String,
@@ -177,8 +176,7 @@ pub fn init(flags: #(Route, Bool)) -> #(Model, Effect(Msg)) {
       volume: 40.0,
       count: 7,
       deploy: action_button.Idle,
-      sync: action_button.Idle,
-      sync_failed: False,
+      sync: action_button.Ready,
       email: "",
       taken: False,
       sent: "nothing yet",
@@ -277,13 +275,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
     UserPressedSync -> #(
-      Model(..model, sync: action_button.Pending, sync_failed: False),
+      Model(..model, sync: action_button.Running),
       later(1200, SyncFailed),
     )
-    SyncFailed -> #(
-      Model(..model, sync: action_button.Idle, sync_failed: True),
-      effect.none(),
-    )
+    SyncFailed -> #(Model(..model, sync: action_button.Failed), effect.none())
     UserTypedEmail(email) -> #(Model(..model, email:), effect.none())
     UserToggledTaken -> #(Model(..model, taken: !model.taken), effect.none())
     UserSubmittedEmail -> #(Model(..model, sent: model.email), effect.none())

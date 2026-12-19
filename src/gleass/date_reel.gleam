@@ -25,10 +25,13 @@
 //// or below the band turns that entry in; the wheel turns it too. The month,
 //// the day, the hour and the minute go round; the year and AM/PM end.
 ////
+//// UI SDK treats a malformed ISO value as empty and ignores invalid bounds
+//// when checking a date. The year reel reads the first four characters of
+//// each bound, so pass a complete ISO date even when setting only the year.
+////
 //// The band is not glass: a flat fill, no engine, no picture of the page.
 
 import gleam/dynamic/decode
-import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -45,6 +48,21 @@ pub type Mode {
   Time
 }
 
+/// The clock used by the hour reel.
+pub type HourCycle {
+  H12
+  H24
+}
+
+/// The spacing of the minute reel, in minutes.
+pub type MinuteStep {
+  Every1
+  Every5
+  Every10
+  Every15
+  Every30
+}
+
 pub opaque type DateReel(msg) {
   DateReel(
     mode: Mode,
@@ -53,10 +71,10 @@ pub opaque type DateReel(msg) {
     on_change: Option(fn(Option(String)) -> msg),
     min: String,
     max: String,
-    hour_cycle: Option(Int),
+    hour_cycle: Option(HourCycle),
     locale: String,
     unavailable: List(Unavailable),
-    minute_step: Int,
+    minute_step: MinuteStep,
     intro: Bool,
     disabled: Bool,
     read_only: Bool,
@@ -81,7 +99,7 @@ pub fn new() -> DateReel(msg) {
     hour_cycle: None,
     locale: "",
     unavailable: [],
-    minute_step: 1,
+    minute_step: Every1,
     intro: True,
     disabled: False,
     read_only: False,
@@ -131,9 +149,18 @@ pub fn max(reel: DateReel(msg), max: String) -> DateReel(msg) {
   DateReel(..reel, max:)
 }
 
-/// A 12 or 24 hour clock. Defaults to the locale's.
+/// Choose `H12` or `H24`. By default the locale chooses the clock.
+pub fn clock(reel: DateReel(msg), cycle: HourCycle) -> DateReel(msg) {
+  DateReel(..reel, hour_cycle: Some(cycle))
+}
+
+/// The integer form of `clock`. Values other than 12 or 24 leave it unchanged.
 pub fn hour_cycle(reel: DateReel(msg), hours: Int) -> DateReel(msg) {
-  DateReel(..reel, hour_cycle: Some(hours))
+  case hours {
+    12 -> clock(reel, H12)
+    24 -> clock(reel, H24)
+    _ -> reel
+  }
 }
 
 /// The language for the reels' order, month names and AM/PM. Defaults to the
@@ -190,10 +217,22 @@ fn matcher(date: Unavailable) -> json.Json {
   }
 }
 
-/// Minutes between two entries of the minute reel: 1 (default), 5, 10, 15
-/// or 30.
-pub fn minute_step(reel: DateReel(msg), minutes: Int) -> DateReel(msg) {
-  DateReel(..reel, minute_step: minutes)
+/// Choose the spacing of the minute reel. Defaults to `Every1`.
+pub fn minutes(reel: DateReel(msg), step: MinuteStep) -> DateReel(msg) {
+  DateReel(..reel, minute_step: step)
+}
+
+/// The integer form of `minutes`. Values outside 1, 5, 10, 15 and 30 leave
+/// the spacing unchanged.
+pub fn minute_step(reel: DateReel(msg), step: Int) -> DateReel(msg) {
+  case step {
+    1 -> minutes(reel, Every1)
+    5 -> minutes(reel, Every5)
+    10 -> minutes(reel, Every10)
+    15 -> minutes(reel, Every15)
+    30 -> minutes(reel, Every30)
+    _ -> reel
+  }
 }
 
 /// The reels turn in, one after another, the first time the picker is seen
@@ -250,7 +289,13 @@ pub fn view(reel: DateReel(msg)) -> Element(msg) {
       [
         glass.marker("data-glass-date-reel"),
         attribute("data-mode", mode_name(reel.mode)),
-        attribute("data-minute-step", int.to_string(reel.minute_step)),
+        attribute("data-minute-step", case reel.minute_step {
+          Every1 -> "1"
+          Every5 -> "5"
+          Every10 -> "10"
+          Every15 -> "15"
+          Every30 -> "30"
+        }),
         attribute.class("relative inline-flex select-none " <> reel.class),
       ],
       case reel.intro {
@@ -301,7 +346,8 @@ fn input_attributes(reel: DateReel(msg)) -> List(Attribute(msg)) {
     text("min", reel.min),
     text("max", reel.max),
     case reel.hour_cycle {
-      Some(hours) -> [attribute("hour-cycle", int.to_string(hours))]
+      Some(H12) -> [attribute("hour-cycle", "12")]
+      Some(H24) -> [attribute("hour-cycle", "24")]
       None -> []
     },
     case reel.unavailable, reel.mode {

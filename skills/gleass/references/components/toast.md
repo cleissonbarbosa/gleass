@@ -152,6 +152,21 @@ pub type Priority {
 
 How screen readers are told of a toast (`priority`).
 
+#### `Duration`
+
+```gleam
+pub type Duration {
+  /// Let UI SDK choose the duration for this kind of toast.
+  Default
+  /// Keep the toast until it is dismissed or updated.
+  Forever
+  /// Milliseconds before expiry. Zero or less expires immediately.
+  After(ms: Int)
+}
+```
+
+How long a toast stays visible while its timer is running.
+
 #### `Toast`
 
 ```gleam
@@ -400,13 +415,21 @@ pub fn id(toast: Toast(msg), id: String) -> Toast(msg)
 Its id: showing a toast with the id of one still there updates that one,
 and `dismiss` takes it away.
 
+#### `lifetime`
+
+```gleam
+pub fn lifetime(toast: Toast(msg), duration: Duration) -> Toast(msg)
+```
+
+Set the toast timer with `Default`, `Forever` or `After(3000)`.
+
 #### `duration`
 
 ```gleam
 pub fn duration(toast: Toast(msg), ms: Int) -> Toast(msg)
 ```
 
-How long it shows while nothing pauses it, in ms.
+Shorthand for `lifetime(After(ms))`. Zero or less expires immediately.
 
 #### `persistent`
 

@@ -15,7 +15,10 @@ success   [ Deployed      ✓ ]    still merged; a check draws itself in, and
                                  the glass swells, stretching the label
 ```
 
-The action is yours: the button sends `on_press` from `Idle`, your update
+Use `phase` to track `Ready`, `Running`, `Succeeded` and `Failed` in a single
+model field. A failed action shows `error_label` and can be retried.
+
+With the original `state` API the button sends `on_press` from `Idle`, your update
 sets `Pending` and runs it, then `Success`, or `Idle` with `failed` when it
 fails (`error_label` takes the label's place until the next press). Set
 `Idle` again to split the droplet off ("Start over"), on a timer of yours
@@ -70,16 +73,15 @@ fn succeeds(model: Model) -> Element(Msg) {
 
 ### An action that fails
 
-Back to `Idle` with `failed(True)`: the button shakes and says so, and can
-be pressed again.
+Set the phase to `Failed` to show the error label. Press the button again
+to retry.
 
 ```gleam
 fn fails(model: Model) -> Element(Msg) {
   action_button.new("Sync")
   |> action_button.material(glass.Tinted)
   |> action_button.class("bg-neutral-900 text-white")
-  |> action_button.state(model.sync)
-  |> action_button.failed(model.sync_failed)
+  |> action_button.phase(model.sync)
   |> action_button.pending_label("Syncing")
   |> action_button.error_label("Failed, try again")
   |> action_button.on_press(UserPressedSync)
@@ -91,6 +93,20 @@ fn fails(model: Model) -> Element(Msg) {
 
 ### Types
 
+#### `Phase`
+
+```gleam
+pub type Phase {
+  Ready
+  Running
+  Succeeded
+  Failed
+}
+```
+
+All four phases of an action. Use this with `phase` to include failure
+in the model without a separate flag.
+
 #### `State`
 
 ```gleam
@@ -100,6 +116,8 @@ pub type State {
   Success
 }
 ```
+
+The original three states. Use `Phase` when you need to show failure.
 
 #### `Size`
 
@@ -130,13 +148,22 @@ pub fn new(label: String) -> ActionButton(msg)
 
 A button whose idle label, also its accessible name, is `label`.
 
+#### `phase`
+
+```gleam
+pub fn phase(button: ActionButton(msg), phase: Phase) -> ActionButton(msg)
+```
+
+Render the phase from your model. Both `Ready` and `Failed` accept a press.
+
 #### `state`
 
 ```gleam
 pub fn state(button: ActionButton(msg), state: State) -> ActionButton(msg)
 ```
 
-Where the action is, from your model.
+The three-state form of `phase`. For a retry, combine `state(Idle)` with
+`failed(True)` or use `phase(Failed)` on its own.
 
 #### `failed`
 

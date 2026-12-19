@@ -98,8 +98,7 @@ type Model {
     volume: Float,
     count: Int,
     deploy: action_button.State,
-    sync: action_button.State,
-    sync_failed: Bool,
+    sync: action_button.Phase,
     email: String,
     taken: Bool,
     sent: String,
@@ -158,8 +157,7 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       volume: 40.0,
       count: 7,
       deploy: action_button.Idle,
-      sync: action_button.Idle,
-      sync_failed: False,
+      sync: action_button.Ready,
       email: "",
       taken: False,
       sent: "nada",
@@ -331,13 +329,10 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
       effect.none(),
     )
     UserPressedSync -> #(
-      Model(..model, sync: action_button.Pending, sync_failed: False),
+      Model(..model, sync: action_button.Running),
       later(1200, SyncFailed),
     )
-    SyncFailed -> #(
-      Model(..model, sync: action_button.Idle, sync_failed: True),
-      effect.none(),
-    )
+    SyncFailed -> #(Model(..model, sync: action_button.Failed), effect.none())
     UserTypedEmail(email) -> #(Model(..model, email:), effect.none())
     UserToggledTaken -> #(Model(..model, taken: !model.taken), effect.none())
     UserSubmittedEmail -> #(Model(..model, sent: model.email), effect.none())
@@ -675,8 +670,7 @@ fn controls_stage(model: Model) -> Element(Msg) {
         action_button.new("Sincronizar")
           |> action_button.material(glass.Tinted)
           |> action_button.class("bg-neutral-900 text-white")
-          |> action_button.state(model.sync)
-          |> action_button.failed(model.sync_failed)
+          |> action_button.phase(model.sync)
           |> action_button.pending_label("Sincronizando")
           |> action_button.error_label("Falhou, tentar de novo")
           |> action_button.on_press(UserPressedSync)
@@ -1485,8 +1479,8 @@ fn reel_stage(model: Model) -> Element(Msg) {
           |> date_reel.mode(date_reel.Time)
           |> date_reel.label("Hora")
           |> date_reel.default_value("18:30")
-          |> date_reel.minute_step(5)
-          |> date_reel.hour_cycle(12)
+          |> date_reel.minutes(date_reel.Every5)
+          |> date_reel.clock(date_reel.H12)
           |> date_reel.locale("en-US")
           |> date_reel.class("demo-reel-time")
           |> date_reel.view,

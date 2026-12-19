@@ -115,20 +115,23 @@ pub fn on_change(
   RangeSlider(..slider, on_change: Some(on_change))
 }
 
-/// The lowest value (default 0).
+/// The lowest value (default 0). Reversed bounds are swapped at render time.
 pub fn min(slider: RangeSlider(msg), min: Float) -> RangeSlider(msg) {
   RangeSlider(..slider, min:)
 }
 
-/// The highest value (default 100).
+/// The highest value (default 100). Reversed bounds are swapped at render time.
 pub fn max(slider: RangeSlider(msg), max: Float) -> RangeSlider(msg) {
   RangeSlider(..slider, max:)
 }
 
 /// How far one step moves (default 1). Page Up and Page Down move a tenth of
-/// the way.
+/// the way. A zero or negative step falls back to 1.
 pub fn step(slider: RangeSlider(msg), step: Float) -> RangeSlider(msg) {
-  RangeSlider(..slider, step:)
+  RangeSlider(..slider, step: case step >. 0.0 {
+    True -> step
+    False -> 1.0
+  })
 }
 
 /// Submits the value with the form around it under this name.
@@ -142,7 +145,8 @@ pub fn theme(slider: RangeSlider(msg), theme: Theme) -> RangeSlider(msg) {
 }
 
 /// The filled part of the track: a hex, `rgb()` or named colour, not a CSS
-/// variable. Default: the kit's blue.
+/// variable. The default is the kit's blue. The canvas ignores malformed
+/// colours and keeps its previous fill, so validate user input first.
 pub fn color(slider: RangeSlider(msg), color: String) -> RangeSlider(msg) {
   RangeSlider(..slider, color: Some(color))
 }
@@ -264,6 +268,10 @@ pub fn view(
   slider: RangeSlider(msg),
   attributes: List(Attribute(msg)),
 ) -> Element(msg) {
+  let slider = case slider.min >. slider.max {
+    True -> RangeSlider(..slider, min: slider.max, max: slider.min)
+    False -> slider
+  }
   let header = case slider.label, slider.show_value {
     "", False -> []
     label, show -> [

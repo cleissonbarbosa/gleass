@@ -112,7 +112,8 @@ pub fn theme(checkbox: Checkbox(msg), theme: Theme) -> Checkbox(msg) {
 }
 
 /// The box's colour while checked: a hex, `rgb()` or named colour, not a CSS
-/// variable. Default: the kit's blue.
+/// variable. The default is the kit's blue. The canvas ignores malformed
+/// colours and keeps its previous fill, so validate user input first.
 pub fn color(checkbox: Checkbox(msg), color: String) -> Checkbox(msg) {
   Checkbox(..checkbox, color: Some(color))
 }

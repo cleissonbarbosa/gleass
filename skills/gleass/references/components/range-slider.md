@@ -142,7 +142,7 @@ gesture.
 pub fn min(slider: RangeSlider(msg), min: Float) -> RangeSlider(msg)
 ```
 
-The lowest value (default 0).
+The lowest value (default 0). Reversed bounds are swapped at render time.
 
 #### `max`
 
@@ -150,7 +150,7 @@ The lowest value (default 0).
 pub fn max(slider: RangeSlider(msg), max: Float) -> RangeSlider(msg)
 ```
 
-The highest value (default 100).
+The highest value (default 100). Reversed bounds are swapped at render time.
 
 #### `step`
 
@@ -159,7 +159,7 @@ pub fn step(slider: RangeSlider(msg), step: Float) -> RangeSlider(msg)
 ```
 
 How far one step moves (default 1). Page Up and Page Down move a tenth of
-the way.
+the way. A zero or negative step falls back to 1.
 
 #### `name`
 
@@ -184,7 +184,8 @@ pub fn color(slider: RangeSlider(msg), color: String) -> RangeSlider(msg)
 ```
 
 The filled part of the track: a hex, `rgb()` or named colour, not a CSS
-variable. Default: the kit's blue.
+variable. The default is the kit's blue. The canvas ignores malformed
+colours and keeps its previous fill, so validate user input first.
 
 #### `size`
 
