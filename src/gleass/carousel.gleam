@@ -41,6 +41,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/button
 import gleass/glass.{type Material, Clear}
+import gleass/internal/control
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -543,7 +544,11 @@ fn root(carousel: Carousel(msg), vertical: Bool) -> List(Attribute(msg)) {
     flag("drag-free", carousel.drag_free),
     flag("skip-snaps", carousel.skip_snaps),
     option.map(carousel.on_page_change, fn(handler) {
-      event.on("pagechange", detail_value(decode.int) |> decode.map(handler))
+      control.change(
+        "pagechange",
+        detail_value(decode.int) |> decode.map(handler),
+        controlled: option.is_some(carousel.page),
+      )
     }),
     option.map(carousel.on_page_settle, fn(handler) {
       event.on(
@@ -552,9 +557,10 @@ fn root(carousel: Carousel(msg), vertical: Bool) -> List(Attribute(msg)) {
       )
     }),
     option.map(carousel.on_playing_change, fn(handler) {
-      event.on(
+      control.change(
         "playingchange",
         detail_value(decode.bool) |> decode.map(handler),
+        controlled: option.is_some(carousel.playing),
       )
     }),
   ]
@@ -630,6 +636,12 @@ fn frame(
     element.element(
       "ui-carousel-viewport",
       [
+        // UI SDK makes the scrollable window a keyboard stop of its own.
+        attribute.role("group"),
+        case carousel.label {
+          "" -> attribute.none()
+          label -> attribute.aria_label(label)
+        },
         case bent {
           True -> attribute("data-glass-carousel-window", "")
           False -> attribute.none()

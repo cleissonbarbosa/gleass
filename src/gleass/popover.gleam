@@ -25,11 +25,11 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleass/glass
+import gleass/internal/control
 import gleass/popup
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
 
 /// A Close part's look. `Quiet`: a soft button in the popover's own tone.
 /// `Solid`: the main action.
@@ -215,10 +215,11 @@ pub fn view(
       },
       case popover.on_open_change {
         Some(on_open_change) -> [
-          event.on(
+          control.change(
             "openchange",
             decode.at(["detail", "value"], decode.bool)
               |> decode.map(on_open_change),
+            controlled: option.is_some(popover.open),
           ),
         ]
         None -> []

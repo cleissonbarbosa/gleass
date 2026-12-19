@@ -32,6 +32,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleass/card
 import gleass/glass
+import gleass/internal/control
 import gleass/popup
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
@@ -777,10 +778,11 @@ pub fn root_state(
     },
     case on_open_change {
       Some(on_open_change) -> [
-        event.on(
+        control.change(
           "openchange",
           decode.at(["detail", "value"], decode.bool)
             |> decode.map(on_open_change),
+          controlled: option.is_some(open),
         ),
       ]
       None -> []

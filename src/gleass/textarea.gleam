@@ -271,6 +271,8 @@ pub fn view(
                   |> string.join(" "),
                 ),
               ],
+              // Keep the live value in step even if update refused an edit.
+              option.values([option.map(textarea.value, attribute.value)]),
               attributes,
             ]),
             [element.text(text)],

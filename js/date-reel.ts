@@ -110,7 +110,15 @@ function bind(root: HTMLElement) {
   pickers.set(root, picker)
   reels.commit = (type, v) => {
     const next = compose(picker.segments, picker.mode, { [type]: v })
-    input.api?.setValue(next)
+    if (input.api?.setValue(next) === false) {
+      // A controlled edit is canceled until Lustre renders. If the model kept
+      // the old date, no segment changed to turn the drum back. Leave any new
+      // gesture (including a turn on a different column) alone.
+      requestAnimationFrame(() => {
+        if (pickers.get(root) !== picker || reels.reels.get(type)?.motion !== 'rest') return
+        turnToValue(picker, type)
+      })
+    }
   }
   // Month names and AM/PM in the page's language, followed while the picker is on the page, and
   // handed to UI SDK too: its hour cycle (whether there is an AM/PM reel) comes from it.
@@ -310,12 +318,12 @@ function size(column: Column) {
  * another. A key or a typed digit turns them on the spring a release lands on; anything else, on a
  * softer one. (ReelRow's layout effect.)
  */
-function turnToValue(picker: Picker) {
+function turnToValue(picker: Picker, only?: Type) {
   const { reels } = picker
   const pace = performance.now() - reels.keyAt < 250 ? DATE_REEL.spring : DATE_REEL.set
   let order = 0
   for (const s of picker.segments) {
-    if (!s.editable) continue
+    if (!s.editable || (only && s.type !== only)) continue
     const reel = reels.reels.get(s.type)
     if (!reel || s.value === null) continue
     // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.

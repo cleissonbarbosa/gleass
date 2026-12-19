@@ -6623,7 +6623,12 @@ function bind2(root) {
   pickers.set(root, picker);
   reels.commit = (type, v) => {
     const next2 = compose(picker.segments, picker.mode, { [type]: v });
-    input.api?.setValue(next2);
+    if (input.api?.setValue(next2) === false) {
+      requestAnimationFrame(() => {
+        if (pickers.get(root) !== picker || reels.reels.get(type)?.motion !== "rest") return;
+        turnToValue(picker, type);
+      });
+    }
   };
   input.setAttribute("locale", picker.locale);
   const stopLang = onPageLang(() => {
@@ -6795,12 +6800,12 @@ function size(column) {
     })
   );
 }
-function turnToValue(picker) {
+function turnToValue(picker, only) {
   const { reels } = picker;
   const pace = performance.now() - reels.keyAt < 250 ? DATE_REEL.spring : DATE_REEL.set;
   let order = 0;
   for (const s of picker.segments) {
-    if (!s.editable) continue;
+    if (!s.editable || only && s.type !== only) continue;
     const reel = reels.reels.get(s.type);
     if (!reel || s.value === null) continue;
     const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)));

@@ -51,6 +51,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/set
 import gleam/string
 import gleass/glass.{type Material, type Tempo}
+import gleass/internal/control
 import gleass/optics.{type Optic}
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
@@ -479,10 +480,11 @@ pub fn view(search: Search(msg)) -> Element(msg) {
           False -> "idle"
         }),
         attribute.property("query", json.string(search.query)),
-        event.on(
+        control.change(
           "querychange",
           decode.at(["detail", "value"], decode.string)
             |> decode.map(search.on_query),
+          controlled: True,
         ),
         attribute.class(
           join([
@@ -608,6 +610,7 @@ fn field(
               element.element("ui-command-input", [], [
                 html.input([
                   attribute.aria_label(search.label),
+                  attribute.value(search.query),
                   attribute.placeholder(search.placeholder),
                   attribute.autocomplete("off"),
                   attribute("autocorrect", "off"),

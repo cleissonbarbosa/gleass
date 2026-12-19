@@ -195,6 +195,16 @@ test('a signed page turns behind the sweep', async ({ page }) => {
   await expect(page.locator('html')).not.toHaveAttribute('data-sweep', /./, { timeout: 15_000 })
 })
 
+test('the clear button empties the input and notifies the model', async ({ page }) => {
+  await open(page)
+  const email = page.locator('#glass-input')
+  await email.fill('name@example.com')
+  await expect(page.locator('#email-status')).toContainText('email: name@example.com')
+  await page.getByRole('button', { name: 'Limpar email' }).click()
+  await expect(email).toHaveValue('')
+  await expect(page.locator('#email-status')).toContainText('email: · enviado:')
+})
+
 test('a text area keeps its lines, and what was typed when a check fails', async ({ page }) => {
   await open(page)
   const area = page.locator('#glass-textarea')
@@ -416,10 +426,10 @@ function fronts(page: Page, selectors: string[]) {
 
 test('a counter rolls to its new number, onward or the way it went', async ({ page }) => {
   const errors = errorsOf(page)
-  // The page runs on Playwright's clock from the start (it keeps the real time until it is
-  // stopped below): the clock begins at 0, so one put in later would set the engine's springs,
-  // which have the real time, running backwards.
-  await page.clock.install()
+  // Install before the engine starts so its springs always use the same clock.
+  // Leave more than the test timeout before pausing, even on a slow CI worker.
+  const start = Date.UTC(2026, 0, 1)
+  await page.clock.install({ time: start })
   await open(page)
   const onward = '#demo-counter [data-glass-counter]'
   const follows = '#demo-counter-follow [data-glass-counter]'
@@ -435,7 +445,7 @@ test('a counter rolls to its new number, onward or the way it went', async ({ pa
   // one has gone most of the way round by then). On the real clock, where WebGL is drawn in
   // software (CI), frames come up to a second apart and the click can take two to come back,
   // while the onward digits are in front for under one: none of them was sure to be seen.
-  await page.clock.pauseAt(Date.now() + 1000)
+  await page.clock.pauseAt(start + 60_000)
   await page.getByRole('button', { name: 'Um a menos' }).click()
   const seen = [new Set<string>(), new Set<string>()]
   let moved = false
