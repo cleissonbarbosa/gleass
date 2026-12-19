@@ -32,6 +32,7 @@ import gleam/int
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleass/glass
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -247,7 +248,7 @@ pub fn view(reel: DateReel(msg)) -> Element(msg) {
   let root =
     list.flatten([
       [
-        attribute("data-glass-date-reel", ""),
+        glass.marker("data-glass-date-reel"),
         attribute("data-mode", mode_name(reel.mode)),
         attribute("data-minute-step", int.to_string(reel.minute_step)),
         attribute.class("relative inline-flex select-none " <> reel.class),

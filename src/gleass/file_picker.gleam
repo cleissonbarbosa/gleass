@@ -43,6 +43,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/button.{type Button}
 import gleass/card.{type Card}
+import gleass/glass
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -305,7 +306,7 @@ pub fn view(
 /// `alt` when the picture says something the text near it does not.
 pub fn preview(file: File, attributes: List(Attribute(msg))) -> Element(msg) {
   html.img([
-    attribute("data-glass-file-preview", key(file)),
+    glass.marker_with("data-glass-file-preview", key(file)),
     attribute.alt(""),
     ..attributes
   ])
@@ -314,7 +315,7 @@ pub fn preview(file: File, attributes: List(Attribute(msg))) -> Element(msg) {
 fn root(picker: FilePicker(msg)) -> List(Attribute(msg)) {
   list.flatten([
     [
-      attribute(
+      glass.marker_with(
         "data-glass-files",
         picker.files |> list.map(key) |> string.join(" "),
       ),

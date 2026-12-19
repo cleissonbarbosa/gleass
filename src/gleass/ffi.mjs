@@ -25,10 +25,15 @@ import "@ui-sdk/web/carousel"
 import { toast } from "@ui-sdk/web"
 import { beginSweep, fileKey, followGlass, landSweep, letGoSweep, lightGlass, setGlassTempo, startGlass, useToaster, warmSweepAt } from "./glass_core.mjs"
 
+import web from "@ui-sdk/web/package.json" with { type: "json" }
+import core from "@ui-sdk/core/package.json" with { type: "json" }
+import { registered_with } from "./setup.mjs"
+
 export function register() {
   // The toasters on the page show the queue `toast()` adds to: hand it to the glass.
   useToaster(toast)
   startGlass()
+  registered_with(web.version, core.version)
 }
 
 /** The page's tempo: "default" or "quick". */
@@ -63,6 +68,7 @@ export function fold(text) {
  * buttons are pressed.
  */
 export function show_toast(kind, title, description, id, duration, action, on_action, cancel, on_cancel, dismissible, extra) {
+  if (typeof document === "undefined") return ""
   const options = { dismissible }
   if (description !== "") options.description = description
   if (id !== "") options.id = id
@@ -80,6 +86,7 @@ export function show_toast(kind, title, description, id, duration, action, on_ac
 
 /** Dismisses the toast with this id, or every toast for "". */
 export function dismiss_toast(id) {
+  if (typeof document === "undefined") return
   if (id === "") toast.dismiss()
   else toast.dismiss(id)
 }
@@ -89,21 +96,25 @@ export function dismiss_toast(id) {
  * SWEEP's, "palette" for the kit's palette, or four hex colours joined by commas; `tune` is JSON.
  */
 export function begin_sweep(name, selector, from, colors, tune) {
+  if (typeof document === "undefined") return
   const own = colors === "" ? undefined : colors === "palette" ? null : colors.split(",")
   beginSweep(name, selector, from, own, tune)
 }
 
 /** The sweep's work is done: `turn` runs behind the band (at once, where none plays). */
 export function land_sweep(name, turn) {
+  if (typeof document === "undefined") return
   landSweep(name, () => void turn())
 }
 
 /** The sweep's work failed: the page lets go. */
 export function let_go_sweep(name) {
+  if (typeof document === "undefined") return
   letGoSweep(name)
 }
 
 export function warm_sweep(selector, from) {
+  if (typeof document === "undefined") return
   warmSweepAt(selector, from)
 }
 

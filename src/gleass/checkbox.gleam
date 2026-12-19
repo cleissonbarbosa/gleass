@@ -195,7 +195,7 @@ pub fn view(
         html.canvas(
           list.flatten([
             [
-              attribute("data-glass-checkbox", ""),
+              glass.marker("data-glass-checkbox"),
               attribute.aria_hidden(True),
               attribute("data-checkbox-size", size_name(checkbox.size)),
               attribute("data-checkbox-shape", case checkbox.shape {

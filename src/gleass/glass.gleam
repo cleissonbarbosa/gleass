@@ -208,7 +208,7 @@ pub fn optics(layer: Layer, optics: List(Optic)) -> Layer {
 /// The layer's canvas. It must be the host's first child.
 pub fn view(layer: Layer) -> Element(msg) {
   html.canvas([
-    attribute("data-glass-layer", ""),
+    marker("data-glass-layer"),
     attribute.aria_hidden(True),
     ..options(layer)
   ])
@@ -228,7 +228,22 @@ pub fn has_corners(class: String) -> Bool {
 
 /// Marks the element the glass is drawn for.
 pub fn host() -> Attribute(msg) {
-  attribute("data-glass-host", "")
+  marker("data-glass-host")
+}
+
+@external(javascript, "./setup.mjs", "check_setup")
+fn check_setup() -> Nil
+
+// An element the watcher needs to attach, including controls with no layer.
+@internal
+pub fn marker(name: String) -> Attribute(msg) {
+  marker_with(name, "")
+}
+
+@internal
+pub fn marker_with(name: String, value: String) -> Attribute(msg) {
+  check_setup()
+  attribute(name, value)
 }
 
 /// The theme of a control and everything in it (`data-theme`).
@@ -270,7 +285,7 @@ pub fn tempo_name(tempo: Tempo) -> String {
 /// ])
 /// ```
 pub fn swap_text(text: String) -> Element(msg) {
-  keyed.element("span", [attribute("data-glass-swap", "")], [
+  keyed.element("span", [marker("data-glass-swap")], [
     #("face:" <> text, html.span([attribute.aria_hidden(True)], letters(text))),
     #(
       "name:" <> text,
@@ -284,7 +299,7 @@ pub fn swap_text(text: String) -> Element(msg) {
 /// hear it: name what it is part of yourself.
 @internal
 pub fn swap_letters(key: String, text: String) -> Element(msg) {
-  keyed.element("span", [attribute("data-glass-swap", "")], [
+  keyed.element("span", [marker("data-glass-swap")], [
     #(key, html.span([], letters(text))),
   ])
 }
@@ -312,7 +327,7 @@ fn letters(text: String) -> List(Element(msg)) {
 /// glass.swap(case playing { True -> "pause" False -> "play" }, icon)
 /// ```
 pub fn swap(key: String, content: Element(msg)) -> Element(msg) {
-  keyed.element("span", [attribute("data-glass-swap", "")], [
+  keyed.element("span", [marker("data-glass-swap")], [
     #(
       key,
       html.span(
@@ -383,7 +398,7 @@ fn reveal_with(
     True ->
       html.span(
         [
-          attribute("data-glass-reveal", "keep"),
+          marker_with("data-glass-reveal", "keep"),
           attribute.class("inline-flex items-center"),
           ..state
         ],
@@ -416,7 +431,7 @@ fn reveal_with(
         "col-start-1 row-start-1 transition-opacity duration-[320ms] ease-[cubic-bezier(0.4,0,0.6,1)] motion-reduce:transition-none"
       html.span(
         [
-          attribute("data-glass-reveal", "swap"),
+          marker_with("data-glass-reveal", "swap"),
           attribute.class(
             "relative grid items-center overflow-hidden [interpolate-size:numeric-only] transition-[width] duration-[320ms] ease-[cubic-bezier(0.4,0,0.6,1)] motion-reduce:transition-none",
           ),

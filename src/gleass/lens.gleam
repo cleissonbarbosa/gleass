@@ -50,6 +50,7 @@
 //// Without WebGL2, with reduced motion or `disabled`, the highlight jumps.
 
 import gleam/option.{type Option, None, Some}
+import gleass/glass
 import lustre/attribute.{attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -92,7 +93,7 @@ pub fn disabled(lens: Lens, disabled: Bool) -> Lens {
 pub fn view(lens: Lens) -> Element(msg) {
   html.canvas(
     option.values([
-      Some(attribute("data-glass-lens", "")),
+      Some(glass.marker("data-glass-lens")),
       Some(attribute.aria_hidden(True)),
       option.map(lens.orientation, fn(orientation) {
         attribute("data-lens-orientation", case orientation {

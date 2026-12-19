@@ -39,6 +39,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import gleass/glass
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -254,7 +255,7 @@ pub fn view(
         attribute("aria-valuemin", "0"),
         attribute("aria-valuemax", "100"),
         attribute("aria-busy", bool(slide.state == Pending)),
-        attribute("data-glass-host", ""),
+        glass.host(),
         attribute("data-glass-slide-root", ""),
         attribute("data-state", case slide.state {
           Idle -> "idle"

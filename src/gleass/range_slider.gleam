@@ -325,7 +325,7 @@ pub fn view(
         html.canvas(
           list.flatten([
             [
-              attribute("data-glass-range", ""),
+              glass.marker("data-glass-range"),
               attribute.aria_hidden(True),
               attribute("data-range-size", size_name(slider.size)),
             ],
