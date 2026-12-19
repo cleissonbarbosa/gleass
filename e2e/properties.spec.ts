@@ -80,6 +80,25 @@ test('the date reel can refuse a key step', async ({ page }) => {
   await expect(page.locator('ui-date-input')).toHaveJSProperty('value', '2026-08-05')
 })
 
+test('a refused wheel turn restores the visible day as well as the input', async ({ page }) => {
+  const day = page.locator('ui-date-input [data-reel=day]')
+  const shown = () => day.locator('[data-reel-window]').evaluate(band => {
+    const { top, height } = band.getBoundingClientRect()
+    const middle = top + height / 2
+    return [...band.children].find(row => {
+      const box = row.getBoundingClientRect()
+      return box.top < middle && box.bottom > middle
+    })?.textContent
+  })
+  await day.hover()
+  await expect.poll(shown).toBe('5')
+  await page.mouse.wheel(0, 105)
+  await expect(page.locator('#requests')).toHaveText('1')
+  await expect(page.locator('ui-date-input')).toHaveJSProperty('value', '2026-08-05')
+  await expect(day.locator('input')).toHaveAttribute('aria-valuenow', '5')
+  await expect.poll(shown).toBe('5')
+})
+
 test('closed popups can refuse an opening', async ({ page }) => {
   const popups = ['ui-dialog', 'ui-popover', 'ui-menu', 'ui-menu']
   const labels = ['Open dialog', 'Open popover', 'Open menu', 'Open dropdown']

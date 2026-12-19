@@ -84,6 +84,7 @@ fn view(count: Int) -> Element(Nil) {
     date_reel.new()
       |> date_reel.mode(date_reel.Date)
       |> date_reel.label("Day")
+      |> date_reel.intro(False)
       |> date_reel.value(Some("2026-08-05"))
       |> date_reel.on_change(refused)
       |> date_reel.view,
