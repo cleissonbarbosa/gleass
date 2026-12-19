@@ -58,16 +58,16 @@ for, where the browser supports it.)
 
 With `forced-colors: active`, glass canvases are hidden. Controls and panels
 use the system palette and visible borders. Switches, checkboxes and sliders
-show the same CSS controls they use while WebGL2 is unavailable.
+use the same CSS as when WebGL2 is unavailable. Each switch's knob,
+checkbox mark and slider thumb follows its control's state even while its
+canvas is blank.
 
 ## Without WebGL2
 
 Every glass element wears a CSS look of its own (a frosted fill, a border and
 a shadow) until the glass draws its first frame. If WebGL2 is missing, or the
 browser takes the context away, the glass never draws and the CSS look stays:
-the page is still readable and every component still works. A switch's
-knob, a checkbox's mark and a slider's thumb follow their control's state
-even while its canvas is blank.
+the page is still readable and every component still works.
 
 ## One context, at rest when still
 
