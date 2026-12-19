@@ -656,6 +656,7 @@ fn controls_stage(model: Model) -> Element(Msg) {
               html.text("Email"),
             ]),
             input.new()
+              |> input.solid(model.solid)
               |> input.value(model.email)
               |> input.on_change(UserTypedEmail)
               |> input.clear_label("Limpar email")
@@ -819,6 +820,7 @@ fn bool_text(value: Bool) -> String {
 fn surfaces_stage(model: Model) -> Element(Msg) {
   let rename =
     dialog.new()
+    |> dialog.solid(model.solid)
     |> dialog.open(model.renaming)
     |> dialog.close_on_outside_press(False)
     |> dialog.on_open_change(RenameOpenChanged)
@@ -862,6 +864,19 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
           ]),
       ],
     ),
+    button.new()
+      |> button.solid(model.solid)
+      |> button.on_press(UserToggledSolid(!model.solid))
+      |> button.view(
+        [
+          attribute.id("reduce-glass"),
+          attribute.aria_pressed(case model.solid {
+            True -> "true"
+            False -> "false"
+          }),
+        ],
+        [html.text("Reduzir transparência")],
+      ),
     html.div(
       [attribute.class("flex flex-wrap items-start justify-center gap-8")],
       [
@@ -871,6 +886,7 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
           tabs.tab("month", "Mês"),
           tabs.tab("year", "Ano"),
         ])
+          |> tabs.solid(model.solid)
           |> tabs.value(Some(model.range))
           |> tabs.on_change(UserPickedRange)
           |> tabs.view,
@@ -879,6 +895,7 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
           tabs.tab("middle", "Meio"),
           tabs.tab("bottom", "Base"),
         ])
+          |> tabs.solid(model.solid)
           |> tabs.value(Some(model.align))
           |> tabs.on_change(UserPickedAlign)
           |> tabs.orientation(tabs.Vertical)
@@ -1981,6 +1998,7 @@ fn forms_stage(model: Model) -> Element(Msg) {
             html.text("O que pode melhorar?"),
           ]),
           textarea.new()
+            |> textarea.solid(model.solid)
             |> textarea.value(model.note)
             |> textarea.on_change(UserTypedNote)
             |> textarea.class("w-full")
@@ -2028,6 +2046,7 @@ fn forms_stage(model: Model) -> Element(Msg) {
             html.p([attribute.class("text-sm")], [html.text("Nenhum ainda.")]),
           ]),
         ])
+        |> tab_panels.solid(model.solid)
         |> tab_panels.value(model.item_tab)
         |> tab_panels.on_change(UserPickedItemTab)
         |> tab_panels.view,

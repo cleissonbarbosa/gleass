@@ -63,6 +63,7 @@ pub opaque type Textarea(msg) {
     resize: Resize,
     shake: Bool,
     material: glass.Material,
+    solid: Bool,
     tint: Option(Float),
     blur: Option(Float),
     optics: List(Optic),
@@ -81,6 +82,7 @@ pub fn new() -> Textarea(msg) {
     resize: Handle,
     shake: True,
     material: glass.Clear,
+    solid: False,
     tint: None,
     blur: None,
     optics: [],
@@ -134,6 +136,13 @@ pub fn material(
   Textarea(..textarea, material:)
 }
 
+/// Give the box an opaque surface without replacing the text area. Tinted
+/// boxes keep your `bg-*` class. The text, selection and focus stay in place
+/// when you change this.
+pub fn solid(textarea: Textarea(msg), solid: Bool) -> Textarea(msg) {
+  Textarea(..textarea, solid:)
+}
+
 /// Clear glass: how much tint covers the backdrop (0–1, default 0.74).
 pub fn tint(textarea: Textarea(msg), tint: Float) -> Textarea(msg) {
   Textarea(..textarea, tint: Some(tint))
@@ -172,6 +181,7 @@ pub fn view(
   let layer =
     glass.layer()
     |> glass.material(textarea.material)
+    |> glass.disabled(textarea.solid)
     |> glass.tint(option.unwrap(textarea.tint, 0.74))
     |> glass.blur(option.unwrap(textarea.blur, 3.5))
     |> glass.swell(False)
@@ -209,7 +219,7 @@ pub fn view(
             corners,
             sizes(textarea.size),
             width,
-            input.fallback(textarea.material),
+            input.fallback(textarea.material, textarea.solid),
             textarea.class,
           ]
           |> list.filter(fn(part) { part != "" })

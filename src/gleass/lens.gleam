@@ -102,12 +102,23 @@ pub fn view(lens: Lens) -> Element(msg) {
         })
       }),
       case lens.disabled {
-        True -> Some(attribute("data-lens-disabled", ""))
+        // The watcher uses the attribute's value to detect a change, and
+        // treats an empty string as absent in its key.
+        True -> Some(attribute("data-lens-disabled", "true"))
         False -> None
       },
       option.map(lens.value, attribute("data-lens-value", _)),
     ]),
   )
+}
+
+/// The surface under a segmented control or a tab strip.
+@internal
+pub fn strip_face(solid: Bool) -> String {
+  case solid {
+    True -> "bg-neutral-100 p-1 dark:bg-neutral-800"
+    False -> "bg-black/[0.05] p-1 dark:bg-white/[0.08]"
+  }
 }
 
 /// The flat highlight of the selected option, inside it and behind its label

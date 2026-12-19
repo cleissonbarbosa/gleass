@@ -208,6 +208,16 @@ pub fn material(
 `Clear` (default) frosts and bends what is behind; `Tinted` takes the
 box's own `bg-*` class.
 
+#### `solid`
+
+```gleam
+pub fn solid(textarea: Textarea(msg), solid: Bool) -> Textarea(msg)
+```
+
+Give the box an opaque surface without replacing the text area. Tinted
+boxes keep your `bg-*` class. The text, selection and focus stay in place
+when you change this.
+
 #### `tint`
 
 ```gleam

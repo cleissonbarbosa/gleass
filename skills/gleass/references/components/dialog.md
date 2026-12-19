@@ -445,6 +445,16 @@ pub fn optics(dialog: Dialog(msg), optics: List(Optic)) -> Dialog(msg)
 Fine-tuning of the pane's glass, over its own. A line colour or opacity of
 yours applies to dark glass too.
 
+#### `solid`
+
+```gleam
+pub fn solid(dialog: Dialog(msg), solid: Bool) -> Dialog(msg)
+```
+
+Make the pane and its `trigger` button opaque. The dialog can stay
+open as this changes. Set `solid` separately on the fields inside the
+pane and on any custom button you pass to `trigger_as`.
+
 #### `inline`
 
 ```gleam

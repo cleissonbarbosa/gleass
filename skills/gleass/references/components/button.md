@@ -180,6 +180,16 @@ pub fn material(button: Button(msg), material: Material) -> Button(msg)
 
 Glass look. Default `Clear`.
 
+#### `solid`
+
+```gleam
+pub fn solid(button: Button(msg), solid: Bool) -> Button(msg)
+```
+
+Give the button an opaque surface instead of glass. Clear buttons take
+the page's light or dark colours. Tinted buttons keep your `bg-*` class.
+The button stays in place and keeps focus when you change this.
+
 #### `size`
 
 ```gleam

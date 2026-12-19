@@ -54,6 +54,7 @@ pub opaque type Button(msg) {
     size: Size,
     icon: Option(Element(msg)),
     icon_position: IconPosition,
+    solid: Bool,
     tint: Option(Float),
     pull: Bool,
     tempo: Option(Tempo),
@@ -70,6 +71,7 @@ pub fn new() -> Button(msg) {
     size: Md,
     icon: None,
     icon_position: IconEnd,
+    solid: False,
     tint: None,
     pull: True,
     tempo: None,
@@ -82,6 +84,13 @@ pub fn new() -> Button(msg) {
 /// Glass look. Default `Clear`.
 pub fn material(button: Button(msg), material: Material) -> Button(msg) {
   Button(..button, material:)
+}
+
+/// Give the button an opaque surface instead of glass. Clear buttons take
+/// the page's light or dark colours. Tinted buttons keep your `bg-*` class.
+/// The button stays in place and keeps focus when you change this.
+pub fn solid(button: Button(msg), solid: Bool) -> Button(msg) {
+  Button(..button, solid:)
 }
 
 pub fn size(button: Button(msg), size: Size) -> Button(msg) {
@@ -224,6 +233,7 @@ fn content(
   let layer =
     glass.layer()
     |> glass.material(button.material)
+    |> glass.disabled(button.solid)
     |> glass.pull(button.pull)
   let layer = case button.tint {
     Some(tint) -> glass.tint(layer, tint)
@@ -276,7 +286,7 @@ fn classes(button: Button(msg)) -> String {
     corners,
     "font-semibold whitespace-nowrap select-none outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:opacity-40 [&_svg]:shrink-0",
     size_classes(button.size),
-    fallback(button.material),
+    fallback(button.material, button.solid),
     button.class,
   ]
   |> list.filter(fn(part) { part != "" })
@@ -295,10 +305,11 @@ fn size_classes(size: Size) -> String {
 /// The look before the glass draws (first paint, and the permanent look
 /// without WebGL2). Text follows the glass's own tone once it draws, so it
 /// reads on any backdrop.
-fn fallback(material: Material) -> String {
-  case material {
-    Clear ->
+fn fallback(material: Material, solid: Bool) -> String {
+  case material, solid {
+    Clear, True -> glass.solid_control
+    Clear, False ->
       "border border-black/10 bg-white/60 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
-    Tinted -> ""
+    Tinted, _ -> ""
   }
 }

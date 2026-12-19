@@ -230,6 +230,16 @@ move the focus.
 pub fn size(panels: TabPanels(msg), size: Size) -> TabPanels(msg)
 ```
 
+#### `solid`
+
+```gleam
+pub fn solid(panels: TabPanels(msg), solid: Bool) -> TabPanels(msg)
+```
+
+Make the strip opaque and turn off the sliding lens. The selected tab
+keeps its `highlight`. The panels and focus stay in place when you
+change this.
+
 #### `highlight`
 
 ```gleam
