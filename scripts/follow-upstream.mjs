@@ -55,7 +55,8 @@ const vendor = new URL('../vendor/liquid-glass/', import.meta.url)
 const to = cwd && revision(next)
 const files = cwd
   ? git('diff', '--name-only', '--no-renames', revision(old), to, '--', kit).split('\n').map(file => file.slice(kit.length))
-  : readdirSync(vendor, { recursive: true })
+  // Git and the mapping always use forward slashes, including on Windows.
+  : readdirSync(vendor, { recursive: true }).map(file => file.replaceAll('\\', '/'))
 for (const file of files.filter(file => file.endsWith('.tsx'))) {
   const port = ports[file.slice(0, -4)]
   if (!port) {
