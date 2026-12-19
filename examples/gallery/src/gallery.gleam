@@ -1988,8 +1988,8 @@ fn forms_stage(model: Model) -> Element(Msg) {
               attribute.required(True),
               attribute("minlength", "10"),
             ]),
-          input.error(input.ValueMissing, "Escreva uma nota."),
-          input.error(input.TooShort, "Mais algumas palavras."),
+          input.inline_error(input.ValueMissing, "Escreva uma nota."),
+          input.inline_error(input.TooShort, "Mais algumas palavras."),
         ]),
         html.button(
           [

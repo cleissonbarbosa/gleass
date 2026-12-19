@@ -186,9 +186,20 @@ test('a text area keeps its lines, and what was typed when a check fails', async
   const status = page.locator('#forms-status')
   await area.scrollIntoViewIfNeeded()
 
+  const missing = page.locator('#note-form ui-field-error[match="valueMissing"]')
+  const short = page.locator('#note-form ui-field-error[match="tooShort"]')
+  await expect(missing).toBeHidden()
+  await expect(short).toBeHidden()
+
   // Empty: the browser stops the submit, and the field says so.
   await page.locator('#note-submit').click()
   await expect(area).toHaveAttribute('aria-invalid', 'true')
+  await expect(missing).toBeVisible()
+  await expect(area).toHaveAccessibleDescription('Escreva uma nota.')
+  await expect(short).toBeHidden()
+  const below = await missing.evaluate(el =>
+    el.getBoundingClientRect().bottom <= document.querySelector('#note-submit')!.getBoundingClientRect().top)
+  expect(below).toBe(true)
   await expect(status).toContainText('nota: nada')
 
   // Enter is a new line, not a submit; too short, the text stays as it was.
@@ -199,9 +210,15 @@ test('a text area keeps its lines, and what was typed when a check fails', async
   await page.locator('#note-submit').click()
   await expect(status).toContainText('nota: nada')
   await expect(area).toHaveValue('Oi\ntu')
+  await expect(missing).toBeHidden()
+  await expect(short).toBeVisible()
+  await expect(area).toHaveAccessibleDescription('Mais algumas palavras.')
 
   await area.click()
   await page.keyboard.type(' e mais texto')
+  await expect(short).toBeHidden()
+  await expect(area).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(area).toHaveAccessibleDescription('')
   await page.locator('#note-submit').click()
   await expect(status).toContainText('nota: Oi⏎tu e mais texto')
   await expect(area).toHaveValue('')

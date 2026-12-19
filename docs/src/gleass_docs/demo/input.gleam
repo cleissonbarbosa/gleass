@@ -2,7 +2,8 @@ import gleass/field
 import gleass/glass
 import gleass/input
 import gleass_docs/app.{
-  type Model, type Msg, UserSubmittedEmail, UserToggledTaken, UserTypedEmail,
+  type Model, type Msg, ProfileChecked, UserSubmittedEmail, UserToggledTaken,
+  UserTypedEmail,
 }
 import gleass_docs/ui
 import lustre/attribute
@@ -94,4 +95,55 @@ pub fn looks(_model: Model) -> Element(Msg) {
       |> input.default_value("read only")
       |> input.view([attribute.readonly(True), attribute.aria_label("Fixed")]),
   ])
+}
+
+/// Stacked fields
+///
+/// Press Check with all three fields empty. Each message makes room for
+/// itself and stays until its field is valid. The email error also shows
+/// how to put an icon beside the message.
+///
+/// stage: plain
+pub fn stacked(model: Model) -> Element(Msg) {
+  let row = [attribute.class("flex flex-col gap-1.5")]
+  let control = input.new() |> input.class("w-full")
+  html.form(
+    [
+      attribute.class("flex w-full max-w-md flex-col gap-4"),
+      event.on_input(fn(_) { ProfileChecked(False) }),
+      event.on_submit(fn(_) { ProfileChecked(True) }),
+    ],
+    [
+      field.view(row, [
+        field.label([], [html.text("Name")]),
+        input.view(control, [attribute.required(True)]),
+        input.inline_error(input.ValueMissing, "Enter your name."),
+      ]),
+      field.view(row, [
+        field.label([], [html.text("Contact email")]),
+        input.view(control, [attribute.type_("email"), attribute.required(True)]),
+        input.inline_error_element(
+          input.AnyProblem,
+          [attribute.class("flex gap-2 text-sm text-red-600 dark:text-red-400")],
+          [
+            html.span([attribute.aria_hidden(True)], [html.text("⚠")]),
+            html.text("Enter a valid email address."),
+          ],
+        ),
+      ]),
+      field.view(row, [
+        field.label([], [html.text("Team")]),
+        input.view(control, [attribute.required(True)]),
+        input.inline_error(input.ValueMissing, "Enter your team name."),
+      ]),
+      html.button(
+        [attribute.type_("submit"), attribute.class("demo-control self-start")],
+        [html.text("Check")],
+      ),
+      case model.profile_valid {
+        True -> ui.status("All three fields are valid.")
+        False -> element.none()
+      },
+    ],
+  )
 }

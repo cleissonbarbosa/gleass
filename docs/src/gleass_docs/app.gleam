@@ -40,6 +40,7 @@ pub type Model {
     email: String,
     taken: Bool,
     sent: String,
+    profile_valid: Bool,
     send: slide_to_confirm.State,
     wipe: slide_to_confirm.State,
     wipe_failed: Bool,
@@ -103,6 +104,7 @@ pub type Msg {
   UserTypedEmail(String)
   UserToggledTaken
   UserSubmittedEmail
+  ProfileChecked(Bool)
   UserConfirmedSend
   SendFinished
   SendReset
@@ -176,6 +178,7 @@ pub fn init(flags: #(Route, Bool)) -> #(Model, Effect(Msg)) {
       email: "",
       taken: False,
       sent: "nothing yet",
+      profile_valid: False,
       send: slide_to_confirm.Idle,
       wipe: slide_to_confirm.Idle,
       wipe_failed: False,
@@ -279,6 +282,10 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     UserTypedEmail(email) -> #(Model(..model, email:), effect.none())
     UserToggledTaken -> #(Model(..model, taken: !model.taken), effect.none())
     UserSubmittedEmail -> #(Model(..model, sent: model.email), effect.none())
+    ProfileChecked(valid) -> #(
+      Model(..model, profile_valid: valid),
+      effect.none(),
+    )
     UserConfirmedSend -> #(
       Model(..model, send: slide_to_confirm.Pending),
       later(1500, SendFinished),

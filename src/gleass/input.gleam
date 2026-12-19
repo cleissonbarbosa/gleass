@@ -19,8 +19,9 @@
 //// it is in, the reasons a value changes. Your attributes go on the native
 //// `<input>` (`type_`, `name`, `placeholder`, `required`, `disabled`…). Put it
 //// in a `gleass/field` for a visible label, a description and errors (see
-//// `error`). A value that fails its check shakes the field, or the whole Field
-//// around it. Without WebGL2 it is a plain frosted field with a clear button
+//// `error` for a floating pill or `inline_error` for stacked fields).
+//// A value that fails its check shakes the field, or the whole Field around it.
+//// Without WebGL2 it is a plain frosted field with a clear button
 //// at its end.
 
 import gleam/dynamic/decode
@@ -451,6 +452,40 @@ pub type Match {
   Own
 }
 
+/// A message that takes its own space under the control. Put it after
+/// `input.view` or `textarea.view` inside a `field.view`. It stays visible
+/// and describes the control while the error matches. There is no pill or
+/// timer, so the next field always has room.
+///
+/// ```gleam
+/// input.inline_error(input.ValueMissing, "Enter your email.")
+/// ```
+pub fn inline_error(match: Match, message: String) -> Element(msg) {
+  inline_error_element(
+    match,
+    [attribute.class("text-[13px] text-red-600 dark:text-red-400")],
+    [html.text(message)],
+  )
+}
+
+/// `inline_error` with your own classes and children. For an icon beside
+/// the message, use a flex row and mark a decorative icon `aria_hidden(True)`.
+/// The Field manages visibility and links this element to the control.
+pub fn inline_error_element(
+  match: Match,
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg) {
+  element.element(
+    "ui-field-error",
+    list.append(
+      option.values([option.map(match_name(match), attribute("match", _))]),
+      attributes,
+    ),
+    children,
+  )
+}
+
 /// The message of a field that failed its check, as a pill that rises in
 /// under the field and goes up and out of a blur two seconds later; it comes
 /// in anew on every failed submit. Put it right after the `input.view` inside
@@ -512,14 +547,7 @@ pub fn error_element(
       // The Field's own error, out of sight: it is what describes the input
       // to a screen reader. The pill is a picture of it that comes and goes
       // on its own time.
-      element.element(
-        "ui-field-error",
-        [
-          attribute.class("sr-only"),
-          ..option.values([option.map(flag, attribute("match", _))])
-        ],
-        message,
-      ),
+      inline_error_element(match, [attribute.class("sr-only")], message),
       // One cell: a pill that leaves and the one that takes its place lie one
       // over the other.
       html.div(
