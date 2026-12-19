@@ -64,6 +64,21 @@ test('the glass draws, and nothing goes wrong on the way', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('switch and checkbox hints describe the control and remain clickable', async ({ page }) => {
+  await open(page)
+  const toggle = page.locator('#glass-switch')
+  await expect(toggle).toHaveAccessibleName('Notificações')
+  await expect(toggle).toHaveAccessibleDescription('Avisos de novos cartões')
+  await page.getByText('Avisos de novos cartões').click()
+  await expect(toggle).not.toBeChecked()
+
+  const checkbox = page.locator('#glass-checkbox')
+  await expect(checkbox).toHaveAccessibleName('Lembrar este aparelho')
+  await expect(checkbox).toHaveAccessibleDescription('Somente em dispositivos pessoais')
+  await page.getByText('Somente em dispositivos pessoais').click()
+  await expect(checkbox).toBeChecked()
+})
+
 test('a switch answers the space bar, and the model hears it', async ({ page }) => {
   await open(page)
   const control = page.locator('#glass-switch')

@@ -170,7 +170,11 @@ pub fn view(
           True -> [attribute.disabled(True)]
           False -> []
         },
-        option.values([option.map(checkbox.name, attribute.name)]),
+        // Keep the hint clickable inside the label, but announce it separately.
+        option.values([
+          option.map(checkbox.name, attribute.name),
+          option.map(checkbox.description, attribute.aria_description),
+        ]),
         case checkbox.on_change {
           // A mixed state is not checked.
           Some(on_change) -> [
@@ -244,9 +248,15 @@ pub fn view(
               ),
               ..case checkbox.description {
                 Some(description) -> [
-                  html.span([attribute.class("text-[12px] text-neutral-500")], [
-                    html.text(description),
-                  ]),
+                  html.span(
+                    [
+                      attribute.aria_hidden(True),
+                      attribute.class("text-[12px] text-neutral-500"),
+                    ],
+                    [
+                      html.text(description),
+                    ],
+                  ),
                 ]
                 None -> []
               }

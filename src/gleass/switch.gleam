@@ -176,7 +176,11 @@ pub fn view(
           True -> [attribute.disabled(True)]
           False -> []
         },
-        option.values([option.map(switch.name, attribute.name)]),
+        // Keep the hint clickable inside the label, but announce it separately.
+        option.values([
+          option.map(switch.name, attribute.name),
+          option.map(switch.description, attribute.aria_description),
+        ]),
         case switch.on_change {
           Some(on_change) -> [
             event.on(
@@ -238,9 +242,15 @@ pub fn view(
             ),
             ..case switch.description {
               Some(description) -> [
-                html.span([attribute.class("text-[12px] text-neutral-500")], [
-                  html.text(description),
-                ]),
+                html.span(
+                  [
+                    attribute.aria_hidden(True),
+                    attribute.class("text-[12px] text-neutral-500"),
+                  ],
+                  [
+                    html.text(description),
+                  ],
+                ),
               ]
               None -> []
             }

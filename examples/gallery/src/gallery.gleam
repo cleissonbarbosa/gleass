@@ -591,6 +591,7 @@ fn controls_stage(model: Model) -> Element(Msg) {
         ]),
         html.div([attribute.class("flex flex-col gap-4")], [
           checkbox.new("Lembrar este aparelho")
+            |> checkbox.description("Somente em dispositivos pessoais")
             |> checkbox.checked(model.remember)
             |> checkbox.on_change(UserToggledRemember)
             |> checkbox.view([attribute.id("glass-checkbox")]),
