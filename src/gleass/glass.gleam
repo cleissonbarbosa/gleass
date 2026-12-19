@@ -12,8 +12,10 @@
 //// ```
 ////
 //// The host keeps its own CSS look until the first glass frame is drawn; then
-//// it gets `data-glass-ready` and drops its background, border and shadow. With
-//// no WebGL2 nothing changes and the CSS look stays.
+//// it gets `data-glass-ready`. The glass makes the background and border
+//// colour transparent and removes the backdrop filter with `!important`.
+//// The host keeps its box shadow, including any focus ring. Without WebGL2
+//// the whole CSS look stays.
 ////
 //// The engine writes `style` on the host (its `scale` and `translate`) and
 //// `style`, `width` and `height` on the canvas: don't set those yourself.

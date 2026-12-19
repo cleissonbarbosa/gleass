@@ -12,8 +12,8 @@
 // pulled (`pullPage`), from when it comes onto the page until it leaves.
 //
 // The page has to be the new one when the sweep's `change` returns: it is pictured then. Lustre
-// renders on the next animation frame, and a view transition holds frames back while it turns the
-// page, so the frame Lustre asks for while the message is dispatched is run at once (`flushed`).
+// renders on the next frame. If the browser holds frames back during a view transition, the kit's
+// own FREEZE deadline releases it and plays the wave over the newly rendered page (alone).
 
 import { pullPage, sweepFrom, sweepPage, warmSweep, type SWEEP, type SweepFrom, type SweepOptions } from '../vendor/liquid-glass/glass-sweep'
 
@@ -37,23 +37,6 @@ const SAFETY = 12000
 
 const FROM: readonly SweepFrom[] = ['top', 'bottom', 'left', 'right', 'center']
 const fromOf = (word: string): SweepFrom | undefined => (FROM.includes(word as SweepFrom) ? (word as SweepFrom) : undefined)
-
-/**
- * Runs `send` (a dispatch) and the frame it asks for, at once: Lustre's render, so the DOM is the
- * new page when this returns. (A frame asked for after it is a real one.)
- */
-function flushed(send: () => void) {
-  const real = window.requestAnimationFrame
-  const asked: FrameRequestCallback[] = []
-  window.requestAnimationFrame = (cb) => asked.push(cb)
-  try {
-    send()
-  } finally {
-    window.requestAnimationFrame = real
-  }
-  const now = performance.now()
-  for (const cb of asked) cb(now)
-}
 
 /**
  * Begins a turn named `name`: the page leans in towards the element `selector` finds while the
@@ -103,9 +86,10 @@ function turnNow(t: Turn) {
   window.clearTimeout(t.late)
   if (t.turned || !t.turn) return
   t.turned = true
-  const turn = t.turn
-  flushed(() => void turn())
-  return new Promise((done) => setTimeout(done, 0))
+  t.turn()
+  // Lustre queued its render either earlier or during the dispatch. Our frame runs after it,
+  // including the MutationObserver callbacks that bind the new DOM, without flushing other apps.
+  return new Promise<void>((done) => requestAnimationFrame(() => done()))
 }
 
 /** The work of the turn named `name` is done: the page turns with `turn`, behind the band where one plays. */

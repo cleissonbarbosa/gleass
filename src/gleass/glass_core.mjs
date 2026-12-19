@@ -4332,11 +4332,11 @@ var GROW_WIDE = 128;
 var GLASS_CSS = `
 ${TEMPO_CSS}
 /* Layered, so a utility class on the host (absolute, fixed) still wins over relative. */
-@layer components{:where([data-glass-host]){position:relative;isolation:isolate}}
+@layer{:where([data-glass-host]){position:relative;isolation:isolate}}
 /* Unlayered on purpose: once the glass draws, it must beat the host's own fill utilities. */
 /* No grey flash on a tap: the glass answers the press itself. */
 [data-glass-host],[data-glass-anchor]{-webkit-tap-highlight-color:transparent}
-[data-glass-host][data-glass-ready]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-glass-host][data-glass-ready]{background:transparent!important;border-color:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 @keyframes glass-marquee{to{transform:translateX(-50%)}}
 [data-glass-marquee]{animation:glass-marquee var(--glass-marquee-duration,5s) linear infinite}
 /* Swapped labels and icons rise from a soft blur; a check draws itself in. */
@@ -13872,18 +13872,6 @@ var turns = /* @__PURE__ */ new Map();
 var SAFETY = 12e3;
 var FROM2 = ["top", "bottom", "left", "right", "center"];
 var fromOf = (word2) => FROM2.includes(word2) ? word2 : void 0;
-function flushed(send) {
-  const real = window.requestAnimationFrame;
-  const asked = [];
-  window.requestAnimationFrame = (cb) => asked.push(cb);
-  try {
-    send();
-  } finally {
-    window.requestAnimationFrame = real;
-  }
-  const now2 = performance.now();
-  for (const cb of asked) cb(now2);
-}
 function beginSweep(name, selector, from, colors, tune) {
   letGoSweep(name);
   let done = () => {
@@ -13924,9 +13912,8 @@ function turnNow(t) {
   window.clearTimeout(t.late);
   if (t.turned || !t.turn) return;
   t.turned = true;
-  const turn2 = t.turn;
-  flushed(() => void turn2());
-  return new Promise((done) => setTimeout(done, 0));
+  t.turn();
+  return new Promise((done) => requestAnimationFrame(() => done()));
 }
 function landSweep(name, turn2) {
   const t = turns.get(name);

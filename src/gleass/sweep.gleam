@@ -110,9 +110,9 @@ pub fn begin(sweep: Sweep, name: String, at selector: String) -> Effect(msg) {
 
 /// The work of the turn `name` is done: the wave crosses the screen, and `msg`
 /// is dispatched behind it, inside the view transition. Let it turn the page
-/// (and land the success of what was pressed): the new page is pictured as it
-/// is when your update returns. Where no sweep plays, `msg` is dispatched at
-/// once.
+/// (and land the success of what was pressed). The wave waits for Lustre to
+/// render. If the browser pauses frames during a transition, the wave plays
+/// over the new page alone. Where no sweep plays, `msg` is dispatched at once.
 pub fn land(name: String, msg: msg) -> Effect(msg) {
   effect.from(fn(dispatch) { do_land(name, fn() { dispatch(msg) }) })
 }
