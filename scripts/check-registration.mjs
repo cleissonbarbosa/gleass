@@ -28,6 +28,15 @@ assert.deepEqual(one.entries, ['button.js'])
 assert.equal(all.entries.length, 22)
 assert.ok(one.size < all.size)
 
+const slider = await bundle('Slider', `
+  import { register } from './gleass/glass.mjs'
+  import * as slider from './gleass/range_slider.mjs'
+  import { toList } from './gleam.mjs'
+  register()
+  console.log(slider.view(slider.new$('Volume'), toList([])))
+`)
+assert.deepEqual(slider.entries.sort(), ['field.js', 'slider.js'])
+
 const format = await bundle('Formatting', "export { format_number, fold } from './gleass/format.mjs'")
 assert.deepEqual(format.entries, [])
 assert.ok(!format.inputs.some(path => path.endsWith('/glass_core.mjs')))
