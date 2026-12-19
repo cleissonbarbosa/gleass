@@ -7973,13 +7973,13 @@ function controlsIn(node, into) {
 
 // js/dialog.ts
 var PART = ":is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]";
-function workOf(part2) {
+function workOf(part2, read3 = () => part2.getAttribute("data-glass-work")) {
   return new Promise((resolve, reject) => {
     let started2 = false;
     let frames = 0;
     const look2 = () => {
       if (!part2.isConnected) return resolve();
-      const work = part2.getAttribute("data-glass-work");
+      const work = read3();
       if (work === "running") started2 = true;
       else if (started2 || ++frames > 2) {
         if (work === "failed") reject(new Error("The work of this Close part failed."));
@@ -10029,6 +10029,20 @@ function bind3(root) {
   const pick = (event) => {
     if (event.target instanceof Element && event.target.closest("button")) root.querySelector("input")?.focus();
   };
+  const action = (event) => {
+    if (event.target !== root) return;
+    const detail = event.detail;
+    if (typeof detail?.waitUntil !== "function") return;
+    const items = root.querySelectorAll("ui-command-item[data-glass-work]");
+    for (const item of items) {
+      if (item.closest("ui-command") === root && item.getAttribute("value") === detail.value) {
+        const key = detail.value;
+        detail.waitUntil(workOf(root, () => root.glassPendingItems?.includes(key) ? "running" : "idle"));
+        break;
+      }
+    }
+  };
+  root.addEventListener("action", action);
   root.addEventListener("focusin", focusin);
   root.addEventListener("focusout", focusout);
   root.addEventListener("pointerenter", enter);
@@ -10037,6 +10051,7 @@ function bind3(root) {
   host.addEventListener("click", pick);
   search.undo = () => {
     ro2.disconnect();
+    root.removeEventListener("action", action);
     root.removeEventListener("focusin", focusin);
     root.removeEventListener("focusout", focusout);
     root.removeEventListener("pointerenter", enter);
@@ -14184,20 +14199,22 @@ function renderToast(item, el) {
   else el.setAttribute("data-glass-toast-icon", icon === "" ? "none" : "own");
   const slot = el.querySelector("[data-glass-toast-own-icon]");
   if (slot && icon !== "kind" && icon !== "") slot.replaceChildren(markup(icon));
-  const href = item.action?.href;
   const action = el.querySelector("ui-toast-action");
-  if (href && action) {
-    let link = action.querySelector(":scope > a");
-    if (!link) {
-      const button = action.querySelector(":scope > button");
-      link = document.createElement("a");
-      for (const { name, value } of button?.attributes ?? []) if (name !== "type") link.setAttribute(name, value);
-      (button ?? action.firstChild)?.replaceWith(link);
-      if (!link.parentNode) action.append(link);
-    }
-    link.href = href;
-    link.textContent = item.action?.label ?? "";
+  if (!action) return;
+  const { href, label } = item.action ?? {};
+  const tag = href ? "a" : "button";
+  let target = action.querySelector(":scope > :is(a, button)");
+  if (!target || target.localName !== tag) {
+    const next2 = document.createElement(tag);
+    next2.className = target?.className ?? "";
+    next2.setAttribute("data-glass-pick", "");
+    if (!href) next2.setAttribute("type", "button");
+    action.replaceChildren(next2);
+    target = next2;
   }
+  action.toggleAttribute("hidden", label == null);
+  if (href) target.setAttribute("href", href);
+  if (target.textContent !== (label ?? "")) target.textContent = label ?? "";
 }
 function markup(html) {
   const template = document.createElement("template");

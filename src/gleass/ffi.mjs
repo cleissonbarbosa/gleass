@@ -43,13 +43,49 @@ export function show_toast(kind, title, description, id, duration, action, on_ac
   if (duration === -2) options.duration = Infinity
   else if (duration >= 0) options.duration = duration
   if (action !== "" && extra.href !== "") options.action = { label: action, href: extra.href }
-  else if (action !== "") options.action = { label: action, onAction: () => void on_action() }
+  else if (action !== "" && extra.wait_for_update && id !== "") {
+    options.action = { label: action, dismiss: false, onAction: () => untilToastChanges(id, on_action) }
+  } else if (action !== "") options.action = { label: action, onAction: () => void on_action() }
+  // A show with the same id also replaces the previous action.
+  else if (id) options.action = undefined
   if (cancel !== "") options.cancel = { label: cancel, onCancel: () => void on_cancel() }
   if (extra.priority !== "") options.priority = extra.priority
   // Read by the toaster's renderToast (js/toast.ts): markup, and the icon.
   options.data = { glass: { title: extra.title, description: extra.description, icon: extra.icon } }
+  if (extra.update_only) {
+    if (!id) return ""
+    // UI SDK merges same-kind updates. Restore its defaults when the new
+    // toast omits a lifetime or priority, including after a persistent toast.
+    const next = {
+      title,
+      type: kind === "plain" ? "default" : kind,
+      duration: kind === "loading" ? Infinity : 5000,
+      priority: kind === "error" ? "assertive" : "polite",
+      description: undefined,
+      cancel: undefined,
+      ...options,
+    }
+    return toast.update(id, next) ? id : ""
+  }
   const show = kind === "plain" ? toast : toast[kind]
   return show(title, options)
+}
+
+// UI SDK holds the timer and marks the action busy while this promise is
+// pending. An update replaces the queue entry, even if its id stays the same.
+// Subscribe only while that exact entry is still there. A synchronous update
+// in the handler may already have replaced it.
+function untilToastChanges(id, dispatch) {
+  const entry = toast.toasts().find(item => item.id === id)
+  dispatch()
+  if (!entry || !toast.toasts().includes(entry)) return
+  return new Promise(resolve => {
+    const stop = toast.subscribe(() => {
+      if (toast.toasts().includes(entry)) return
+      stop()
+      resolve()
+    })
+  })
 }
 
 /** Dismisses the toast with this id, or every toast for "". */

@@ -21,7 +21,10 @@
 //// stack, screen reader announcements); it builds each toast from the
 //// template this module renders. The kit's engine owns the glass, and its
 //// toaster (js/toast.ts) the pile, the list and the header. All the toasters
-//// on a page show the one queue of `show`.
+//// on a page show the one queue of `show`. Independent queues
+//// (`createToaster`) and a custom portal `container` are not exposed. Use
+//// `icon`, `with_title` and `with_description` for static markup. The React
+//// kit's render-function children are not part of this API.
 
 import gleam/float
 import gleam/int
@@ -68,6 +71,7 @@ pub opaque type Toaster {
     expanded: Bool,
     max_visible: Option(Int),
     shortcut: Option(String),
+    pending_announcement: Option(String),
     label: String,
     class: String,
     toast_class: String,
@@ -92,6 +96,7 @@ pub fn toaster() -> Toaster {
     expanded: False,
     max_visible: None,
     shortcut: None,
+    pending_announcement: None,
     label: "",
     class: "",
     toast_class: "",
@@ -171,6 +176,12 @@ pub fn shortcut(toaster: Toaster, key: String) -> Toaster {
   Toaster(..toaster, shortcut: Some(key))
 }
 
+/// What screen readers hear if an action is still pending after one
+/// second. UI SDK says "Loading" by default.
+pub fn pending_announcement(toaster: Toaster, text: String) -> Toaster {
+  Toaster(..toaster, pending_announcement: Some(text))
+}
+
 /// The stack's name for screen readers.
 pub fn label(toaster: Toaster, label: String) -> Toaster {
   Toaster(..toaster, label:)
@@ -223,6 +234,12 @@ pub fn view(toaster: Toaster) -> Element(msg) {
         Some(key) -> [attribute("shortcut", key)]
         None -> []
       },
+      option.values([
+        option.map(toaster.pending_announcement, attribute(
+          "pending-announcement",
+          _,
+        )),
+      ]),
       case toaster.label {
         "" -> []
         label -> [attribute.aria_label(label)]
@@ -321,6 +338,7 @@ pub opaque type Toast(msg) {
     id: String,
     duration: Int,
     action: Option(#(String, msg)),
+    wait_for_update: Bool,
     link: Option(#(String, String)),
     cancel: Option(#(String, msg)),
     dismissible: Bool,
@@ -340,6 +358,7 @@ pub fn new(title: String) -> Toast(msg) {
     id: "",
     duration: -1,
     action: None,
+    wait_for_update: False,
     link: None,
     cancel: None,
     dismissible: True,
@@ -406,7 +425,41 @@ pub fn persistent(toast: Toast(msg)) -> Toast(msg) {
 /// A button that does something, like Undo: a soft pill. Pressing it sends
 /// `msg` and dismisses the toast.
 pub fn action(toast: Toast(msg), label: String, msg: msg) -> Toast(msg) {
-  Toast(..toast, action: Some(#(label, msg)), link: None)
+  Toast(
+    ..toast,
+    action: Some(#(label, msg)),
+    link: None,
+    wait_for_update: False,
+  )
+}
+
+/// An action whose work finishes later. A press sends `msg` once, pauses
+/// the timer and keeps the button pending until the toast is updated or
+/// dismissed. Give it a non-empty id. Return `dismiss(id)` or `update`
+/// with that id when the work ends. To let the user try again, put an
+/// action on the updated toast too.
+///
+/// ```gleam
+/// toast.new("Upload paused")
+/// |> toast.action_until_update("Retry", UserRetried, id: "upload")
+/// |> toast.show
+///
+/// // When the work is done:
+/// toast.new("Uploaded") |> toast.kind(toast.Success) |> toast.update("upload")
+/// ```
+pub fn action_until_update(
+  toast: Toast(msg),
+  label: String,
+  msg: msg,
+  id id: String,
+) -> Toast(msg) {
+  Toast(
+    ..toast,
+    id:,
+    action: Some(#(label, msg)),
+    link: None,
+    wait_for_update: True,
+  )
 }
 
 /// The action as a link, in place of `action`: it goes to `href` as any link
@@ -416,7 +469,12 @@ pub fn action_link(
   label: String,
   href: String,
 ) -> Toast(msg) {
-  Toast(..toast, link: Some(#(label, href)), action: None)
+  Toast(
+    ..toast,
+    link: Some(#(label, href)),
+    action: None,
+    wait_for_update: False,
+  )
 }
 
 /// A button that dismisses it, as plain text beside the action (Dismiss, Got
@@ -433,6 +491,17 @@ pub fn dismissible(toast: Toast(msg), dismissible: Bool) -> Toast(msg) {
 
 /// Shows the toast on the page's toasters.
 pub fn show(toast: Toast(msg)) -> Effect(msg) {
+  send(toast, update_only: False)
+}
+
+/// Replace an existing toast by id. The new toast brings its own actions,
+/// duration and priority. If the old one was dismissed while its work ran,
+/// it stays dismissed. An empty id does nothing.
+pub fn update(toast: Toast(msg), id: String) -> Effect(msg) {
+  send(Toast(..toast, id:), update_only: True)
+}
+
+fn send(toast: Toast(msg), update_only update_only: Bool) -> Effect(msg) {
   use dispatch <- effect.from
   let #(action, on_action) = button_of(toast.action, dispatch)
   let #(action, href) = case toast.link {
@@ -465,6 +534,8 @@ pub fn show(toast: Toast(msg)) -> Effect(msg) {
         Some(Assertive) -> "assertive"
       },
       href:,
+      wait_for_update: toast.wait_for_update,
+      update_only:,
     ),
   )
   Nil
@@ -480,6 +551,8 @@ type Extra {
     icon: String,
     priority: String,
     href: String,
+    wait_for_update: Bool,
+    update_only: Bool,
   )
 }
 

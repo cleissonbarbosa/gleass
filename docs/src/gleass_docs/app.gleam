@@ -59,6 +59,7 @@ pub type Model {
     found: List(#(String, String)),
     looking: Bool,
     opened_result: String,
+    opening_music: Bool,
     toasts: Int,
     toasts_below: Bool,
     toasted: String,
@@ -125,6 +126,9 @@ pub type Msg {
   UserChoseLayer(Option(String))
   ServerFound(String, List(#(String, String)))
   UserOpenedResult(String, String)
+  MusicOpened
+  UserRetriedToast
+  RetryFinished
   UserToasted(toast.Kind)
   UserUndid
   UserDismissedToast
@@ -196,6 +200,7 @@ pub fn init(flags: #(Route, Bool)) -> #(Model, Effect(Msg)) {
       layer: None,
       found: [],
       looking: False,
+      opening_music: False,
       opened_result: "nothing yet",
       toasts: 0,
       toasts_below: False,
@@ -348,6 +353,22 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True -> #(Model(..model, found:, looking: False), effect.none())
         False -> #(model, effect.none())
       }
+    UserOpenedResult("music", "apps") -> #(
+      Model(..model, opening_music: True),
+      later(1800, MusicOpened),
+    )
+    MusicOpened -> #(
+      Model(..model, opening_music: False, opened_result: "apps:music"),
+      effect.none(),
+    )
+    UserRetriedToast -> #(
+      Model(..model, toasted: "syncing"),
+      later(1800, RetryFinished),
+    )
+    RetryFinished -> #(
+      Model(..model, toasted: "synced"),
+      toast.new("Synced") |> toast.kind(toast.Success) |> toast.update("sync"),
+    )
     UserOpenedResult(item, layer) -> #(
       Model(..model, opened_result: layer <> ": " <> item, query: ""),
       effect.none(),
@@ -457,6 +478,13 @@ fn toasted(model: Model, kind: toast.Kind) -> #(Model, Effect(Msg)) {
       toast.new("Event created")
         |> toast.description("Friday, June 12 at 10:00")
         |> toast.action("Undo", UserUndid)
+        |> toast.show,
+    )
+    toast.Warning -> #(
+      model,
+      toast.new("Sync paused")
+        |> toast.kind(toast.Warning)
+        |> toast.action_until_update("Retry", UserRetriedToast, id: "sync")
         |> toast.show,
     )
     toast.Error -> #(

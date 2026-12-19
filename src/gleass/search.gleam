@@ -69,6 +69,7 @@ pub opaque type Item(msg) {
     icon: Option(Element(msg)),
     keywords: List(String),
     disabled: Bool,
+    pending: Option(Bool),
   )
 }
 
@@ -82,6 +83,7 @@ pub fn item(value: String, label: String) -> Item(msg) {
     icon: None,
     keywords: [],
     disabled: False,
+    pending: None,
   )
 }
 
@@ -102,6 +104,15 @@ pub fn keywords(item: Item(msg), keywords: List(String)) -> Item(msg) {
 
 pub fn item_disabled(item: Item(msg), disabled: Bool) -> Item(msg) {
   Item(..item, disabled:)
+}
+
+/// Whether the action for this result is running. Pass the flag from your
+/// model on every render, starting with `False`. Set it to `True` in
+/// response to `on_action` and back to `False` when the work ends. While
+/// pending the result ignores further presses, even if a query filters it
+/// out and brings it back. Use `pending` on a layer while fetching its results.
+pub fn item_pending(item: Item(msg), pending: Bool) -> Item(msg) {
+  Item(..item, pending: Some(pending))
 }
 
 pub opaque type Layer(msg) {
@@ -324,6 +335,26 @@ fn rank(item: Item(msg), typed: String) -> Int {
   }
 }
 
+fn item_key(layer: Layer(msg), item: Item(msg)) -> String {
+  layer.value <> ":" <> item.value
+}
+
+// The command stays mounted while a new query or layer hides a result.
+// Tell the bridge which actions are running across all layers.
+fn pending_keys(layers: List(Layer(msg))) -> json.Json {
+  layers
+  |> list.flat_map(fn(layer) {
+    list.append(layer.items, layer.results)
+    |> list.filter_map(fn(item) {
+      case item.pending {
+        Some(True) -> Ok(item_key(layer, item))
+        _ -> Error(Nil)
+      }
+    })
+  })
+  |> json.array(json.string)
+}
+
 /// The results for what is typed, best first (equals keep the layers' order),
 /// and the layers that answered, also those whose results the limit left out.
 fn rows(search: Search(msg)) -> #(List(Row(msg)), List(Layer(msg))) {
@@ -340,12 +371,7 @@ fn rows(search: Search(msg)) -> #(List(Row(msg)), List(Layer(msg))) {
           #(item, int.max(1, rank(item, typed)))
         })
       list.map(list.append(own, sent), fn(pair) {
-        Row(
-          key: layer.value <> ":" <> { pair.0 }.value,
-          item: pair.0,
-          layer:,
-          score: pair.1,
-        )
+        Row(key: item_key(layer, pair.0), item: pair.0, layer:, score: pair.1)
       })
     })
     |> list.filter(fn(row) { row.score > 0 })
@@ -446,6 +472,7 @@ pub fn view(search: Search(msg)) -> Element(msg) {
       [
         attribute("data-glass-search", ""),
         attribute("data-glass-search-after", int.to_string(search.layers_after)),
+        attribute.property("glassPendingItems", pending_keys(search.layers)),
         attribute("filter", "false"),
         attribute("status", case loading {
           True -> "loading"
@@ -480,7 +507,13 @@ pub fn view(search: Search(msg)) -> Element(msg) {
         Some(on_action) -> [
           event.on("action", {
             use key <- decode.subfield(["detail", "value"], decode.string)
-            case list.find(rows, fn(row) { row.key == key }) {
+            case
+              list.find(rows, fn(row) {
+                row.key == key
+                && !row.item.disabled
+                && row.item.pending != Some(True)
+              })
+            {
               Ok(row) ->
                 decode.success(on_action(row.item.value, row.layer.value))
               Error(_) -> decode.failure(on_action("", ""), "a result")
@@ -811,7 +844,18 @@ fn body(
                       attribute("label", row.item.label),
                       attribute("data-glass-item", ""),
                       attribute.class(row_class),
-                      ..when(row.item.disabled, attribute("disabled", ""))
+                      ..case row.item.pending {
+                        Some(True) -> [
+                          attribute("data-glass-work", "running"),
+                          attribute("disabled", ""),
+                        ]
+                        Some(False) -> [
+                          attribute("data-glass-work", "idle"),
+                          ..when(row.item.disabled, attribute("disabled", ""))
+                        ]
+                        None ->
+                          when(row.item.disabled, attribute("disabled", ""))
+                      }
                     ],
                     line(row, root),
                   ),

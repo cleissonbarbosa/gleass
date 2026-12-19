@@ -27,7 +27,10 @@ wait while the stack is hovered or focused, swiping, Escape, F6 into the
 stack, screen reader announcements); it builds each toast from the
 template this module renders. The kit's engine owns the glass, and its
 toaster (js/toast.ts) the pile, the list and the header. All the toasters
-on a page show the one queue of `show`.
+on a page show the one queue of `show`. Independent queues
+(`createToaster`) and a custom portal `container` are not exposed. Use
+`icon`, `with_title` and `with_description` for static markup. The React
+kit's render-function children are not part of this API.
 
 ## Examples
 
@@ -36,7 +39,9 @@ on a page show the one queue of `show`.
 `toast.show` is an effect: `update` returns it, with an action or a cancel
 button whose message comes back to `update`. A loading toast is replaced
 by the next toast of the same `id`. The toaster renders the stack; hover
-or focus it (F6 jumps there) to open it into a list.
+or focus it (F6 jumps there) to open it into a list. Choose Warning and
+press Retry. The button stays pending until `toast.update` replaces the
+notification, unless you have already dismissed it.
 
 ```gleam
 fn kinds(model: Model) -> Element(Msg) {
@@ -77,6 +82,7 @@ fn kinds(model: Model) -> Element(Msg) {
         False -> toast.Top
       })
       |> toast.title("Notifications")
+      |> toast.pending_announcement("Syncing")
       |> toast.label("Notifications")
       |> toast.view,
   ])
@@ -272,6 +278,15 @@ pub fn shortcut(toaster: Toaster, key: String) -> Toaster
 The key that moves focus into the stack and back (`"F6"`, `"alt+t"`), or
 `""` for none.
 
+#### `pending_announcement`
+
+```gleam
+pub fn pending_announcement(toaster: Toaster, text: String) -> Toaster
+```
+
+What screen readers hear if an action is still pending after one
+second. UI SDK says "Loading" by default.
+
 #### `label`
 
 ```gleam
@@ -410,6 +425,32 @@ pub fn action(toast: Toast(msg), label: String, msg: msg) -> Toast(msg)
 A button that does something, like Undo: a soft pill. Pressing it sends
 `msg` and dismisses the toast.
 
+#### `action_until_update`
+
+```gleam
+pub fn action_until_update(
+  toast: Toast(msg),
+  label: String,
+  msg: msg,
+  id id: String,
+) -> Toast(msg)
+```
+
+An action whose work finishes later. A press sends `msg` once, pauses
+the timer and keeps the button pending until the toast is updated or
+dismissed. Give it a non-empty id. Return `dismiss(id)` or `update`
+with that id when the work ends. To let the user try again, put an
+action on the updated toast too.
+
+```gleam
+toast.new("Upload paused")
+|> toast.action_until_update("Retry", UserRetried, id: "upload")
+|> toast.show
+
+// When the work is done:
+toast.new("Uploaded") |> toast.kind(toast.Success) |> toast.update("upload")
+```
+
 #### `action_link`
 
 ```gleam
@@ -444,6 +485,16 @@ pub fn show(toast: Toast(msg)) -> Effect(msg)
 ```
 
 Shows the toast on the page's toasters.
+
+#### `update`
+
+```gleam
+pub fn update(toast: Toast(msg), id: String) -> Effect(msg)
+```
+
+Replace an existing toast by id. The new toast brings its own actions,
+duration and priority. If the old one was dismissed while its work ran,
+it stays dismissed. An empty id does nothing.
 
 #### `dismiss`
 

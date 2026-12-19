@@ -17,14 +17,14 @@ const PART = ':is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]'
 
 type ActionDetail = { waitUntil?: (promise: Promise<unknown>) => void }
 
-/** The work of the part, as its attribute says it, frame by frame, until it has run its course. */
-function workOf(part: Element): Promise<void> {
+/** Wait for a Close part or search result to finish the work reflected by its model. */
+export function workOf(part: Element, read = () => part.getAttribute('data-glass-work')): Promise<void> {
   return new Promise((resolve, reject) => {
     let started = false
     let frames = 0
     const look = () => {
       if (!part.isConnected) return resolve()
-      const work = part.getAttribute('data-glass-work')
+      const work = read()
       if (work === 'running') started = true
       else if (started || ++frames > 2) {
         if (work === 'failed') reject(new Error('The work of this Close part failed.'))

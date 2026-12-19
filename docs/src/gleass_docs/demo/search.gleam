@@ -12,7 +12,8 @@ import lustre/element/html
 ///
 /// The field looks in three layers at once. Apps and files are matched as you
 /// type; people come from a server that answers late, so that layer waits
-/// with `pending` until `update` has its answer.
+/// with `pending` until `update` has its answer. Choose Music to see one
+/// row wait for its own work with `item_pending`.
 pub fn everything(model: Model) -> Element(Msg) {
   html.div(
     [attribute.class("flex min-h-[26rem] w-full flex-col items-center gap-4")],
@@ -23,7 +24,9 @@ pub fn everything(model: Model) -> Element(Msg) {
           search.layer("apps", "Apps", ui.grid_icon(), [
             search.item("notes", "Notes"),
             search.item("calendar", "Calendar"),
-            search.item("music", "Music") |> search.keywords(["sound"]),
+            search.item("music", "Music")
+              |> search.keywords(["sound"])
+              |> search.item_pending(model.opening_music),
             search.item("photos", "Photos"),
           ]),
           search.layer("files", "Files", ui.folder_icon(), [
