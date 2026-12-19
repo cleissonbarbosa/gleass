@@ -18,7 +18,7 @@ checkbox.new("Remember this device")
 
 UI SDK's `ui-checkbox` owns the behaviour: the `checkbox` role, Space, the
 label, the value a form reads. The glass is drawn by the kit's controls
-renderer; without WebGL2 the checkbox is there, without its picture.
+renderer. Without WebGL2 or in forced colours, CSS draws the checkbox.
 
 ## Examples
 

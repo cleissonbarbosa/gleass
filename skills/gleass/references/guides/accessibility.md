@@ -56,6 +56,14 @@ menu.new([html.text("Settings")])
 (`@media (prefers-reduced-transparency: reduce)` says what the system asks
 for, where the browser supports it.)
 
+## Forced colours
+
+With `forced-colors: active`, glass canvases are hidden. Controls and panels
+use the system palette and visible borders. Switches, checkboxes and sliders
+use the same CSS as when WebGL2 is unavailable. Each switch's knob,
+checkbox mark and slider thumb follows its control's state even while its
+canvas is blank.
+
 ## Without WebGL2
 
 Every glass element wears a CSS look of its own (a frosted fill, a border and

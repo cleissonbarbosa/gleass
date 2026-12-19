@@ -477,6 +477,8 @@ async function createRuntime() {
   glCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     alive = false
+    // gleass: while the context is lost the old frame no longer follows the control.
+    for (const v of views) v.canvas.removeAttribute('data-glass-painted')
   })
   glCanvas.addEventListener('webglcontextrestored', () => {
     for (const v of views) {
@@ -734,6 +736,8 @@ async function createRuntime() {
     gl.drawArrays(gl.TRIANGLES, 0, 6)
     v.ctx.clearRect(0, 0, v.devW, v.devH)
     v.ctx.drawImage(glCanvas, 0, 0, v.devW, v.devH, 0, 0, v.devW, v.devH)
+    // gleass: only the first frame replaces the CSS fallback.
+    v.canvas.toggleAttribute('data-glass-painted', true)
   }
 
   function render(v: View, refresh: boolean) {
@@ -878,6 +882,8 @@ async function createRuntime() {
         stats: () => ({ renders: view.renders, ms: view.renderMs }),
         dispose: () => {
           views.delete(view)
+          // gleass: the same canvas may be attached elsewhere later.
+          canvas.removeAttribute('data-glass-painted')
           io.unobserve(canvas)
           gl.deleteTexture(view.bgTex)
           gl.deleteTexture(view.fgTex)
