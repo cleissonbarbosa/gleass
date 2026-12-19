@@ -23,6 +23,7 @@
 import gleam/float
 import gleam/json.{type Json}
 import gleam/list
+import gleass/glass
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
@@ -119,7 +120,7 @@ fn reel(attributes: List(Attribute(msg))) -> Element(msg) {
     [
       attribute.aria_hidden(True),
       attribute.class("t-reel"),
-      attribute("data-glass-counter", ""),
+      glass.marker("data-glass-counter"),
       ..attributes
     ],
     [],

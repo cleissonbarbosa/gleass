@@ -13,16 +13,22 @@ bundler that resolves npm packages, such as [Vite](https://vite.dev) with
 
 ```sh
 gleam add gleass
-npm install @ui-sdk/web@0.1.0-beta.13 @ui-sdk/core@0.1.0-beta.13
+npm install --save-exact @ui-sdk/web@0.1.0-beta.13 @ui-sdk/core@0.1.0-beta.13
 ```
 
-UI SDK is in beta, so gleass pins the exact version that the original kit pins.
+Pin **both** packages. A different beta may change the methods used to clear
+inputs or remove files, or change event details so a decoder drops the message.
+`gleass.register()` warns once if the installed versions differ.
 
 ## Register, then start
 
 Call `gleass.register()` once, before you start your app. It puts the kit's CSS
 on the page, registers the UI SDK elements, and starts watching the page for
-glass. It is safe to call more than once, and does nothing on the server.
+glass. Without it, the clear button and slide confirmation cannot send their
+messages. A component that needs the watcher warns once if rendered first.
+
+Registration, sweeps and toast effects do nothing on the server. Start those
+effects in the browser so each page has its own queue.
 
 ```gleam
 import gleass

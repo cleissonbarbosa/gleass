@@ -206,7 +206,7 @@ pub fn optics(layer: Layer, optics: List(Optic)) -> Layer {
 /// The layer's canvas. It must be the host's first child.
 pub fn view(layer: Layer) -> Element(msg) {
   html.canvas([
-    attribute("data-glass-layer", ""),
+    marker("data-glass-layer"),
     attribute.aria_hidden(True),
     ..options(layer)
   ])
@@ -226,7 +226,17 @@ pub fn has_corners(class: String) -> Bool {
 
 /// Marks the element the glass is drawn for.
 pub fn host() -> Attribute(msg) {
-  attribute("data-glass-host", "")
+  marker("data-glass-host")
+}
+
+@external(javascript, "./setup.mjs", "check_setup")
+fn check_setup() -> Nil
+
+// An element the watcher needs to attach, including controls with no layer.
+@internal
+pub fn marker(name: String) -> Attribute(msg) {
+  check_setup()
+  attribute(name, "")
 }
 
 /// The theme of a control and everything in it (`data-theme`).

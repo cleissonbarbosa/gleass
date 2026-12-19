@@ -193,7 +193,7 @@ pub fn view(
         html.canvas(
           list.flatten([
             [
-              attribute("data-glass-switch", ""),
+              glass.marker("data-glass-switch"),
               attribute.aria_hidden(True),
               attribute("data-switch-size", size_name(switch.size)),
             ],

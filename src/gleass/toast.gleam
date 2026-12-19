@@ -194,7 +194,7 @@ pub fn view(toaster: Toaster) -> Element(msg) {
   let attributes =
     list.flatten([
       [
-        attribute("data-glass-toaster", ""),
+        glass.marker("data-glass-toaster"),
         // No glass pictures the toasts: they stand over the page, and they move.
         attribute("data-glass-skip", ""),
         attribute("side", side_name(toaster.side)),
