@@ -390,7 +390,12 @@ pub fn trigger(
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
-  element.element(tag(dialog, "-trigger"), trigger_attributes(dialog), [
+  // UI SDK checks the trigger itself when handling a keyboard shortcut.
+  let attrs = [
+    attribute.disabled(button.is_disabled(button)),
+    ..trigger_attributes(dialog)
+  ]
+  element.element(tag(dialog, "-trigger"), attrs, [
     button.view_as(
       button,
       html.button,

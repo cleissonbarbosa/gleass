@@ -821,7 +821,7 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
     |> dialog.open(model.renaming)
     |> dialog.close_on_outside_press(False)
     |> dialog.on_open_change(RenameOpenChanged)
-  let ask = dialog.new() |> dialog.alert
+  let ask = dialog.new() |> dialog.alert |> dialog.shortcut("mod+k")
   html.section([attribute.class("flex flex-col items-center gap-6")], [
     html.div(
       [
@@ -922,6 +922,7 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
           dialog.trigger(
             ask,
             button.new()
+              |> button.disabled(model.said == "apagou")
               |> button.material(glass.Tinted)
               |> button.class("bg-rose-600 text-white"),
             [attribute.id("open-alert")],
