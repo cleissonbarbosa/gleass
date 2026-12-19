@@ -19,7 +19,7 @@
 // `data-glass-apart`, `data-glass-melting`, `data-glass-leaving` or `data-glass-flow`.
 
 import { getGlassEngine, glassTempo, stepSpring, type Spring } from '../vendor/liquid-glass/engine'
-import { workOf } from './work'
+import { workOf } from './dialog'
 import { ARRIVE_CSS, DROPLETS, FLOW_FADE, HEIGHT, SEARCH, SEARCH_QUICK } from './search-values'
 
 const ROOT = '[data-glass-search]'

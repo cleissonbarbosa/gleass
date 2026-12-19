@@ -7916,7 +7916,8 @@ function controlsIn(node, into) {
   for (const c of node.querySelectorAll(ALL)) into.add(c);
 }
 
-// js/work.ts
+// js/dialog.ts
+var PART = ":is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]";
 function workOf(part2) {
   return new Promise((resolve, reject) => {
     let started2 = false;
@@ -7926,7 +7927,7 @@ function workOf(part2) {
       const work = part2.getAttribute("data-glass-work");
       if (work === "running") started2 = true;
       else if (started2 || ++frames > 2) {
-        if (work === "failed") reject(new Error("The work of this action failed."));
+        if (work === "failed") reject(new Error("The work of this Close part failed."));
         else resolve();
         return;
       }
@@ -7935,9 +7936,6 @@ function workOf(part2) {
     requestAnimationFrame(look2);
   });
 }
-
-// js/dialog.ts
-var PART = ":is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]";
 var listening = false;
 function listenDialogs() {
   if (listening || typeof document === "undefined") return;
