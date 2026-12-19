@@ -4,6 +4,9 @@
 
 `gleass/carousel` · [Live examples](https://cleissonbarbosa.github.io/gleass/#/components/carousel) · [HexDocs](https://hexdocs.pm/gleass/gleass/carousel.html)
 
+**Experimental.** The upstream kit has taken the carousel off its site
+while it is being revised. Its behaviour may change in a future sync.
+
 GlassCarousel: a row of slides under glass controls. The slide in the middle
 is whole; its neighbours shrink and dim as they move away from it, the
 window's two ends blur and fade, and an optional thick glass on the ends
