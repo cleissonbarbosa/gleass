@@ -19,10 +19,10 @@ import gleam/float
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleass/glass.{type Theme}
+import gleass/internal/control
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
 
 pub type Size {
   /// 22 px tall.
@@ -179,10 +179,11 @@ pub fn view(
         option.values([option.map(switch.name, attribute.name)]),
         case switch.on_change {
           Some(on_change) -> [
-            event.on(
+            control.change(
               "checkedchange",
               decode.at(["detail", "value"], decode.bool)
                 |> decode.map(on_change),
+              controlled: option.is_some(switch.checked),
             ),
           ]
           None -> []

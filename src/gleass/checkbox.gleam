@@ -19,10 +19,10 @@ import gleam/float
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleass/glass.{type Theme}
+import gleass/internal/control
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
 
 pub type Size {
   /// An 18 px box.
@@ -174,13 +174,14 @@ pub fn view(
         case checkbox.on_change {
           // A mixed state is not checked.
           Some(on_change) -> [
-            event.on(
+            control.change(
               "checkedchange",
               decode.at(
                 ["detail", "value"],
                 decode.one_of(decode.bool, [decode.success(False)]),
               )
                 |> decode.map(on_change),
+              controlled: option.is_some(checkbox.checked),
             ),
           ]
           None -> []
