@@ -393,7 +393,9 @@ async function createRuntime() {
   let alive = false
 
   /** The program, the quad and the state every draw shares. Again after a lost context comes back. */
+  let generation = 0 // gleass: a late compile cannot reactivate a lost program.
   async function setUp() {
+    const own = ++generation
     // gleass: asked for before anything compiles (see the link below).
     const parallel = gl.getExtension('KHR_parallel_shader_compile')
     const compile = (type: number, src: string) => {
@@ -412,7 +414,8 @@ async function createRuntime() {
     gl.linkProgram(program)
     // gleass: the program links beside the page (KHR_parallel_shader_compile), and whether it has
     // linked is asked only once it has, as in engine.ts. (A lost context says it has.)
-    if (parallel) while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done))
+    if (parallel) while (own === generation && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done))
+    if (own !== generation || gl.isContextLost()) return false
     // A shader's own status is asked for only when linking fails (as in engine.ts).
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       if (gl.isContextLost()) return false
@@ -442,9 +445,10 @@ async function createRuntime() {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+    // gleass: setUp belongs to this generation.
+    alive = true
     return true
   }
-  alive = await setUp()
 
   /** Uploads a layer into its texture (made on first use), the backdrop with its mipmaps for the blur. */
   function upload(tex: WebGLTexture | null, unit: number, layer: HTMLCanvasElement, mipmapped: boolean) {
@@ -487,12 +491,15 @@ async function createRuntime() {
     }
     glW = glCanvas.width
     glH = glCanvas.height
-    // gleass: (setUp waits for the program to link.)
+    // gleass: an intervening frame may have consumed the dirty flags while linking.
     void setUp().then((ok) => {
-      alive = ok
+      if (!ok) return
+      for (const v of views) v.dirty = true
       wake()
-    })
+    }).catch((error) => console.warn('Liquid glass renderer unavailable after restore', error))
   })
+  // Install both context listeners before the first asynchronous link.
+  await setUp()
 
   const io = new IntersectionObserver((entries) => {
     for (const entry of entries) {

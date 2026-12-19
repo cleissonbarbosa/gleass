@@ -3,6 +3,8 @@
 The vendored files are upstream's as they are, but for these patches, each marked `gleass:` where it
 is made. They take away waits the page had for the GPU, measured on the gallery as it loads:
 
+- engine.ts: a restored context rebuilds the program and reuses the views. A failed link
+  switches to CSS and stops attempting to create contexts.
 - engine.ts: the glass's program links beside the page (KHR_parallel_shader_compile) and is asked
   whether it has linked only once it has. Asked at once, the page waited for it: its shader takes
   a second and more to build with nothing cached. Nothing is drawn until then.
@@ -79,7 +81,8 @@ patch(
     "    add: (v) => {\n"
     "      views.add(v)\n"
     "      // gleass: its canvas only ever shows what WebGL drew (see KNOWN_CLEAN).\n"
-    "      KNOWN_CLEAN.add(v.canvas)\n",
+    "      KNOWN_CLEAN.add(v.canvas)\n"
+    "      if (dead) v.lost()\n",
 )
 
 # --- engine.ts: the program links beside the page -----------------------------------------------
@@ -142,16 +145,19 @@ patch(
   /**
    * gleass: whether the program has linked, asked without waiting for it: with
    * KHR_parallel_shader_compile the GPU says so once it knows, and it is asked nothing else until
-   * then. Once it has, it is set up as it was right after linking, and every glass is drawn. One
-   * that did not link loses the context: the glass goes back to its CSS look, as when a context
-   * is lost (there is no engine to give back by then).
+   * then. Once it has, it is set up as it was right after linking, and every glass is drawn.
+   * A link failure stays on CSS. A context loss is recoverable.
    */
   let linked: boolean | null = false
   const ready = () => {
+    if (gl.isContextLost()) return false
     if (linked !== false) return linked === true
     if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return false
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (gl.isContextLost()) return false
       linked = null
+      engine = null
+      teardown()
       for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] shader failed to compile', gl.getShaderInfoLog(s))
       gl.getExtension('WEBGL_lose_context')?.loseContext()
       return false
@@ -184,12 +190,137 @@ patch(
     // gleass: until the program has linked (see `ready`), no glass is measured or drawn: motion
     // from outside goes on, and the next frame asks again.
     if (!ready()) {
+      if (dead) return
       stepDrivers(dt)
       wake()
       return
     }
 """,
 )
+
+# --- engine.ts: hand the restored context back to the same views -------------------------------
+
+patch(
+    ENGINE,
+    "  lost: () => void\n",
+    "  lost: () => void\n"
+    "  /** gleass: return from independent motion to the engine's loop. */\n"
+    "  restored?: () => void\n",
+)
+patch(
+    ENGINE,
+    """function createEngine(): GlassEngine | null {
+  const glCanvas = document.createElement('canvas')
+""",
+    """// gleass: the context can be restored on this canvas. View and motion registrations
+// stay live across a reset, including removals while the renderer is down.
+function createEngine(
+  glCanvas = document.createElement('canvas'),
+  views = new Set<GlassView>(),
+  drivers = new Set<(dt: number) => boolean>(),
+): GlassEngine | null {
+""",
+)
+patch(
+    ENGINE,
+    "  const views = new Set<GlassView>()\n",
+    "  // gleass: views belong to the canvas across restores.\n",
+)
+patch(
+    ENGINE,
+    "  const drivers = new Set<(dt: number) => boolean>()\n",
+    "  // gleass: drivers belong to the canvas across restores.\n",
+)
+patch(
+    ENGINE,
+    "  const coast = (now: number) => {\n",
+    "  let resumed = false // gleass: stop coasting when the rebuilt renderer takes over.\n"
+    "  const coast = (now: number) => {\n"
+    "    if (resumed) return\n",
+)
+patch(ENGINE, "  window.addEventListener(", "  listenWindow(", 20)
+patch(
+    ENGINE,
+    "  const AROUND_REST = 120\n",
+    """  const AROUND_REST = 120
+  // gleass: these listeners have the lifetime of the program, not the page.
+  const listeners = new AbortController()
+  const { signal } = listeners
+  const listenWindow = <K extends keyof WindowEventMap>(
+    type: K, listener: (event: WindowEventMap[K]) => void, options: AddEventListenerOptions | boolean,
+  ) => window.addEventListener(type, listener, { ...(typeof options === 'boolean' ? { capture: options } : options), signal })
+""",
+)
+patch(
+    ENGINE,
+    "    wake()\n  })\n  // Pull (PULL):",
+    "    wake()\n  }, { signal }) // gleass: release on context loss.\n  // Pull (PULL):",
+)
+patch(
+    ENGINE,
+    "  new MutationObserver(invalidateAll).observe(document.documentElement, {\n",
+    "  // gleass: the observer goes with the listeners.\n"
+    "  const themeObserver = new MutationObserver(invalidateAll)\n"
+    "  themeObserver.observe(document.documentElement, {\n",
+)
+patch(
+    ENGINE,
+    "  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })\n"
+    "  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)\n",
+    "  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })\n"
+    "  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll, { signal })\n",
+)
+patch(
+    ENGINE,
+    """  glCanvas.addEventListener('webglcontextlost', () => {
+    dead = true
+    for (const v of views) {
+""",
+    """  // gleass: the GPU has discarded all its resources. No timer or listener should
+  // keep the old program alive after the views return to their CSS look.
+  const teardown = () => {
+    dead = true
+    listeners.abort()
+    themeObserver.disconnect()
+    cancelAnimationFrame(raf)
+    clearTimeout(scrolling.timer)
+    for (const a of mirrored.values()) clearTimeout(a.timer)
+    for (const v of views) {
+      v.near = v.pulled = v.around = undefined
+""",
+)
+patch(
+    ENGINE,
+    """    startCoast()
+    engine = undefined
+  })
+""",
+    """    startCoast()
+  }
+  glCanvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    teardown()
+    // gleass: the bridges hold the shared engine object. Replace the implementation
+    // in place so both existing and newly mounted views use the same new resources.
+    glCanvas.addEventListener('webglcontextrestored', () => {
+      if (!engine) return
+      const next = createEngine(glCanvas, views, drivers)
+      if (!next) {
+        engine = null
+        return
+      }
+      resumed = true
+      Object.assign(engine, next)
+      for (const v of views) {
+        v.dirty = true
+        v.restored?.()
+      }
+      next.wake()
+    }, { once: true })
+  }, { signal })
+""",
+)
+
 
 # --- engine.ts: pictures are told apart on the GPU ---------------------------------------------------
 
@@ -402,7 +533,9 @@ patch(
 patch(
     RUNTIME,
     "  function setUp() {\n    const compile = ",
+    "  let generation = 0 // gleass: a late compile cannot reactivate a lost program.\n"
     "  async function setUp() {\n"
+    "    const own = ++generation\n"
     "    // gleass: asked for before anything compiles (see the link below).\n"
     "    const parallel = gl.getExtension('KHR_parallel_shader_compile')\n"
     "    const compile = ",
@@ -415,19 +548,31 @@ patch(
     """    gl.linkProgram(program)
     // gleass: the program links beside the page (KHR_parallel_shader_compile), and whether it has
     // linked is asked only once it has, as in engine.ts. (A lost context says it has.)
-    if (parallel) while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done))
+    if (parallel) while (own === generation && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((done) => requestAnimationFrame(done))
+    if (own !== generation || gl.isContextLost()) return false
     // A shader's own status is asked for only when linking fails (as in engine.ts).
 """,
 )
-patch(RUNTIME, "\n  alive = setUp()\n", "\n  alive = await setUp()\n")
 patch(
     RUNTIME,
-    "    alive = setUp()\n    wake()\n",
-    "    // gleass: (setUp waits for the program to link.)\n"
-    "    void setUp().then((ok) => {\n"
-    "      alive = ok\n"
-    "      wake()\n"
-    "    })\n",
+    "    return true\n  }\n  alive = setUp()\n",
+    "    // gleass: setUp belongs to this generation.\n"
+    "    alive = true\n"
+    "    return true\n  }\n",
+)
+patch(
+    RUNTIME,
+    "    alive = setUp()\n    wake()\n  })\n",
+    """    // gleass: an intervening frame may have consumed the dirty flags while linking.
+    void setUp().then((ok) => {
+      if (!ok) return
+      for (const v of views) v.dirty = true
+      wake()
+    }).catch((error) => console.warn('Liquid glass renderer unavailable after restore', error))
+  })
+  // Install both context listeners before the first asynchronous link.
+  await setUp()
+""",
 )
 
 

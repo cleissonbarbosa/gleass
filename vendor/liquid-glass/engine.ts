@@ -235,6 +235,8 @@ export type GlassView = {
   drawn?: () => void
   /** The GPU context is gone: return to the plain CSS look. */
   lost: () => void
+  /** gleass: return from independent motion to the engine's loop. */
+  restored?: () => void
   /**
    * `true`: a pointer that holds this glass pulls it after itself (see PULL). Buttons ask for it;
    * no other glass is pulled. A view may change it at any time: set back to `false`, held glass is let go.
@@ -1686,8 +1688,13 @@ void main() {
 }
 `
 
-function createEngine(): GlassEngine | null {
-  const glCanvas = document.createElement('canvas')
+// gleass: the context can be restored on this canvas. View and motion registrations
+// stay live across a reset, including removals while the renderer is down.
+function createEngine(
+  glCanvas = document.createElement('canvas'),
+  views = new Set<GlassView>(),
+  drivers = new Set<(dt: number) => boolean>(),
+): GlassEngine | null {
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
   const compile = (type: number, src: string) => {
@@ -2112,16 +2119,19 @@ void main() {
   /**
    * gleass: whether the program has linked, asked without waiting for it: with
    * KHR_parallel_shader_compile the GPU says so once it knows, and it is asked nothing else until
-   * then. Once it has, it is set up as it was right after linking, and every glass is drawn. One
-   * that did not link loses the context: the glass goes back to its CSS look, as when a context
-   * is lost (there is no engine to give back by then).
+   * then. Once it has, it is set up as it was right after linking, and every glass is drawn.
+   * A link failure stays on CSS. A context loss is recoverable.
    */
   let linked: boolean | null = false
   const ready = () => {
+    if (gl.isContextLost()) return false
     if (linked !== false) return linked === true
     if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return false
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (gl.isContextLost()) return false
       linked = null
+      engine = null
+      teardown()
       for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] shader failed to compile', gl.getShaderInfoLog(s))
       gl.getExtension('WEBGL_lose_context')?.loseContext()
       return false
@@ -2200,7 +2210,7 @@ void main() {
   /** What a view's canvas shows now: its uniforms (empty = nothing usable) and its CSS box. */
   const shown = new WeakMap<GlassView, { sent: number[]; box: string }>()
 
-  const views = new Set<GlassView>()
+  // gleass: views belong to the canvas across restores.
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   let dead = false
 
@@ -3182,7 +3192,7 @@ void main() {
   }
 
   /** Motion handed over from outside (see `drive` on GlassEngine): stepped first on every frame, until it rests. */
-  const drivers = new Set<(dt: number) => boolean>()
+  // gleass: drivers belong to the canvas across restores.
   const stepDrivers = (dt: number) => {
     let moving = false
     for (const step of [...drivers]) {
@@ -3195,7 +3205,9 @@ void main() {
   // draws, but the hosts still have to get where they were going.
   let coasting = false
   let coastedAt = 0
+  let resumed = false // gleass: stop coasting when the rebuilt renderer takes over.
   const coast = (now: number) => {
+    if (resumed) return
     const dt = coastedAt ? Math.min((now - coastedAt) / 1000, 1 / 30) : 1 / 60
     coastedAt = now
     coasting = stepDrivers(dt)
@@ -3218,6 +3230,7 @@ void main() {
     // gleass: until the program has linked (see `ready`), no glass is measured or drawn: motion
     // from outside goes on, and the next frame asks again.
     if (!ready()) {
+      if (dead) return
       stepDrivers(dt)
       wake()
       return
@@ -3349,6 +3362,12 @@ void main() {
   // costs nothing. A page that scrolls takes the glass and its surroundings along, and a box
   // with the glass inside it is its owner's to follow: neither is heard here.
   const AROUND_REST = 120
+  // gleass: these listeners have the lifetime of the program, not the page.
+  const listeners = new AbortController()
+  const { signal } = listeners
+  const listenWindow = <K extends keyof WindowEventMap>(
+    type: K, listener: (event: WindowEventMap[K]) => void, options: AddEventListenerOptions | boolean,
+  ) => window.addEventListener(type, listener, { ...(typeof options === 'boolean' ? { capture: options } : options), signal })
   const scrolling = { at: 0, timer: 0, boxes: new Set<Element>(), beside: new Set<GlassView>() }
   const rested = () => {
     const left = AROUND_REST - (performance.now() - scrolling.at)
@@ -3367,7 +3386,7 @@ void main() {
     scrolling.beside.clear()
     if (any) wake()
   }
-  window.addEventListener(
+  listenWindow(
     'scroll',
     (e) => {
       const box = e.target instanceof Element ? e.target : null
@@ -3391,7 +3410,7 @@ void main() {
     { passive: true, capture: true },
   )
 
-  window.addEventListener(
+  listenWindow(
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse') return
@@ -3407,10 +3426,10 @@ void main() {
     pointer.active = false
     pointer.moved = true
     wake()
-  })
+  }, { signal }) // gleass: release on context loss.
   // Pull (PULL): a press holds the innermost glass under it that asks to be pulled, and it is
   // followed over the whole window until it lets go.
-  window.addEventListener(
+  listenWindow(
     'pointerdown',
     (e) => {
       if (!PULL.on || e.button !== 0 || reduced.matches || !(e.target instanceof Node) || HANDED_ON.has(e)) return
@@ -3440,7 +3459,7 @@ void main() {
     },
     { passive: true, capture: true },
   )
-  window.addEventListener(
+  listenWindow(
     'pointermove',
     (e) => {
       for (const p of pulls.values()) {
@@ -3459,15 +3478,15 @@ void main() {
       wake()
     }
   }
-  window.addEventListener('pointerup', unhold, { passive: true, capture: true })
-  window.addEventListener('pointercancel', unhold, { passive: true, capture: true })
+  listenWindow('pointerup', unhold, { passive: true, capture: true })
+  listenWindow('pointercancel', unhold, { passive: true, capture: true })
   // Pointer light (LIGHT): where the lighting pointer is, what it is over and whether it is held.
   // Which glass that lights is decided when each glass is drawn, so every change asks for a frame.
   const lightMoved = () => {
     pointer.moved = true
     wake()
   }
-  window.addEventListener(
+  listenWindow(
     'pointermove',
     (e) => {
       // Only the held pointer counts (a lens may come under it): one that moves over the page without pressing asks for nothing.
@@ -3479,7 +3498,7 @@ void main() {
     },
     { passive: true, capture: true },
   )
-  window.addEventListener(
+  listenWindow(
     'pointerdown',
     (e) => {
       if (!LIGHT.on || e.button !== 0 || HANDED_ON.has(e)) return
@@ -3497,11 +3516,11 @@ void main() {
     for (const s of lights.values()) s.press = false
     lightMoved()
   }
-  window.addEventListener('pointerup', lift, { passive: true, capture: true })
-  window.addEventListener('pointercancel', lift, { passive: true, capture: true })
+  listenWindow('pointerup', lift, { passive: true, capture: true })
+  listenWindow('pointercancel', lift, { passive: true, capture: true })
   // A button's flash (GLOW): a press lights the innermost button under it where it lands, and
   // holds it until that pointer lets go; Space or Enter lights the focused button's centre.
-  window.addEventListener(
+  listenWindow(
     'pointerdown',
     (e) => {
       if (e.button !== 0 || HANDED_ON.has(e) || !(e.target instanceof Node)) return
@@ -3531,8 +3550,8 @@ void main() {
       wake()
     }
   }
-  window.addEventListener('pointerup', unflash, { passive: true, capture: true })
-  window.addEventListener('pointercancel', unflash, { passive: true, capture: true })
+  listenWindow('pointerup', unflash, { passive: true, capture: true })
+  listenWindow('pointercancel', unflash, { passive: true, capture: true })
   const flashKey = (e: KeyboardEvent) => {
     if (e.key !== ' ' && e.key !== 'Enter') return
     const down = e.type === 'keydown'
@@ -3567,9 +3586,9 @@ void main() {
     }
     wake()
   }
-  window.addEventListener('keydown', flashKey, true)
-  window.addEventListener('keyup', flashKey, true)
-  window.addEventListener(
+  listenWindow('keydown', flashKey, true)
+  listenWindow('keyup', flashKey, true)
+  listenWindow(
     'focusout',
     () => {
       for (const f of flashes.values()) f.key = false
@@ -3593,9 +3612,9 @@ void main() {
     }
     wake()
   }
-  window.addEventListener('keydown', key, true)
-  window.addEventListener('keyup', key, true)
-  window.addEventListener(
+  listenWindow('keydown', key, true)
+  listenWindow('keyup', key, true)
+  listenWindow(
     'focusout',
     () => {
       for (const s of lights.values()) s.key = false
@@ -3604,17 +3623,27 @@ void main() {
     true,
   )
   // Theme switches (class="dark", data-theme, color-scheme) re-read every colour.
-  new MutationObserver(invalidateAll).observe(document.documentElement, {
+  // gleass: the observer goes with the listeners.
+  const themeObserver = new MutationObserver(invalidateAll)
+  themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['class', 'data-theme', 'style'],
   })
-  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)
+  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll, { signal })
   // A radial bend scales with the viewport.
-  window.addEventListener('resize', invalidateAll, { passive: true })
-  glCanvas.addEventListener('webglcontextlost', () => {
+  listenWindow('resize', invalidateAll, { passive: true })
+  // gleass: the GPU has discarded all its resources. No timer or listener should
+  // keep the old program alive after the views return to their CSS look.
+  const teardown = () => {
     dead = true
+    listeners.abort()
+    themeObserver.disconnect()
+    cancelAnimationFrame(raf)
+    clearTimeout(scrolling.timer)
+    for (const a of mirrored.values()) clearTimeout(a.timer)
     for (const v of views) {
+      v.near = v.pulled = v.around = undefined
       v.lost()
       v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height)
     }
@@ -3627,14 +3656,35 @@ void main() {
     }
     pulls.clear()
     startCoast()
-    engine = undefined
-  })
+  }
+  glCanvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    teardown()
+    // gleass: the bridges hold the shared engine object. Replace the implementation
+    // in place so both existing and newly mounted views use the same new resources.
+    glCanvas.addEventListener('webglcontextrestored', () => {
+      if (!engine) return
+      const next = createEngine(glCanvas, views, drivers)
+      if (!next) {
+        engine = null
+        return
+      }
+      resumed = true
+      Object.assign(engine, next)
+      for (const v of views) {
+        v.dirty = true
+        v.restored?.()
+      }
+      next.wake()
+    }, { once: true })
+  }, { signal })
 
   return {
     add: (v) => {
       views.add(v)
       // gleass: its canvas only ever shows what WebGL drew (see KNOWN_CLEAN).
       KNOWN_CLEAN.add(v.canvas)
+      if (dead) v.lost()
       meltsChanged = true
       wake()
     },

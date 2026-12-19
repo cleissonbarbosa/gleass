@@ -1522,10 +1522,12 @@ export function createMorph(matchWidth: boolean, opening: GlassPopupOpening, fro
       },
       drawn: () => {
         if (panelDrawn) return
+        delete el.dataset.glassOff
         panelDrawn = true
         if (triggerView) triggerView.dirty = true
       },
       lost: () => {
+        panelDrawn = false
         el.dataset.glassOff = ''
       },
     }
