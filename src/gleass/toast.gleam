@@ -25,6 +25,7 @@
 
 import gleam/float
 import gleam/int
+import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
@@ -309,6 +310,16 @@ type Icon {
   NoIcon
 }
 
+/// How long a toast stays visible while its timer is running.
+pub type Duration {
+  /// Let UI SDK choose the duration for this kind of toast.
+  Default
+  /// Keep the toast until it is dismissed or updated.
+  Forever
+  /// Milliseconds before expiry. Zero or less expires immediately.
+  After(ms: Int)
+}
+
 pub opaque type Toast(msg) {
   Toast(
     kind: Kind,
@@ -319,7 +330,7 @@ pub opaque type Toast(msg) {
     icon: Icon,
     priority: Option(Priority),
     id: String,
-    duration: Int,
+    duration: Duration,
     action: Option(#(String, msg)),
     link: Option(#(String, String)),
     cancel: Option(#(String, msg)),
@@ -338,7 +349,7 @@ pub fn new(title: String) -> Toast(msg) {
     icon: KindIcon,
     priority: None,
     id: "",
-    duration: -1,
+    duration: Default,
     action: None,
     link: None,
     cancel: None,
@@ -393,14 +404,23 @@ pub fn id(toast: Toast(msg), id: String) -> Toast(msg) {
   Toast(..toast, id:)
 }
 
-/// How long it shows while nothing pauses it, in ms.
+/// Set the toast timer with `Default`, `Forever` or `After(3000)`.
+pub fn lifetime(toast: Toast(msg), duration: Duration) -> Toast(msg) {
+  let duration = case duration {
+    After(ms) -> After(int.max(0, ms))
+    _ -> duration
+  }
+  Toast(..toast, duration:)
+}
+
+/// Shorthand for `lifetime(After(ms))`. Zero or less expires immediately.
 pub fn duration(toast: Toast(msg), ms: Int) -> Toast(msg) {
-  Toast(..toast, duration: int.max(0, ms))
+  lifetime(toast, After(ms))
 }
 
 /// It stays until it is dismissed.
 pub fn persistent(toast: Toast(msg)) -> Toast(msg) {
-  Toast(..toast, duration: -2)
+  lifetime(toast, Forever)
 }
 
 /// A button that does something, like Undo: a soft pill. Pressing it sends
@@ -445,7 +465,11 @@ pub fn show(toast: Toast(msg)) -> Effect(msg) {
     toast.title,
     toast.description,
     toast.id,
-    toast.duration,
+    case toast.duration {
+      Forever -> json.string("forever")
+      After(ms) -> json.int(ms)
+      Default -> json.null()
+    },
     action,
     on_action,
     cancel,
@@ -525,7 +549,7 @@ fn show_toast(
   title: String,
   description: String,
   id: String,
-  duration: Int,
+  duration: json.Json,
   action: String,
   on_action: fn() -> Nil,
   cancel: String,

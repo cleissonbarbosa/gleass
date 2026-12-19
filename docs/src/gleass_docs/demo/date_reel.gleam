@@ -45,8 +45,8 @@ pub fn parts(_model: Model) -> Element(Msg) {
         |> date_reel.mode(date_reel.Time)
         |> date_reel.label("Time")
         |> date_reel.default_value("18:30")
-        |> date_reel.minute_step(5)
-        |> date_reel.hour_cycle(12)
+        |> date_reel.minutes(date_reel.Every5)
+        |> date_reel.clock(date_reel.H12)
         |> date_reel.locale("en-US")
         |> date_reel.view,
     ],

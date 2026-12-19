@@ -154,7 +154,8 @@ pub fn color(switch: Switch(msg), color: String) -> Switch(msg)
 ```
 
 The track's colour while on: a hex, `rgb()` or named colour, not a CSS
-variable. Default: the kit's blue.
+variable. The default is the kit's blue. The canvas ignores malformed
+colours and keeps its previous fill, so validate user input first.
 
 #### `size`
 

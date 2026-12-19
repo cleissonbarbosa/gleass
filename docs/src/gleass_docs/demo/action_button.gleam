@@ -26,16 +26,15 @@ pub fn succeeds(model: Model) -> Element(Msg) {
 
 /// An action that fails
 ///
-/// Back to `Idle` with `failed(True)`: the button shakes and says so, and can
-/// be pressed again.
+/// Set the phase to `Failed` to show the error label. Press the button again
+/// to retry.
 ///
 /// stage: plain
 pub fn fails(model: Model) -> Element(Msg) {
   action_button.new("Sync")
   |> action_button.material(glass.Tinted)
   |> action_button.class("bg-neutral-900 text-white")
-  |> action_button.state(model.sync)
-  |> action_button.failed(model.sync_failed)
+  |> action_button.phase(model.sync)
   |> action_button.pending_label("Syncing")
   |> action_button.error_label("Failed, try again")
   |> action_button.on_press(UserPressedSync)

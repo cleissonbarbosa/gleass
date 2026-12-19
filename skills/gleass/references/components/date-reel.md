@@ -31,6 +31,10 @@ past its first or last entry and it stretches and comes back; a tap above
 or below the band turns that entry in; the wheel turns it too. The month,
 the day, the hour and the minute go round; the year and AM/PM end.
 
+UI SDK treats a malformed ISO value as empty and ignores invalid bounds
+when checking a date. The year reel reads the first four characters of
+each bound, so pass a complete ISO date even when setting only the year.
+
 The band is not glass: a flat fill, no engine, no picture of the page.
 
 ## Examples
@@ -76,8 +80,8 @@ fn parts(_model: Model) -> Element(Msg) {
         |> date_reel.mode(date_reel.Time)
         |> date_reel.label("Time")
         |> date_reel.default_value("18:30")
-        |> date_reel.minute_step(5)
-        |> date_reel.hour_cycle(12)
+        |> date_reel.minutes(date_reel.Every5)
+        |> date_reel.clock(date_reel.H12)
         |> date_reel.locale("en-US")
         |> date_reel.view,
     ],
@@ -100,6 +104,31 @@ pub type Mode {
 ```
 
 Which reels: the date and the time, the date alone, or the time alone.
+
+#### `HourCycle`
+
+```gleam
+pub type HourCycle {
+  H12
+  H24
+}
+```
+
+The clock used by the hour reel.
+
+#### `MinuteStep`
+
+```gleam
+pub type MinuteStep {
+  Every1
+  Every5
+  Every10
+  Every15
+  Every30
+}
+```
+
+The spacing of the minute reel, in minutes.
 
 #### `DateReel`
 
@@ -191,13 +220,21 @@ pub fn max(reel: DateReel(msg), max: String) -> DateReel(msg)
 The latest value (ISO). Also where the year reel ends (default: 20 years
 ahead).
 
+#### `clock`
+
+```gleam
+pub fn clock(reel: DateReel(msg), cycle: HourCycle) -> DateReel(msg)
+```
+
+Choose `H12` or `H24`. By default the locale chooses the clock.
+
 #### `hour_cycle`
 
 ```gleam
 pub fn hour_cycle(reel: DateReel(msg), hours: Int) -> DateReel(msg)
 ```
 
-A 12 or 24 hour clock. Defaults to the locale's.
+The integer form of `clock`. Values other than 12 or 24 leave it unchanged.
 
 #### `locale`
 
@@ -236,14 +273,22 @@ date_reel.unavailable_when(reel, [
 ])
 ```
 
+#### `minutes`
+
+```gleam
+pub fn minutes(reel: DateReel(msg), step: MinuteStep) -> DateReel(msg)
+```
+
+Choose the spacing of the minute reel. Defaults to `Every1`.
+
 #### `minute_step`
 
 ```gleam
-pub fn minute_step(reel: DateReel(msg), minutes: Int) -> DateReel(msg)
+pub fn minute_step(reel: DateReel(msg), step: Int) -> DateReel(msg)
 ```
 
-Minutes between two entries of the minute reel: 1 (default), 5, 10, 15
-or 30.
+The integer form of `minutes`. Values outside 1, 5, 10, 15 and 30 leave
+the spacing unchanged.
 
 #### `intro`
 
