@@ -512,10 +512,10 @@ fn view(model: Model) -> Element(Msg) {
         sweep_stage(model),
         heading("Fase 6 · Textarea, Tab panels e File picker"),
         forms_stage(model),
-        heading("Fase 7 · Contador"),
-        counter_stage(model),
         heading("Componente Lustre · Shadow DOM"),
         element.element("gallery-shadow", [], []),
+        heading("Fase 7 · Contador"),
+        counter_stage(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
