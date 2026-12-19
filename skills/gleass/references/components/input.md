@@ -25,8 +25,9 @@ UI SDK's input owns the behaviour: the native field, the form, the Field
 it is in, the reasons a value changes. Your attributes go on the native
 `<input>` (`type_`, `name`, `placeholder`, `required`, `disabled`…). Put it
 in a `gleass/field` for a visible label, a description and errors (see
-`error`). A value that fails its check shakes the field, or the whole Field
-around it. Without WebGL2 it is a plain frosted field with a clear button
+`error` for a floating pill or `inline_error` for stacked fields).
+A value that fails its check shakes the field, or the whole Field around it.
+Without WebGL2 it is a plain frosted field with a clear button
 at its end.
 
 ## Examples
@@ -116,6 +117,58 @@ fn looks(_model: Model) -> Element(Msg) {
       |> input.default_value("read only")
       |> input.view([attribute.readonly(True), attribute.aria_label("Fixed")]),
   ])
+}
+```
+
+### Stacked fields
+
+Press Check with all three fields empty. Each message makes room for
+itself and stays until its field is valid. The email error also shows
+how to put an icon beside the message.
+
+```gleam
+fn stacked(model: Model) -> Element(Msg) {
+  let row = [attribute.class("flex flex-col gap-1.5")]
+  let control = input.new() |> input.class("w-full")
+  html.form(
+    [
+      attribute.class("flex w-full max-w-md flex-col gap-4"),
+      event.on_input(fn(_) { ProfileChecked(False) }),
+      event.on_submit(fn(_) { ProfileChecked(True) }),
+    ],
+    [
+      field.view(row, [
+        field.label([], [html.text("Name")]),
+        input.view(control, [attribute.required(True)]),
+        input.inline_error(input.ValueMissing, "Enter your name."),
+      ]),
+      field.view(row, [
+        field.label([], [html.text("Contact email")]),
+        input.view(control, [attribute.type_("email"), attribute.required(True)]),
+        input.inline_error_element(
+          input.AnyProblem,
+          [attribute.class("flex gap-2 text-sm text-red-600 dark:text-red-400")],
+          [
+            html.span([attribute.aria_hidden(True)], [html.text("⚠")]),
+            html.text("Enter a valid email address."),
+          ],
+        ),
+      ]),
+      field.view(row, [
+        field.label([], [html.text("Team")]),
+        input.view(control, [attribute.required(True)]),
+        input.inline_error(input.ValueMissing, "Enter your team name."),
+      ]),
+      html.button(
+        [attribute.type_("submit"), attribute.class("demo-control self-start")],
+        [html.text("Check")],
+      ),
+      case model.profile_valid {
+        True -> ui.status("All three fields are valid.")
+        False -> element.none()
+      },
+    ],
+  )
 }
 ```
 
@@ -312,6 +365,35 @@ pub fn view(input: Input(msg), attributes: List(Attribute(msg))) -> Element(msg)
 ```
 
 The field. Your attributes go on the native `<input>`.
+
+#### `inline_error`
+
+```gleam
+pub fn inline_error(match: Match, message: String) -> Element(msg)
+```
+
+A message that takes its own space under the control. Put it after
+`input.view` or `textarea.view` inside a `field.view`. It stays visible
+and describes the control while the error matches. There is no pill or
+timer, so the next field always has room.
+
+```gleam
+input.inline_error(input.ValueMissing, "Enter your email.")
+```
+
+#### `inline_error_element`
+
+```gleam
+pub fn inline_error_element(
+  match: Match,
+  attributes: List(Attribute(msg)),
+  children: List(Element(msg)),
+) -> Element(msg)
+```
+
+`inline_error` with your own classes and children. For an icon beside
+the message, use a flex row and mark a decorative icon `aria_hidden(True)`.
+The Field manages visibility and links this element to the control.
 
 #### `error`
 
