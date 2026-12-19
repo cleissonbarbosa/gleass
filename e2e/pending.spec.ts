@@ -15,6 +15,9 @@ async function showToast(page: Page, kind: string) {
 }
 
 test('only the search result doing work waits and refuses another press', async ({ page }) => {
+  // Each clock jump also renders the gallery in software on CI. Allow time
+  // for the whole interaction without relaxing any individual assertion.
+  test.setTimeout(60_000)
   const field = page.locator('#demo-search input')
   await field.fill('mus')
   await page.clock.fastForward(100)
@@ -49,9 +52,9 @@ test('only the search result doing work waits and refuses another press', async 
   await page.clock.fastForward(100)
   await page.clock.resume()
   await expect(page.locator('#heavy-status')).toContainText('resultado: apps:musica')
-  await expect(row).not.toHaveAttribute('aria-busy', 'true')
-  await expect(row).not.toHaveAttribute('aria-disabled', 'true')
-  await expect(row).not.toHaveAttribute('data-pending', '')
+  // Check all three states on the same live row in a single browser read.
+  const ready = page.locator(':not([aria-busy="true"], [aria-disabled="true"], [data-pending])')
+  await expect(row.and(ready)).toBeVisible()
 })
 
 test('a toast action stays pending until replaced and the new toast stays open', async ({ page }) => {
