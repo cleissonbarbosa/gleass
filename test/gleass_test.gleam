@@ -566,12 +566,25 @@ pub fn range_without_label_or_value_writes_no_header_test() {
   let html =
     range_slider.new("")
     |> range_slider.show_value(False)
-    |> range_slider.view([attribute.aria_label("Volume")])
+    |> range_slider.aria_label("Volume")
+    |> range_slider.view([])
     |> element.to_string
 
   assert !string.contains(html, "<ui-field-label")
   assert !string.contains(html, "<ui-slider-value")
-  assert string.contains(html, " aria-label=\"Volume\"")
+  assert string.contains(html, "<ui-slider-thumb aria-label=\"Volume\"")
+}
+
+pub fn range_with_value_only_names_the_thumb_without_an_empty_label_test() {
+  let html =
+    range_slider.new("")
+    |> range_slider.aria_label("Brightness")
+    |> range_slider.view([])
+    |> element.to_string
+
+  assert !string.contains(html, "<ui-field-label")
+  assert string.contains(html, "<ui-slider-value")
+  assert string.contains(html, "<ui-slider-thumb aria-label=\"Brightness\"")
 }
 
 // The droplet follows UI SDK's state of the field, in js/input.ts: Lustre

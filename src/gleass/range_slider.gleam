@@ -43,6 +43,7 @@ pub type Size {
 pub opaque type RangeSlider(msg) {
   RangeSlider(
     label: String,
+    aria_label: Option(String),
     value: Option(Float),
     default_value: Option(Float),
     on_change: Option(fn(Float) -> msg),
@@ -62,10 +63,11 @@ pub opaque type RangeSlider(msg) {
 }
 
 /// A slider from 0 to 100 in steps of 1, named by `label`, written over it.
-/// An empty label writes nothing: name it then with an `aria-label` of yours.
+/// For a slider without a visible label, use `new("") |> aria_label("Volume")`.
 pub fn new(label: String) -> RangeSlider(msg) {
   RangeSlider(
     label:,
+    aria_label: None,
     value: None,
     default_value: None,
     on_change: None,
@@ -82,6 +84,12 @@ pub fn new(label: String) -> RangeSlider(msg) {
     optics: [],
     class: "",
   )
+}
+
+/// Names the focusable range input when there is no visible label. An
+/// `aria-label` passed to `view` names only the surrounding `ui-slider`.
+pub fn aria_label(slider: RangeSlider(msg), label: String) -> RangeSlider(msg) {
+  RangeSlider(..slider, aria_label: Some(label))
 }
 
 /// The value, from your model: keep it in step with `on_change`.
@@ -266,15 +274,19 @@ pub fn view(
           ),
         ],
         [
-          element.element(
-            "ui-field-label",
-            [attribute.class("text-neutral-900 dark:text-white")],
-            [html.text(label)],
-          ),
+          case label {
+            "" -> element.none()
+            _ ->
+              element.element(
+                "ui-field-label",
+                [attribute.class("text-neutral-900 dark:text-white")],
+                [html.text(label)],
+              )
+          },
           ..case show {
             // UI SDK writes the value, for screen readers; the drums show it.
             True -> [
-              html.span([attribute.class("text-neutral-500")], [
+              html.span([attribute.class("ml-auto text-neutral-500")], [
                 counter.slider_reel(),
                 element.element(
                   "ui-slider-value",
@@ -328,7 +340,14 @@ pub fn view(
         // The thumb carries the input that takes focus; the canvas draws the glass.
         element.element(
           "ui-slider-thumb",
-          [attribute.class("pointer-events-none size-px")],
+          [
+            attribute.class("pointer-events-none size-px"),
+            // UI SDK forwards the thumb's label to its native range input.
+            ..case slider.label, slider.aria_label {
+              "", Some(label) -> [attribute.aria_label(label)]
+              _, _ -> []
+            }
+          ],
           [],
         ),
       ],

@@ -96,7 +96,16 @@ pub fn new(label: String) -> RangeSlider(msg)
 ```
 
 A slider from 0 to 100 in steps of 1, named by `label`, written over it.
-An empty label writes nothing: name it then with an `aria-label` of yours.
+For a slider without a visible label, use `new("") |> aria_label("Volume")`.
+
+#### `aria_label`
+
+```gleam
+pub fn aria_label(slider: RangeSlider(msg), label: String) -> RangeSlider(msg)
+```
+
+Names the focusable range input when there is no visible label. An
+`aria-label` passed to `view` names only the surrounding `ui-slider`.
 
 #### `value`
 
