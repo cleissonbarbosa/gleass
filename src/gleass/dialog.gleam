@@ -124,6 +124,7 @@ pub opaque type Dialog(msg) {
     shortcut: Option(String),
     modal: Modal,
     dismissible: Bool,
+    close_on_outside_press: Option(Bool),
     dim: Option(Float),
     tint: Option(Float),
     blur: Option(Float),
@@ -145,6 +146,7 @@ pub fn new() -> Dialog(msg) {
     shortcut: None,
     modal: Modal,
     dismissible: True,
+    close_on_outside_press: None,
     dim: None,
     tint: None,
     blur: None,
@@ -222,10 +224,22 @@ pub fn modal(dialog: Dialog(msg), modal: Modal) -> Dialog(msg) {
   Dialog(..dialog, modal:)
 }
 
-/// `False`: Escape and a press outside no longer close it (Close parts still
-/// do), as while a form has unsaved changes.
+/// Set this to `False` to block Escape, Android's back gesture and outside
+/// presses together. Close parts still work. Use `close_on_outside_press`
+/// to block only outside presses.
 pub fn dismissible(dialog: Dialog(msg), dismissible: Bool) -> Dialog(msg) {
   Dialog(..dialog, dismissible:)
+}
+
+/// Whether a press outside closes the dialog. Set this to `False` for a form
+/// that should close on Escape but stay open on a stray click. Listen for
+/// `on_dismiss_attempt` to hear about a refused press on the backdrop.
+///
+/// By default a press outside closes a modal or focus-trapping dialog and
+/// leaves a `Beside` dialog open. Alerts and `dismissible(False)` always
+/// ignore outside presses.
+pub fn close_on_outside_press(dialog: Dialog(msg), close: Bool) -> Dialog(msg) {
+  Dialog(..dialog, close_on_outside_press: Some(close))
 }
 
 /// How dark the page goes behind the dialog, 0–1 (default 0.3). `0.0` leaves
@@ -285,6 +299,11 @@ pub fn view(dialog: Dialog(msg), children: List(Element(msg))) -> Element(msg) {
     True -> []
     False -> [attribute("dismissible", "false")]
   }
+  let outside = case dialog.alert, dialog.close_on_outside_press {
+    False, Some(False) -> [attribute("close-on-outside-press", "false")]
+    False, Some(True) -> [attribute("close-on-outside-press", "true")]
+    _, _ -> []
+  }
   let change = case dialog.on_change, dialog.on_open_change {
     Some(on_change), _ -> [
       event.on("openchange", {
@@ -331,7 +350,15 @@ pub fn view(dialog: Dialog(msg), children: List(Element(msg))) -> Element(msg) {
   }
   element.element(
     tag(dialog, ""),
-    list.flatten([open, default_open, modal, dismissible, change, refused]),
+    list.flatten([
+      open,
+      default_open,
+      modal,
+      dismissible,
+      outside,
+      change,
+      refused,
+    ]),
     children,
   )
 }

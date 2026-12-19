@@ -88,12 +88,21 @@ test('tabs move with the arrow keys', async ({ page }) => {
   await expect(page.locator('#surfaces-status')).toContainText('intervalo: month')
 })
 
-test('a dialog opens from its button and Escape closes it', async ({ page }) => {
+test('a form dialog ignores outside presses but Escape closes it', async ({ page }) => {
   await open(page)
   const dialog = page.locator('#glass-dialog')
   await expect(dialog).toBeHidden()
 
   await page.locator('#open-dialog').click()
+  await expect(dialog).toBeVisible()
+  await expect(page.locator('#surfaces-status')).not.toContainText('diálogo: fechado')
+
+  const root = page.locator('ui-dialog')
+  await root.evaluate(el => el.addEventListener('dismissattempt', event => {
+    el.setAttribute('data-attempt', (event as CustomEvent).detail.reason)
+  }, { once: true }))
+  await page.mouse.click(10, 10)
+  await expect(root).toHaveAttribute('data-attempt', 'outside-press')
   await expect(dialog).toBeVisible()
   await expect(page.locator('#surfaces-status')).not.toContainText('diálogo: fechado')
 

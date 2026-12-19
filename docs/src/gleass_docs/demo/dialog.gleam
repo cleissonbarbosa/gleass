@@ -3,6 +3,7 @@ import gleam/option.{None, Some}
 import gleass/button
 import gleass/dialog
 import gleass/glass
+import gleass/input
 import gleass_docs/app.{
   type Model, type Msg, PublishOpenChanged, RenameOpenChanged, UserDeleted,
   UserPublished, UserSaved,
@@ -15,13 +16,14 @@ import lustre/event
 
 /// A dialog
 ///
-/// A pane of glass over the dimmed page. Its open state is in the model here;
-/// Escape, a click outside and its close buttons all say so through
-/// `on_open_change`.
+/// Type a name and click the backdrop. The dialog stays open so you can keep
+/// editing. Escape and the Close buttons still close it, and the model hears
+/// about each change through `on_open_change`.
 pub fn rename(model: Model) -> Element(Msg) {
   let rename =
     dialog.new()
     |> dialog.open(model.renaming)
+    |> dialog.close_on_outside_press(False)
     |> dialog.on_open_change(RenameOpenChanged)
   html.div([attribute.class("flex flex-col items-center gap-4")], [
     dialog.view(rename, [
@@ -38,6 +40,12 @@ pub fn rename(model: Model) -> Element(Msg) {
         dialog.description(rename, [], [
           html.text("Everyone on the team will see the new name."),
         ]),
+        input.new()
+          |> input.class("w-full")
+          |> input.view([
+            attribute.aria_label("Board name"),
+            attribute.placeholder("Board name"),
+          ]),
         dialog.footer(False, [], [
           dialog.close(rename, dialog.Quiet, None, [], [html.text("Cancel")]),
           dialog.close(rename, dialog.Solid, None, [event.on_click(UserSaved)], [

@@ -42,15 +42,16 @@ answer.
 
 ### A dialog
 
-A pane of glass over the dimmed page. Its open state is in the model here;
-Escape, a click outside and its close buttons all say so through
-`on_open_change`.
+Type a name and click the backdrop. The dialog stays open so you can keep
+editing. Escape and the Close buttons still close it, and the model hears
+about each change through `on_open_change`.
 
 ```gleam
 fn rename(model: Model) -> Element(Msg) {
   let rename =
     dialog.new()
     |> dialog.open(model.renaming)
+    |> dialog.close_on_outside_press(False)
     |> dialog.on_open_change(RenameOpenChanged)
   html.div([attribute.class("flex flex-col items-center gap-4")], [
     dialog.view(rename, [
@@ -67,6 +68,12 @@ fn rename(model: Model) -> Element(Msg) {
         dialog.description(rename, [], [
           html.text("Everyone on the team will see the new name."),
         ]),
+        input.new()
+          |> input.class("w-full")
+          |> input.view([
+            attribute.aria_label("Board name"),
+            attribute.placeholder("Board name"),
+          ]),
         dialog.footer(False, [], [
           dialog.close(rename, dialog.Quiet, None, [], [html.text("Cancel")]),
           dialog.close(rename, dialog.Solid, None, [event.on_click(UserSaved)], [
@@ -384,8 +391,23 @@ How it shares the page (not for an alert, which is always modal).
 pub fn dismissible(dialog: Dialog(msg), dismissible: Bool) -> Dialog(msg)
 ```
 
-`False`: Escape and a press outside no longer close it (Close parts still
-do), as while a form has unsaved changes.
+Set this to `False` to block Escape, Android's back gesture and outside
+presses together. Close parts still work. Use `close_on_outside_press`
+to block only outside presses.
+
+#### `close_on_outside_press`
+
+```gleam
+pub fn close_on_outside_press(dialog: Dialog(msg), close: Bool) -> Dialog(msg)
+```
+
+Whether a press outside closes the dialog. Set this to `False` for a form
+that should close on Escape but stay open on a stray click. Listen for
+`on_dismiss_attempt` to hear about a refused press on the backdrop.
+
+By default a press outside closes a modal or focus-trapping dialog and
+leaves a `Beside` dialog open. Alerts and `dismissible(False)` always
+ignore outside presses.
 
 #### `dim`
 
