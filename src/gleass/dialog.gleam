@@ -372,13 +372,12 @@ pub fn trigger(
   attributes: List(Attribute(msg)),
   children: List(Element(msg)),
 ) -> Element(msg) {
-  let button = case dialog.solid {
-    True -> button.solid(button, True)
-    False -> button
-  }
   element.element(tag(dialog, "-trigger"), trigger_attributes(dialog), [
     button.view_as(
-      button,
+      case dialog.solid {
+        True -> button.solid(button, True)
+        False -> button
+      },
       html.button,
       [attribute.type_("button"), ..attributes],
       children,
