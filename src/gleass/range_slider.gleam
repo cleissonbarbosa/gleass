@@ -24,10 +24,10 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/counter
 import gleass/glass.{type Theme}
+import gleass/internal/control
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
-import lustre/event
 
 pub type Size {
   /// An 8 px track.
@@ -385,7 +385,7 @@ pub fn view(
           ]),
           case slider.on_change {
             Some(on_change) -> [
-              event.on(
+              control.change(
                 "valuechange",
                 decode.at(
                   ["detail", "value"],
@@ -394,6 +394,7 @@ pub fn view(
                   ]),
                 )
                   |> decode.map(on_change),
+                controlled: option.is_some(slider.value),
               ),
             ]
             None -> []

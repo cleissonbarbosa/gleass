@@ -80,6 +80,7 @@ pub fn main() -> Nil {
 
 type Model {
   Model(
+    refusals: Int,
     presses: Int,
     big: Bool,
     last: String,
@@ -138,6 +139,7 @@ type Model {
 fn init(_: Nil) -> #(Model, Effect(Msg)) {
   #(
     Model(
+      refusals: 0,
       presses: 0,
       big: False,
       last: "nenhum",
@@ -196,6 +198,7 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
 }
 
 type Msg {
+  ChangeRefused
   UserPressedGlass
   UserToggledSize
   UserPressedTinted(String)
@@ -263,6 +266,10 @@ type Msg {
 
 fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
   case msg {
+    ChangeRefused -> #(
+      Model(..model, refusals: model.refusals + 1),
+      effect.none(),
+    )
     UserToggledSolid(solid) -> #(Model(..model, solid:), effect.none())
     UserTypedNote(note) -> #(Model(..model, note:), effect.none())
     UserSentNote -> #(
@@ -512,6 +519,8 @@ fn view(model: Model) -> Element(Msg) {
         forms_stage(model),
         heading("Fase 7 · Contador"),
         counter_stage(model),
+        heading("Controles com alterações recusadas pelo modelo"),
+        refused_changes(model),
         html.p([attribute.id("status"), attribute.class("font-mono text-sm")], [
           html.text(
             "toques: "
@@ -2129,4 +2138,35 @@ fn forms_stage(model: Model) -> Element(Msg) {
       ],
     ),
   ])
+}
+
+// Count every request but keep the values the controls were given.
+fn refused_changes(model: Model) -> Element(Msg) {
+  html.div(
+    [
+      attribute.id("refused"),
+      attribute.class("flex flex-col items-start gap-4"),
+    ],
+    [
+      checkbox.new("Lembrar")
+        |> checkbox.checked(False)
+        |> checkbox.on_change(fn(_) { ChangeRefused })
+        |> checkbox.view([]),
+      switch.new("Avisos")
+        |> switch.checked(True)
+        |> switch.on_change(fn(_) { ChangeRefused })
+        |> switch.view([]),
+      tabs.new("Período", [tabs.tab("day", "Dia"), tabs.tab("month", "Mês")])
+        |> tabs.value(Some("day"))
+        |> tabs.on_change(fn(_) { ChangeRefused })
+        |> tabs.view,
+      range_slider.new("Volume fixo")
+        |> range_slider.value(50.0)
+        |> range_slider.on_change(fn(_) { ChangeRefused })
+        |> range_slider.view([]),
+      html.p([attribute.id("refused-count")], [
+        html.text(int.to_string(model.refusals)),
+      ]),
+    ],
+  )
 }
