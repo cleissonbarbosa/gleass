@@ -129,6 +129,11 @@ pub fn disabled(button: Button(msg), disabled: Bool) -> Button(msg) {
   Button(..button, disabled:)
 }
 
+@internal
+pub fn is_disabled(button: Button(msg)) -> Bool {
+  button.disabled
+}
+
 /// The button: `<ui-button>` around a native `<button>` that carries the
 /// glass. `attributes` go on the native button. Each of `children` (and the
 /// icon) comes in anew when it changes.
