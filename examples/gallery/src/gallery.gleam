@@ -816,6 +816,7 @@ fn surfaces_stage(model: Model) -> Element(Msg) {
   let rename =
     dialog.new()
     |> dialog.open(model.renaming)
+    |> dialog.close_on_outside_press(False)
     |> dialog.on_open_change(RenameOpenChanged)
   let ask = dialog.new() |> dialog.alert
   html.section([attribute.class("flex flex-col items-center gap-6")], [
