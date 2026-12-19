@@ -1,4 +1,4 @@
-// One observer for the whole page: glass layers, badges, lenses, controls, fields, file pickers, slides, popups, accordions, searches, toasters, date reels, carousels, counters, slides that pull the page, swaps and reveals come and go with whatever
+// One observer per tree: glass layers, badges, lenses, controls, fields, file pickers, slides, popups, accordions, searches, toasters, date reels, carousels, counters, slides that pull the page, swaps and reveals come and go with whatever
 // renders them (Lustre, plain HTML), and this brings each up to date, in the order that keeps a
 // frame right: swaps first (a still face must not start its animation), then reveals (their
 // widths), then the glass (which measures its host).
@@ -17,10 +17,10 @@ import { GLASS_CSS } from './glass-layer'
 import { LAYER_ATTRIBUTES, LAYER_CSS, layersIn, syncLayer } from './layers'
 import { POPUP_ATTRIBUTES, POPUP_CSS, popupsIn, syncPopupCanvas, wakePopup } from './popup'
 import { SEARCH_ATTRIBUTES, SEARCH_CSS, searchAround, searchesIn, syncSearch } from './search'
-import { REVEAL, REVEAL_ATTRIBUTES, revealsIn, syncReveal } from './reveal'
+import { REVEAL_ATTRIBUTES, revealsIn, syncReveal } from './reveal'
 import { SLIDE_ATTRIBUTES, SLIDE_CSS, slidesIn, syncSlide, wakeSlide } from './slide'
 import { PULL_ATTRIBUTES, pullAround, pullsIn, syncPull } from './sweep'
-import { SWAP_CSS, scanSwaps, swapMutations } from './swap'
+import { SWAP_CSS, swapMutations } from './swap'
 import { TOASTER_ATTRIBUTES, syncToaster, toasterAround, toastersIn } from './toast'
 import { VIEW_ATTRIBUTES, VIEW_CSS, syncView, viewsIn } from './views'
 
@@ -49,11 +49,11 @@ const CARD_CSS =
  * Command-Period cancels a glass dialog, as it does an alert on Apple platforms: it is Escape
  * (GlassDialogContent's onKeyDown, for every pane marked `data-glass-dialog`).
  */
-function cancelOnCommandPeriod() {
-  document.addEventListener(
+function cancelOnCommandPeriod(tree: Document | ShadowRoot) {
+  tree.addEventListener(
     'keydown',
     (event) => {
-      if (!event.metaKey || event.key !== '.') return
+      if (!(event instanceof KeyboardEvent) || !event.metaKey || event.key !== '.') return
       const pane = event.target instanceof Element ? event.target.closest('[data-glass-dialog]') : null
       if (!pane) return
       event.preventDefault()
@@ -63,12 +63,14 @@ function cancelOnCommandPeriod() {
   )
 }
 
+const KIT_CSS = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${ACCORDION_CSS}\n${SEARCH_CSS}\n${DATE_REEL_CSS}\n${CAROUSEL_CSS}\n${COUNTER_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
+
 /** Injects GLASS_CSS once, as `<GlassStyles />` did, with what this port adds to it. */
 export function injectGlassStyles() {
   if (typeof document === 'undefined' || document.querySelector('style[data-gleass]')) return
   const style = document.createElement('style')
   style.setAttribute('data-gleass', '')
-  style.textContent = `${GLASS_CSS}\n${LAYER_CSS}\n${VIEW_CSS}\n${CONTROL_CSS}\n${FIT_CSS}\n${INPUT_CSS}\n${SLIDE_CSS}\n${POPUP_CSS}\n${GROUP_CSS}\n${ACCORDION_CSS}\n${SEARCH_CSS}\n${DATE_REEL_CSS}\n${CAROUSEL_CSS}\n${COUNTER_CSS}\n${SWAP_CSS}\n${CARD_CSS}\n`
+  style.textContent = KIT_CSS
   document.head.prepend(style)
 }
 
@@ -80,57 +82,47 @@ export function startGlass() {
   if (started || typeof document === 'undefined') return
   started = true
   injectGlassStyles()
-  cancelOnCommandPeriod()
-  listenInputs()
-  listenDialogs()
-  listenFiles()
-  listenGroups()
-  listenAccordions()
-  const root = document.documentElement
-  scanSwaps(root)
-  for (const r of root.querySelectorAll<HTMLElement>(REVEAL)) syncReveal(r)
-  for (const f of root.querySelectorAll<HTMLElement>('[data-glass-fit]')) syncFit(f)
-  const hosts = new Set<HTMLElement>()
-  const errors = new Set<HTMLElement>()
-  inputsIn(root, hosts, errors)
-  for (const h of hosts) syncInput(h)
-  for (const e of errors) syncError(e)
-  const slides = new Set<HTMLElement>()
-  slidesIn(root, slides)
-  const canvases = new Set<HTMLCanvasElement>()
-  layersIn(root, canvases)
-  viewsIn(root, canvases)
-  controlsIn(root, canvases)
-  popupsIn(root, canvases)
-  for (const c of canvases) syncCanvas(c)
-  for (const s of slides) syncSlide(s)
-  const accordions = new Set<HTMLElement>()
-  accordionsIn(root, accordions)
-  for (const a of accordions) syncAccordion(a)
-  const searches = new Set<HTMLElement>()
-  searchesIn(root, searches)
-  for (const s of searches) syncSearch(s)
-  const toasters = new Set<HTMLElement>()
-  toastersIn(root, toasters)
-  for (const t of toasters) syncToaster(t)
-  const reels = new Set<HTMLElement>()
-  dateReelsIn(root, reels)
-  for (const d of reels) syncDateReel(d)
-  const carousels = new Set<HTMLElement>()
-  carouselsIn(root, carousels)
-  for (const c of carousels) syncCarousel(c)
-  const counters = new Set<HTMLElement>()
-  countersIn(root, counters)
-  for (const c of counters) syncCounter(c)
-  const pulls = new Set<HTMLElement>()
-  pullsIn(root, pulls)
-  for (const p of pulls) syncPull(p)
-  const pickers = new Set<HTMLElement>()
-  const previews = new Set<HTMLImageElement>()
-  filesIn(root, pickers, previews)
-  for (const p of pickers) syncFiles(p)
-  for (const i of previews) syncPreview(i)
-  new MutationObserver((records) => {
+  watch(document)
+}
+
+// The document observer only sees the host come and go. Remember a scan of each opted-in tree
+// under its host, so even closed roots release their views on removal and reconnect on insertion.
+const shadowScans = new WeakMap<Element, () => void>()
+let shadowStyles: CSSStyleSheet | undefined
+
+/** Observe a Lustre component's own root. Safe on the server and on repeated calls. */
+export function observe(root: ShadowRoot) {
+  if (typeof ShadowRoot === 'undefined' || !(root instanceof ShadowRoot) || shadowScans.has(root.host)) return
+  startGlass()
+  if (!shadowStyles) {
+    shadowStyles = new CSSStyleSheet()
+    shadowStyles.replaceSync(KIT_CSS)
+  }
+  // As in the document, keep the default host position below the app's utility layers.
+  if (!root.adoptedStyleSheets.includes(shadowStyles)) root.adoptedStyleSheets.unshift(shadowStyles)
+  watch(root)
+}
+
+// Initial scans and a host being (dis)connected follow the same path as child mutations.
+type Change = MutationRecord | { type: 'childList'; target: Document | ShadowRoot; addedNodes: Element[]; removedNodes: Element[] }
+
+function watch(tree: Document | ShadowRoot) {
+  cancelOnCommandPeriod(tree)
+  listenInputs(tree)
+  listenDialogs(tree)
+  listenFiles(tree)
+  listenGroups(tree)
+  listenAccordions(tree)
+  const scan = () => {
+    const children = [...tree.children]
+    sync([{ type: 'childList', target: tree, addedNodes: tree.isConnected ? children : [], removedNodes: tree.isConnected ? [] : children }])
+  }
+  if (tree instanceof ShadowRoot) {
+    shadowScans.set(tree.host, scan)
+    tree.host.setAttribute('data-gleass-root', '')
+  }
+  function sync(records: Change[]) {
+    const nested = new Set<() => void>()
     swapMutations(records)
     const reveals = new Set<HTMLElement>()
     const canvases = new Set<HTMLCanvasElement>()
@@ -168,6 +160,18 @@ export function startGlass() {
         continue
       }
       for (const n of [...r.addedNodes, ...r.removedNodes]) {
+        if (shadowStyles && n instanceof Element) {
+          const own = shadowScans.get(n)
+          if (own) nested.add(own)
+          for (const host of n.querySelectorAll('[data-gleass-root]')) {
+            const scanChild = shadowScans.get(host)
+            if (scanChild) nested.add(scanChild)
+          }
+        }
+        if (r.target === tree) {
+          slidesIn(n, slides)
+          fitsIn(n, fits)
+        }
         revealsIn(n, reveals)
         layersIn(n, canvases)
         viewsIn(n, canvases)
@@ -208,7 +212,10 @@ export function startGlass() {
     for (const p of pulls) syncPull(p)
     for (const p of pickers) syncFiles(p)
     for (const i of previews) syncPreview(i)
-  }).observe(root, {
+    for (const scanChild of nested) scanChild()
+  }
+  scan()
+  new MutationObserver(sync).observe(tree === document ? document.documentElement : tree, {
     childList: true,
     subtree: true,
     attributes: true,

@@ -79,6 +79,10 @@ Mount the app in `<div id="app"></div>` and load the component styles with one
 of the setups below. See the [Getting started guide](https://cleissonbarbosa.github.io/gleass/#/guides/getting-started)
 for a stateful switch example and a backdrop that shows the refraction.
 
+For `lustre.component`, also return `gleass.observe()` from each component’s
+`init` to watch its shadow root. Use `component.adopt_styles(True)` to
+bring the page’s Tailwind or prebuilt CSS into that root.
+
 ### Styling
 
 The components are styled with [Tailwind CSS](https://tailwindcss.com) v4

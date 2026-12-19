@@ -1539,7 +1539,7 @@ export function createMorph(matchWidth: boolean, opening: GlassPopupOpening, fro
     }
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== 'Enter' && ev.key !== ' ') return
-      const item = document.activeElement?.closest(PICKS) ?? el.querySelector(`${ITEMS}[data-highlighted]`)
+      const item = (el.getRootNode() as Document | ShadowRoot).activeElement?.closest(PICKS) ?? el.querySelector(`${ITEMS}[data-highlighted]`)
       if (!chosen(item) || !el.contains(item)) return
       const r = item.getBoundingClientRect()
       light(r.left + r.width / 2, r.top + r.height / 2, 1, true)

@@ -3,9 +3,10 @@
 `bindPills` and `bindTiles` already take a root element and return their cleanup: they are
 copied whole, with the timings and springs they read and the helpers they share. Left out are
 the classes (gleass/accordion writes the markup), the glass's values (passed as data
-attributes) and the React parts. Only the imports change, and the binders and the springs'
-numbers are exported, for js/accordion.ts. Every replacement must match the expected number of
-times, so an upstream change that moves things around fails here instead of porting wrong.
+attributes) and the React parts. The port reads focus in the accordion's tree and exports
+the binders and the springs' numbers for js/accordion.ts. Every replacement must match the
+expected number of times, so an upstream change that moves things around fails here instead
+of porting wrong.
 
 Run from the repository root:  python3 -I scripts/port-glass-accordion.py
 """
@@ -59,6 +60,8 @@ body = replace(body, "const TILES_QUICK = ", "export const TILES_QUICK = ", 1)
 body = replace(body, "type Entry = ", "export type Entry = ", 1)
 body = replace(body, "function bindPills(", "export function bindPills(", 1)
 body = replace(body, "function bindTiles(", "export function bindTiles(", 1)
+# In a Lustre component the document only sees the component's host as focused.
+body = replace(body, "document.activeElement", "(root.getRootNode() as Document | ShadowRoot).activeElement", 1)
 
 for leftover in ("React", "useRef", "useState", "useContext", "createContext", "className"):
     if leftover in body:

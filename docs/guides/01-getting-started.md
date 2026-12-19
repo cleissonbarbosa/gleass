@@ -84,6 +84,34 @@ fn view(model: Model) -> Element(Msg) {
 Each component's page here has live examples, the code that runs them, and its
 API. The same documentation is on [HexDocs](https://hexdocs.pm/gleass/).
 
+## Inside a Lustre component
+
+A `lustre.component` renders in its own shadow root. Neither the page
+observer nor page styles cross that boundary. Return `gleass.observe()`
+from each such component's `init` to attach its glass, including any added
+later. Keep the page's `gleass.register()` call.
+
+```gleam
+import lustre/component
+
+let widget = lustre.component(
+  init: fn(_) { #(initial_model, gleass.observe()) },
+  update: update,
+  view: view,
+  options: [component.adopt_styles(True)],
+)
+```
+
+The effect adopts the glass styles. Here `component.adopt_styles(True)`
+also brings the page's Tailwind or prebuilt CSS into the component.
+You can instead supply those styles in the component itself.
+
+The default picture behind clear glass is the document outside the shadow
+tree. To draw a backdrop from inside it, use `glass.backdrop` with an
+ancestor in the same tree. Effects that look up a selector in the document,
+including `glass.follow`, `glass.light` and `sweep.begin`, cannot select
+elements inside a shadow root.
+
 ## The examples' backdrop
 
 Glass needs something behind it to bend. The examples here stand on a fine

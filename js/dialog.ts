@@ -37,14 +37,10 @@ function workOf(part: Element): Promise<void> {
   })
 }
 
-let listening = false
-
 /** Listens once, on the whole page, for the presses of Close parts with work. */
-export function listenDialogs() {
-  if (listening || typeof document === 'undefined') return
-  listening = true
+export function listenDialogs(tree: Document | ShadowRoot) {
   // `action` does not bubble: it is caught on its way down.
-  document.addEventListener(
+  tree.addEventListener(
     'action',
     (event) => {
       const part = event.target instanceof Element ? event.target.closest(PART) : null

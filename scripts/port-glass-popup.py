@@ -48,6 +48,8 @@ body = "\n".join(lines[start:end]).rstrip() + "\n"
 
 body = replace(body, "from './dom-snapshot'", "from '../vendor/liquid-glass/dom-snapshot'", 1)
 body = replace(body, "from './engine'", "from '../vendor/liquid-glass/engine'", 1)
+# Read the keyboard choice in the popup's own tree, including closed shadow roots.
+body = replace(body, "document.activeElement", "(el.getRootNode() as Document | ShadowRoot).activeElement", 1)
 body = replace(
     body,
     "import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'",

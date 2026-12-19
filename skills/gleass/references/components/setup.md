@@ -36,3 +36,20 @@ Puts the kit's CSS on the page, starts watching it for glass (every
 `glass.view` canvas gets its glass when it appears and lets go of it when it
 leaves) and registers the UI SDK elements the kit is built on. Safe to call
 more than once, and on the server, where it does nothing.
+
+#### `observe`
+
+```gleam
+pub fn observe() -> Effect(msg)
+```
+
+Watch the shadow root of a `lustre.component`. Return this effect from
+the component's `init`, for example `#(model, gleass.observe())`. It runs
+after the first render and works with both open and closed shadow roots.
+Call `register()` once for the page as usual.
+
+This adds the glass styles to the root. Make your Tailwind utilities or
+the prebuilt stylesheet available there too, for example with Lustre's
+`component.adopt_styles(True)`. The default glass backdrop is the page
+outside the component. The browser keeps each shadow tree separate, so
+document selectors such as `glass.follow` don't reach inside.

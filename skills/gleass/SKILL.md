@@ -44,6 +44,8 @@ pub fn main() {
 }
 ```
 
+For `lustre.component`, return `gleass.observe()` from each component's `init`. Its shadow root needs its own styles too. Use `component.adopt_styles(True)` or supply the utilities in the root. See `references/guides/getting-started.md` for limitations.
+
 The components are styled with Tailwind CSS v4 classes. With Tailwind, point it at the package, relative to the CSS file:
 
 ```css

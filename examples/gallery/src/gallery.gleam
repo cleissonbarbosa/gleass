@@ -27,6 +27,7 @@
 // every kind on a stack that opens into a list under its header; DateReels
 // (date and time, the date alone, the time alone on a five-minute step).
 
+import gallery/shadow
 import gleam/float
 import gleam/int
 import gleam/json
@@ -73,6 +74,7 @@ import lustre/event
 
 pub fn main() -> Nil {
   gleass.register()
+  shadow.register()
   let app = lustre.application(init, update, view)
   let assert Ok(_) = lustre.start(app, "#app", Nil)
   Nil
@@ -517,6 +519,8 @@ fn view(model: Model) -> Element(Msg) {
         sweep_stage(model),
         heading("Fase 6 · Textarea, Tab panels e File picker"),
         forms_stage(model),
+        heading("Componente Lustre · Shadow DOM"),
+        element.element("gallery-shadow", [], []),
         heading("Fase 7 · Contador"),
         counter_stage(model),
         heading("Controles com alterações recusadas pelo modelo"),

@@ -258,7 +258,7 @@ export function bindPills(root: HTMLElement, report: (entries: Entry[]) => void,
     // Focus follows the card: into the one a pill has just opened, and back to the pill when
     // its card closes and no other opens (Escape, the close button). The up and down buttons
     // keep it, so pressing one again keeps stepping.
-    const active = document.activeElement
+    const active = (root.getRootNode() as Document | ShadowRoot).activeElement
     if (!(active instanceof HTMLElement) || !root.contains(active)) return
     const onLabel = !!active.closest('[data-glass-accordion-heading]')
     if (opened && onLabel) part(opened, 'panel')?.focus({ preventScroll: true })

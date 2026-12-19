@@ -121,8 +121,8 @@ export function wakeAccordion(el: HTMLElement) {
 }
 
 /** The steps' presses and Escape, for every accordion on the page. */
-export function listenAccordions() {
-  document.addEventListener('click', (event) => {
+export function listenAccordions(tree: Document | ShadowRoot) {
+  tree.addEventListener('click', (event) => {
     const step = event.target instanceof Element ? event.target.closest<HTMLElement>(STEP) : null
     const root = step?.closest<HTMLElement>(ROOT)
     const accordion = root && accordions.get(root)
@@ -139,9 +139,9 @@ export function listenAccordions() {
     const to = next(accordion.entries, api.getValue(), kind === '-1' ? -1 : 1)
     if (to) api.setValue([to.value])
   })
-  document.addEventListener('keydown', (event) => {
+  tree.addEventListener('keydown', (event) => {
     // Escape hands the open card back to its pill. (Focus follows: see `bindPills`.)
-    if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return
+    if (!(event instanceof KeyboardEvent) || event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return
     const root = event.target.closest<HTMLElement>(ROOT)
     const api = root && accordions.get(root)?.variant === 'pills' ? apiOf(root) : undefined
     if (!api?.getValue().length) return

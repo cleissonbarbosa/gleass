@@ -124,14 +124,10 @@ function removeButtons(picker: HTMLElement) {
   return [...picker.querySelectorAll<HTMLElement>(REMOVE)].filter((b) => b.closest(PICKER) === picker)
 }
 
-let listening = false
-
 /** The page's own listeners, once: every picker's changes, and its remove buttons. */
-export function listenFiles() {
-  if (listening || typeof document === 'undefined') return
-  listening = true
+export function listenFiles(tree: Document | ShadowRoot) {
   // (`valuechange` does not bubble; capturing, the document hears it first.)
-  document.addEventListener(
+  tree.addEventListener(
     'valuechange',
     (event) => {
       const picker = event.target instanceof HTMLElement && event.target.matches(PICKER) ? event.target : null
@@ -139,14 +135,14 @@ export function listenFiles() {
     },
     true,
   )
-  document.addEventListener('click', (event) => {
+  tree.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>(REMOVE) : null
     const picker = button?.closest<Picker>(PICKER)
     if (!button || !picker || button.matches(':disabled')) return
     const file = fileOf(button.getAttribute('data-glass-file-remove') ?? '')
     if (!file) return
     const index = removeButtons(picker).indexOf(button)
-    const focused = button.contains(document.activeElement)
+    const focused = button.contains(tree.activeElement)
     if (!picker.api?.removeFile(file, { reason: 'remove-press', event }) || !focused) return
     afterRender(() => {
       // The button is still there: the app kept the file.
