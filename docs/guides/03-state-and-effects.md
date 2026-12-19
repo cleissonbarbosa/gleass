@@ -14,6 +14,18 @@ Some components can also run on their own, from a `default_…` value, when your
 app doesn't need to know: a switch with `default_checked(True)`, an accordion
 with `default_value(["hours"])`.
 
+## Accepting or refusing an edit
+
+With a controlled checkbox, switch, segmented control or range slider, use
+`on_change` to receive the proposed value. Your update can keep the current
+value, accept the new one or clamp it. The control and its accessible state
+follow the next render.
+
+The handler cancels UI SDK's proposed change before it commits. This can also
+suppress the DOM `input` and `change` events that a surrounding form would
+otherwise receive, even when the model accepts the edit. Run any dependent
+work in your update. Form submission still uses the value the model accepted.
+
 ## Imperative calls are effects
 
 What the React kit did by calling a function, you do by returning an `Effect`
