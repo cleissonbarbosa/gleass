@@ -115,6 +115,7 @@ type Model {
     found: List(#(String, String)),
     looking: Bool,
     opened_result: String,
+    opening_music: Bool,
     toasted: String,
     toasts: Int,
     toasts_below: Bool,
@@ -172,6 +173,7 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       layer: None,
       found: [],
       looking: False,
+      opening_music: False,
       opened_result: "nada",
       toasted: "nada",
       toasts: 0,
@@ -235,6 +237,9 @@ type Msg {
   UserChoseLayer(Option(String))
   ServerFound(String, List(#(String, String)))
   UserOpenedResult(String, String)
+  MusicOpened
+  UserRetriedToast
+  RetryFinished
   UserToasted(toast.Kind)
   UserUndid
   UserDismissedToast
@@ -365,6 +370,24 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         True -> #(Model(..model, found:, looking: False), effect.none())
         False -> #(model, effect.none())
       }
+    UserOpenedResult("musica", "apps") -> #(
+      Model(..model, opening_music: True),
+      later(1800, MusicOpened),
+    )
+    MusicOpened -> #(
+      Model(..model, opening_music: False, opened_result: "apps:musica"),
+      effect.none(),
+    )
+    UserRetriedToast -> #(
+      Model(..model, toasted: "sincronizando"),
+      later(1800, RetryFinished),
+    )
+    RetryFinished -> #(
+      Model(..model, toasted: "sincronizado"),
+      toast.new("Sincronizado")
+        |> toast.kind(toast.Success)
+        |> toast.update("sync"),
+    )
     UserOpenedResult(item, layer) -> #(
       Model(..model, opened_result: layer <> ":" <> item, query: ""),
       effect.none(),
@@ -388,6 +411,17 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
           toast.new("Evento criado")
             |> toast.description("Sexta, 12 de junho, às 10:00")
             |> toast.action("Desfazer", UserUndid)
+            |> toast.show,
+        )
+        toast.Warning -> #(
+          model,
+          toast.new("Sincronização pausada")
+            |> toast.kind(toast.Warning)
+            |> toast.action_until_update(
+              "Tentar novamente",
+              UserRetriedToast,
+              id: "sync",
+            )
             |> toast.show,
         )
         toast.Error -> #(
@@ -1271,7 +1305,9 @@ fn heavy_stage(model: Model) -> Element(Msg) {
             search.layer("apps", "Apps", grid_icon(), [
               search.item("notas", "Notas"),
               search.item("calendario", "Calendário"),
-              search.item("musica", "Música") |> search.keywords(["som"]),
+              search.item("musica", "Música")
+                |> search.keywords(["som"])
+                |> search.item_pending(model.opening_music),
               search.item("fotos", "Fotos"),
             ]),
             search.layer("arquivos", "Arquivos", folder_icon(), [
@@ -1367,6 +1403,7 @@ fn toast_stage(model: Model) -> Element(Msg) {
         False -> toast.Top
       })
       |> toast.title("Notificações")
+      |> toast.pending_announcement("Aguarde")
       |> toast.labels(less: "Mostrar menos", clear: "Limpar", close: "Fechar")
       |> toast.label("Notificações")
       |> toast.view,

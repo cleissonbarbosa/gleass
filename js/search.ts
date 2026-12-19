@@ -19,6 +19,7 @@
 // `data-glass-apart`, `data-glass-melting`, `data-glass-leaving` or `data-glass-flow`.
 
 import { getGlassEngine, glassTempo, stepSpring, type Spring } from '../vendor/liquid-glass/engine'
+import { workOf } from './work'
 import { ARRIVE_CSS, DROPLETS, FLOW_FADE, HEIGHT, SEARCH, SEARCH_QUICK } from './search-values'
 
 const ROOT = '[data-glass-search]'
@@ -158,6 +159,21 @@ function bind(root: HTMLElement) {
   const pick = (event: MouseEvent) => {
     if (event.target instanceof Element && event.target.closest('button')) root.querySelector('input')?.focus()
   }
+  // Only items with a model-driven pending flag opt into UI SDK's wait.
+  // The SDK owns data-pending and aria-busy, just as it does for dialog actions.
+  const action = (event: Event) => {
+    if (event.target !== root) return
+    const detail = (event as CustomEvent<{ value: string; waitUntil?: (work: Promise<void>) => void }>).detail
+    if (typeof detail?.waitUntil !== 'function') return
+    const items = root.querySelectorAll('ui-command-item[data-glass-work]')
+    for (const item of items) {
+      if (item.closest('ui-command') === root && item.getAttribute('value') === detail.value) {
+        detail.waitUntil(workOf(item))
+        break
+      }
+    }
+  }
+  root.addEventListener('action', action)
   root.addEventListener('focusin', focusin)
   root.addEventListener('focusout', focusout)
   root.addEventListener('pointerenter', enter)
@@ -166,6 +182,7 @@ function bind(root: HTMLElement) {
   host.addEventListener('click', pick)
   search.undo = () => {
     ro.disconnect()
+    root.removeEventListener('action', action)
     root.removeEventListener('focusin', focusin)
     root.removeEventListener('focusout', focusout)
     root.removeEventListener('pointerenter', enter)

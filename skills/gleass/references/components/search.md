@@ -54,7 +54,8 @@ round buttons at its end.
 
 The field looks in three layers at once. Apps and files are matched as you
 type; people come from a server that answers late, so that layer waits
-with `pending` until `update` has its answer.
+with `pending` until `update` has its answer. Choose Music to see one
+row wait for its own work with `item_pending`.
 
 ```gleam
 fn everything(model: Model) -> Element(Msg) {
@@ -67,7 +68,9 @@ fn everything(model: Model) -> Element(Msg) {
           search.layer("apps", "Apps", ui.grid_icon(), [
             search.item("notes", "Notes"),
             search.item("calendar", "Calendar"),
-            search.item("music", "Music") |> search.keywords(["sound"]),
+            search.item("music", "Music")
+              |> search.keywords(["sound"])
+              |> search.item_pending(model.opening_music),
             search.item("photos", "Photos"),
           ]),
           search.layer("files", "Files", ui.folder_icon(), [
@@ -158,6 +161,18 @@ More words typing matches.
 ```gleam
 pub fn item_disabled(item: Item(msg), disabled: Bool) -> Item(msg)
 ```
+
+#### `item_pending`
+
+```gleam
+pub fn item_pending(item: Item(msg), pending: Bool) -> Item(msg)
+```
+
+Whether the action for this result is running. Pass the flag from your
+model on every render, starting with `False`. Set it to `True` in
+response to `on_action` and back to `False` when the work ends. While
+pending the result stays visible and ignores further presses. Use
+`pending` on a layer while fetching its results.
 
 #### `layer`
 

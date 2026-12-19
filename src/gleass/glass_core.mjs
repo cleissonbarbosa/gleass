@@ -7916,8 +7916,7 @@ function controlsIn(node, into) {
   for (const c of node.querySelectorAll(ALL)) into.add(c);
 }
 
-// js/dialog.ts
-var PART = ":is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]";
+// js/work.ts
 function workOf(part2) {
   return new Promise((resolve, reject) => {
     let started2 = false;
@@ -7927,7 +7926,7 @@ function workOf(part2) {
       const work = part2.getAttribute("data-glass-work");
       if (work === "running") started2 = true;
       else if (started2 || ++frames > 2) {
-        if (work === "failed") reject(new Error("The work of this Close part failed."));
+        if (work === "failed") reject(new Error("The work of this action failed."));
         else resolve();
         return;
       }
@@ -7936,6 +7935,9 @@ function workOf(part2) {
     requestAnimationFrame(look2);
   });
 }
+
+// js/dialog.ts
+var PART = ":is(ui-dialog-close, ui-alert-dialog-close)[data-glass-work]";
 var listening = false;
 function listenDialogs() {
   if (listening || typeof document === "undefined") return;
@@ -9984,6 +9986,19 @@ function bind3(root) {
   const pick = (event) => {
     if (event.target instanceof Element && event.target.closest("button")) root.querySelector("input")?.focus();
   };
+  const action = (event) => {
+    if (event.target !== root) return;
+    const detail = event.detail;
+    if (typeof detail?.waitUntil !== "function") return;
+    const items = root.querySelectorAll("ui-command-item[data-glass-work]");
+    for (const item of items) {
+      if (item.closest("ui-command") === root && item.getAttribute("value") === detail.value) {
+        detail.waitUntil(workOf(item));
+        break;
+      }
+    }
+  };
+  root.addEventListener("action", action);
   root.addEventListener("focusin", focusin);
   root.addEventListener("focusout", focusout);
   root.addEventListener("pointerenter", enter);
@@ -9992,6 +10007,7 @@ function bind3(root) {
   host.addEventListener("click", pick);
   search.undo = () => {
     ro2.disconnect();
+    root.removeEventListener("action", action);
     root.removeEventListener("focusin", focusin);
     root.removeEventListener("focusout", focusout);
     root.removeEventListener("pointerenter", enter);

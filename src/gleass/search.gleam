@@ -69,6 +69,7 @@ pub opaque type Item(msg) {
     icon: Option(Element(msg)),
     keywords: List(String),
     disabled: Bool,
+    pending: Option(Bool),
   )
 }
 
@@ -82,6 +83,7 @@ pub fn item(value: String, label: String) -> Item(msg) {
     icon: None,
     keywords: [],
     disabled: False,
+    pending: None,
   )
 }
 
@@ -102,6 +104,15 @@ pub fn keywords(item: Item(msg), keywords: List(String)) -> Item(msg) {
 
 pub fn item_disabled(item: Item(msg), disabled: Bool) -> Item(msg) {
   Item(..item, disabled:)
+}
+
+/// Whether the action for this result is running. Pass the flag from your
+/// model on every render, starting with `False`. Set it to `True` in
+/// response to `on_action` and back to `False` when the work ends. While
+/// pending the result stays visible and ignores further presses. Use
+/// `pending` on a layer while fetching its results.
+pub fn item_pending(item: Item(msg), pending: Bool) -> Item(msg) {
+  Item(..item, pending: Some(pending))
 }
 
 pub opaque type Layer(msg) {
@@ -480,7 +491,13 @@ pub fn view(search: Search(msg)) -> Element(msg) {
         Some(on_action) -> [
           event.on("action", {
             use key <- decode.subfield(["detail", "value"], decode.string)
-            case list.find(rows, fn(row) { row.key == key }) {
+            case
+              list.find(rows, fn(row) {
+                row.key == key
+                && !row.item.disabled
+                && row.item.pending != Some(True)
+              })
+            {
               Ok(row) ->
                 decode.success(on_action(row.item.value, row.layer.value))
               Error(_) -> decode.failure(on_action("", ""), "a result")
@@ -809,7 +826,18 @@ fn body(
                       attribute("label", row.item.label),
                       attribute("data-glass-item", ""),
                       attribute.class(row_class),
-                      ..when(row.item.disabled, attribute("disabled", ""))
+                      ..case row.item.pending {
+                        Some(True) -> [
+                          attribute("data-glass-work", "running"),
+                          attribute("disabled", ""),
+                        ]
+                        Some(False) -> [
+                          attribute("data-glass-work", "idle"),
+                          ..when(row.item.disabled, attribute("disabled", ""))
+                        ]
+                        None ->
+                          when(row.item.disabled, attribute("disabled", ""))
+                      }
                     ],
                     line(row, root),
                   ),

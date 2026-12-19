@@ -15,7 +15,9 @@ import lustre/element/html
 /// `toast.show` is an effect: `update` returns it, with an action or a cancel
 /// button whose message comes back to `update`. A loading toast is replaced
 /// by the next toast of the same `id`. The toaster renders the stack; hover
-/// or focus it (F6 jumps there) to open it into a list.
+/// or focus it (F6 jumps there) to open it into a list. Choose Warning and
+/// press Retry. The button stays pending until `toast.update` replaces the
+/// notification, unless you have already dismissed it.
 ///
 /// stage: plain
 pub fn kinds(model: Model) -> Element(Msg) {
@@ -56,6 +58,7 @@ pub fn kinds(model: Model) -> Element(Msg) {
         False -> toast.Top
       })
       |> toast.title("Notifications")
+      |> toast.pending_announcement("Syncing")
       |> toast.label("Notifications")
       |> toast.view,
   ])
