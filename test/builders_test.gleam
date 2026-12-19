@@ -155,6 +155,32 @@ pub fn none_does_not_select_the_empty_string_tab_test() {
   assert query.has(tabs |> tabs.value(Some("")) |> tabs.view, highlight)
 }
 
+pub fn tab_panels_fall_back_to_an_enabled_tab_test() {
+  let locked = tab_panels.tab("", "Locked", []) |> tab_panels.disabled
+  let panels =
+    tab_panels.new("Pages", [
+      locked,
+      tab_panels.tab("a", "First", []),
+      tab_panels.tab("b", "Second", []),
+    ])
+  let highlight = query.attribute("data-glass-highlight", "")
+  list.each(["", "missing"], fn(value) {
+    let view = panels |> tab_panels.value(value) |> tab_panels.view
+    assert query.has(
+      view,
+      query.and(query.tag("ui-tabs"), query.attribute("value", "a")),
+    )
+    assert query.has(view, query.attribute("data-lens-value", "a"))
+    assert query.has(view, highlight)
+  })
+  let none = tab_panels.new("Pages", [locked]) |> tab_panels.view
+  assert !query.has(none, highlight)
+  assert !query.has(
+    none,
+    query.and(query.tag("ui-tabs"), query.attribute("value", "")),
+  )
+}
+
 pub fn duplicate_values_keep_the_first_tab_and_panel_test() {
   let strip =
     tabs.new("Period", [tabs.tab("a", "First"), tabs.tab("a", "Duplicate")])

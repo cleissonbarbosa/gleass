@@ -11,5 +11,6 @@
 - For `select`, `tabs` and `date_reel`, `value(None)` means no value. To
   start a date reel at the current time or at `default_value`, omit the
   `value` call. A tab list with panels still takes a string and defaults to
-  the first enabled tab.
+  the first enabled tab, including when the given value is missing or
+  disabled. When all tabs are disabled, none is selected.
 - `tabs` and `tab_panels` keep only the first tab for each distinct value.

@@ -175,9 +175,9 @@ pub fn new(aria_label: String, tabs: List(Tab(msg))) -> TabPanels(msg) {
   )
 }
 
-/// A tab list with panels needs a selection. Omit this setter to select
-/// the first enabled tab, or give it the model's value and keep it in step with
-/// `on_change` (any change slides the lens and shows its panel).
+/// The selected tab's value, kept in step with `on_change`. When the value
+/// is missing, disabled or omitted, the first enabled tab shows its panel.
+/// If all tabs are disabled, none is selected.
 pub fn value(panels: TabPanels(msg), value: String) -> TabPanels(msg) {
   TabPanels(..panels, value: Some(value))
 }
@@ -259,13 +259,16 @@ pub fn view(panels: TabPanels(msg)) -> Element(msg) {
     True -> "vertical"
     False -> "horizontal"
   }
-  let selected = case panels.value {
-    Some(value) -> value
-    None ->
-      case list.find(panels.tabs, fn(tab) { !tab.disabled }) {
-        Ok(tab) -> tab.value
-        Error(_) -> ""
-      }
+  // UI SDK rejects a change to a disabled tab. Give it and the lens the
+  // same enabled fallback when the model still names an unavailable tab.
+  let enabled = list.filter(panels.tabs, fn(tab) { !tab.disabled })
+  let selected = case
+    list.find(enabled, fn(tab) { Some(tab.value) == panels.value }),
+    enabled
+  {
+    Ok(tab), _ -> tab.value
+    Error(_), [first, ..] -> first.value
+    Error(_), [] -> ""
   }
   let change = case panels.on_change {
     Some(on_change) -> [
@@ -284,7 +287,10 @@ pub fn view(panels: TabPanels(msg)) -> Element(msg) {
     "ui-tabs",
     list.flatten([
       [
-        attribute("value", selected),
+        case enabled {
+          [] -> attribute.none()
+          _ -> attribute("value", selected)
+        },
         attribute("orientation", orientation),
         attribute.class(string.trim(layout <> " " <> panels.class)),
       ],

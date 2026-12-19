@@ -322,6 +322,9 @@ function turnToValue(picker: Picker) {
       // Clearing a picker also cancels a turn that has yet to commit.
       reel.value = null
       reel.commit = false
+      // The model may clear the picker without moving focus off a pressed
+      // segment. Let its empty placeholder replace the drum in that case too.
+      reel.el?.querySelector('input')?.removeAttribute('data-pressed')
       continue
     }
     // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.

@@ -6765,6 +6765,7 @@ function turnToValue(picker) {
     if (s.value === null) {
       reel.value = null;
       reel.commit = false;
+      reel.el?.querySelector("input")?.removeAttribute("data-pressed");
       continue;
     }
     const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)));
