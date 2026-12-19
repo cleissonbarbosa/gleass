@@ -31,12 +31,12 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/glass
+import gleass/internal/control
 import gleass/lens
 import lustre/attribute.{attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
-import lustre/event
 
 pub type Orientation {
   /// Tabs side by side, over their panels (default).
@@ -256,9 +256,10 @@ pub fn view(panels: TabPanels(msg)) -> Element(msg) {
   }
   let change = case panels.on_change {
     Some(on_change) -> [
-      event.on(
+      control.change(
         "valuechange",
         decode.at(["detail", "value"], decode.string) |> decode.map(on_change),
+        controlled: option.is_some(panels.value),
       ),
     ]
     None -> []

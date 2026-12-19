@@ -40,12 +40,12 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/button
 import gleass/glass.{type Tempo}
+import gleass/internal/control
 import gleass/optics.{type Optic}
 import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/svg
-import lustre/event
 
 pub type Variant {
   Pills
@@ -307,10 +307,11 @@ fn root_state(accordion: Accordion(msg)) -> List(Attribute(msg)) {
     },
     case accordion.on_change {
       Some(on_change) ->
-        Some(event.on(
+        Some(control.change(
           "valuechange",
           decode.at(["detail", "value"], decode.list(decode.string))
             |> decode.map(on_change),
+          controlled: option.is_some(accordion.value),
         ))
       None -> None
     },

@@ -1571,14 +1571,20 @@ fn blocks_stage(model: Model) -> Element(Msg) {
               ),
             button.new()
               |> button.size(button.Lg)
-              |> button.view([attribute.id("glass-less")], [
-                glass.reveal(
-                  word: html.text("Mostrar menos"),
-                  shown: model.words,
-                  keep: False,
-                  icon: [minus_icon()],
-                ),
-              ]),
+              |> button.view(
+                [
+                  attribute.id("glass-less"),
+                  attribute.aria_label("Mostrar menos"),
+                ],
+                [
+                  glass.reveal(
+                    word: html.text("Mostrar menos"),
+                    shown: model.words,
+                    keep: False,
+                    icon: [minus_icon()],
+                  ),
+                ],
+              ),
           ],
         ),
       ],

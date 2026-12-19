@@ -311,6 +311,11 @@ pub fn view(dialog: Dialog(msg), children: List(Element(msg))) -> Element(msg) {
     ]
     None, None -> []
   }
+  // Neither decoder should let the SDK commit before the model accepts.
+  let change = case dialog.open {
+    Some(_) -> list.map(change, event.prevent_default)
+    None -> change
+  }
   let refused = case dialog.on_dismiss_attempt {
     Some(on_dismiss_attempt) -> [
       event.on(

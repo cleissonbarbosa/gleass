@@ -318,12 +318,16 @@ fn input_attributes(reel: DateReel(msg)) -> List(Attribute(msg)) {
     text("aria-labelledby", reel.labelled_by),
     case reel.on_change {
       Some(handler) -> [
-        event.on("valuechange", {
+        event.advanced("valuechange", {
           use value <- decode.subfield(
             ["detail", "value"],
             decode.optional(decode.string),
           )
-          decode.success(handler(value))
+          decode.success(event.handler(
+            handler(value),
+            prevent_default: option.is_some(reel.value),
+            stop_propagation: False,
+          ))
         }),
       ]
       None -> []

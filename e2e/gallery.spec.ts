@@ -171,6 +171,16 @@ test('a signed page turns behind the sweep', async ({ page }) => {
   await expect(page.locator('html')).not.toHaveAttribute('data-sweep', /./, { timeout: 15_000 })
 })
 
+test('the clear button empties the input and notifies the model', async ({ page }) => {
+  await open(page)
+  const email = page.locator('#glass-input')
+  await email.fill('name@example.com')
+  await expect(page.locator('#email-status')).toContainText('email: name@example.com')
+  await page.getByRole('button', { name: 'Limpar email' }).click()
+  await expect(email).toHaveValue('')
+  await expect(page.locator('#email-status')).toContainText('email: · enviado:')
+})
+
 test('a text area keeps its lines, and what was typed when a check fails', async ({ page }) => {
   await open(page)
   const area = page.locator('#glass-textarea')
