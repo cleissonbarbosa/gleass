@@ -178,6 +178,7 @@ pub fn new(aria_label: String, tabs: List(Tab(msg))) -> TabPanels(msg)
 
 Tabs named by `aria_label`, the first one that can be chosen selected
 until you say otherwise.
+When tab values repeat, only the first tab for each value is shown.
 
 #### `value`
 
@@ -185,7 +186,8 @@ until you say otherwise.
 pub fn value(panels: TabPanels(msg), value: String) -> TabPanels(msg)
 ```
 
-The selected tab's value, from your model: keep it in step with
+A tab list with panels needs a selection. Omit this setter to select
+the first enabled tab, or give it the model's value and keep it in step with
 `on_change` (any change slides the lens and shows its panel).
 
 #### `on_change`
@@ -248,6 +250,18 @@ pub fn class(panels: TabPanels(msg), class: String) -> TabPanels(msg)
 
 Classes of your own on the whole: its width, the gap between the strip and
 the panels (`gap-4` by default).
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  panels: TabPanels(msg),
+  attributes: List(Attribute(msg)),
+) -> TabPanels(msg)
+```
+
+Adds attributes to the `ui-tabs-list` (the tab list).
 
 #### `list_class`
 

@@ -373,6 +373,19 @@ pub fn class(menu: Menu(msg), class: String) -> Menu(msg)
 ```
 
 Classes for the menu's surface.
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  menu: Menu(msg),
+  attributes: List(Attribute(msg)),
+) -> Menu(msg)
+```
+
+Adds attributes to the trigger button in `view`. In `view_on`, put them on
+your own control.
 
 #### `on_action`
 

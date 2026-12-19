@@ -160,6 +160,7 @@ pub opaque type Search(msg) {
     blur: Float,
     optics: List(Optic),
     tempo: Option(Tempo),
+    attributes: List(Attribute(msg)),
     class: String,
   )
 }
@@ -189,6 +190,7 @@ pub fn new(
     blur: 3.5,
     optics: [],
     tempo: None,
+    attributes: [],
     class: "",
   )
 }
@@ -270,8 +272,17 @@ pub fn tempo(search: Search(msg), tempo: Tempo) -> Search(msg) {
 }
 
 /// Sizes the field: its width is yours (`w-96`, `w-full max-w-xl`).
+/// Each call adds to the classes already given.
 pub fn class(search: Search(msg), class: String) -> Search(msg) {
-  Search(..search, class:)
+  Search(..search, class: glass.add_class(search.class, class))
+}
+
+/// Adds attributes to the native search input.
+pub fn attributes(
+  search: Search(msg),
+  attributes: List(Attribute(msg)),
+) -> Search(msg) {
+  Search(..search, attributes: list.append(search.attributes, attributes))
 }
 
 // ── Ranking ───────────────────────────────────────────────────────────────
@@ -584,6 +595,7 @@ fn field(
                     "relative h-full w-full bg-transparent font-medium outline-none placeholder:text-transparent",
                   ),
                   keys(search, chosen, top, completion),
+                  ..search.attributes
                 ]),
               ]),
             ],

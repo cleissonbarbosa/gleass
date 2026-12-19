@@ -325,6 +325,18 @@ pub fn class(search: Search(msg), class: String) -> Search(msg)
 ```
 
 Sizes the field: its width is yours (`w-96`, `w-full max-w-xl`).
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  search: Search(msg),
+  attributes: List(Attribute(msg)),
+) -> Search(msg)
+```
+
+Adds attributes to the native search input.
 
 #### `view`
 

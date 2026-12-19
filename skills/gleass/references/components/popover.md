@@ -201,6 +201,18 @@ pub fn class(popover: Popover(msg), class: String) -> Popover(msg)
 ```
 
 Classes for the popover (`w-72` and `p-4` unless you say otherwise).
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  popover: Popover(msg),
+  attributes: List(Attribute(msg)),
+) -> Popover(msg)
+```
+
+Adds attributes to the button that opens the popover.
 
 #### `open`
 

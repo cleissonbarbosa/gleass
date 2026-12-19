@@ -164,6 +164,7 @@ pub fn optics(input: Input(msg), optics: List(Optic)) -> Input(msg) {
 
 /// Classes on the glass: its width (`w-80`, `w-full`; 18rem by default) and,
 /// for tinted glass, its `bg-*`.
+/// Each call adds to the classes already given.
 pub fn class(input: Input(msg), class: String) -> Input(msg) {
   Input(..input, class: string.trim(input.class <> " " <> class))
 }
@@ -207,7 +208,7 @@ pub fn view(
     |> glass.swell(False)
     |> glass.optics(list.append(field_optics, input.optics))
   // Your width, or 18rem.
-  let width = case has_width(input.class) {
+  let width = case glass.has_width(input.class) {
     True -> ""
     False -> "w-72 max-w-full"
   }
@@ -412,20 +413,6 @@ pub fn fallback(material: glass.Material) -> String {
       "border border-black/10 bg-white/70 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
     glass.Tinted -> ""
   }
-}
-
-/// A width of yours: a class that starts with `w-` or `max-w-full` (`!` first
-/// counts too).
-@internal
-pub fn has_width(class: String) -> Bool {
-  string.split(class, " ")
-  |> list.any(fn(word) {
-    let word = case word {
-      "!" <> rest -> rest
-      word -> word
-    }
-    string.starts_with(word, "w-") || string.starts_with(word, "max-w-full")
-  })
 }
 
 // ── errors ───────────────────────────────────────────────────────────────────

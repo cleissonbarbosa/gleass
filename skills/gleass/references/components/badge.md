@@ -110,6 +110,7 @@ pub fn class(badge: Badge, class: String) -> Badge
 
 Classes of your own: where it sits, its background and text colour, its
 size.
+Each call adds to the classes already given.
 
 #### `view`
 

@@ -32,7 +32,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleass/glass
 import gleass/lens
-import lustre/attribute.{attribute}
+import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 import lustre/element/keyed
@@ -148,6 +148,7 @@ pub opaque type TabPanels(msg) {
     activation: Activation,
     size: Size,
     highlight: String,
+    attributes: List(Attribute(msg)),
     class: String,
     list_class: String,
     panel_class: String,
@@ -156,23 +157,26 @@ pub opaque type TabPanels(msg) {
 
 /// Tabs named by `aria_label`, the first one that can be chosen selected
 /// until you say otherwise.
+/// When tab values repeat, only the first tab for each value is shown.
 pub fn new(aria_label: String, tabs: List(Tab(msg))) -> TabPanels(msg) {
   TabPanels(
     aria_label:,
-    tabs:,
+    tabs: lens.unique(tabs, by: fn(tab) { tab.value }),
     value: None,
     on_change: None,
     orientation: Horizontal,
     activation: Automatic,
     size: Md,
     highlight: "bg-white dark:bg-neutral-700",
+    attributes: [],
     class: "",
     list_class: "",
     panel_class: "",
   )
 }
 
-/// The selected tab's value, from your model: keep it in step with
+/// A tab list with panels needs a selection. Omit this setter to select
+/// the first enabled tab, or give it the model's value and keep it in step with
 /// `on_change` (any change slides the lens and shows its panel).
 pub fn value(panels: TabPanels(msg), value: String) -> TabPanels(msg) {
   TabPanels(..panels, value: Some(value))
@@ -218,8 +222,17 @@ pub fn highlight(panels: TabPanels(msg), class: String) -> TabPanels(msg) {
 
 /// Classes of your own on the whole: its width, the gap between the strip and
 /// the panels (`gap-4` by default).
+/// Each call adds to the classes already given.
 pub fn class(panels: TabPanels(msg), class: String) -> TabPanels(msg) {
   TabPanels(..panels, class: string.trim(panels.class <> " " <> class))
+}
+
+/// Adds attributes to the `ui-tabs-list` (the tab list).
+pub fn attributes(
+  panels: TabPanels(msg),
+  attributes: List(Attribute(msg)),
+) -> TabPanels(msg) {
+  TabPanels(..panels, attributes: list.append(panels.attributes, attributes))
 }
 
 /// Classes of your own on the strip of tabs. Only these are read for its
@@ -323,6 +336,7 @@ fn strip(panels: TabPanels(msg), selected: String) -> Element(msg) {
         |> list.filter(fn(part) { part != "" })
         |> string.join(" "),
       ),
+      ..panels.attributes
     ],
     [
       // The lens: the strip's first child, as GlassLens is the control's.
@@ -337,7 +351,10 @@ fn strip(panels: TabPanels(msg), selected: String) -> Element(msg) {
           |> lens.view,
       ),
       ..list.map(panels.tabs, fn(tab) {
-        #("tab:" <> tab.value, item(panels, tab, tab.value == selected))
+        #(
+          "tab:" <> tab.value,
+          item(panels, tab, tab.value == selected && !tab.disabled),
+        )
       })
     ],
   )

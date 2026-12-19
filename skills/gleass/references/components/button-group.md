@@ -235,6 +235,7 @@ pub fn class(group: ButtonGroup, class: String) -> ButtonGroup
 
 Classes for the group's body: a `bg-*` class colours its glass, a
 `rounded-*` class replaces its corners.
+Each call adds to the classes already given.
 
 #### `popup_anchor`
 

@@ -235,6 +235,7 @@ pub fn class(button: ActionButton(msg), class: String) -> ActionButton(msg)
 ```
 
 Classes of your own: a `bg-*` and `text-*` for tinted glass.
+Each call adds to the classes already given.
 
 #### `view`
 

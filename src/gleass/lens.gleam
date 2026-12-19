@@ -49,6 +49,8 @@
 //// selected label as an unselected one, so it reads under clear glass).
 //// Without WebGL2, with reduced motion or `disabled`, the highlight jumps.
 
+import gleam/dict
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import lustre/attribute.{attribute}
 import lustre/element.{type Element}
@@ -123,4 +125,20 @@ pub fn highlight(class: String) -> Element(msg) {
     ],
     [],
   )
+}
+
+// Each value names one option in UI SDK and one keyed child in Lustre.
+// Keep the first occurrence, in the caller's order.
+@internal
+pub fn unique(tabs: List(a), by value: fn(a) -> String) -> List(a) {
+  let #(items, _) =
+    list.fold(tabs, #([], dict.new()), fn(acc, tab) {
+      let #(items, seen) = acc
+      let key = value(tab)
+      case dict.has_key(seen, key) {
+        True -> acc
+        False -> #([tab, ..items], dict.insert(seen, key, Nil))
+      }
+    })
+  list.reverse(items)
 }

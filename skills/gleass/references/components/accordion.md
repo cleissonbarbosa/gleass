@@ -280,6 +280,19 @@ Fine-tuning of the glass, added over the accordion's own.
 pub fn class(accordion: Accordion(msg), class: String) -> Accordion(msg)
 ```
 
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  accordion: Accordion(msg),
+  attributes: List(Attribute(msg)),
+) -> Accordion(msg)
+```
+
+Adds attributes to the `ui-accordion` around the items.
+
 #### `view`
 
 ```gleam

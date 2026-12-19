@@ -150,7 +150,8 @@ pub fn value(reel: DateReel(msg), value: Option(String)) -> DateReel(msg)
 ```
 
 The value, set from outside: the reels turn to it whenever it changes.
-`None` leaves the picker where it is.
+`None` clears the value. Omit this setter to let the picker start at
+`default_value` or the current date and time.
 
 #### `default_value`
 
@@ -311,6 +312,19 @@ pub fn class(reel: DateReel(msg), class: String) -> DateReel(msg)
 ```
 
 Classes for the picker (it is as wide as its reels by default).
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  reel: DateReel(msg),
+  attributes: List(Attribute(msg)),
+) -> DateReel(msg)
+```
+
+Adds attributes to the `ui-date-input` or `ui-time-input` that groups the
+segments.
 
 #### `view`
 

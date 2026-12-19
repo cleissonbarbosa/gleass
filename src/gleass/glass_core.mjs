@@ -6761,7 +6761,12 @@ function turnToValue(picker) {
   for (const s of picker.segments) {
     if (!s.editable) continue;
     const reel = reels.reels.get(s.type);
-    if (!reel || s.value === null) continue;
+    if (!reel) continue;
+    if (s.value === null) {
+      reel.value = null;
+      reel.commit = false;
+      continue;
+    }
     const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)));
     const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target;
     reel.value = s.value;
@@ -6976,7 +6981,12 @@ function syncDateReel(root) {
   bind2(root);
 }
 var DATE_REEL_ATTRIBUTES = ["data-mode", "data-minute-step", "data-locale"];
-var DATE_REEL_CSS = `${ROOT3} [data-reel-column][data-type=literal]{display:none!important}`;
+var DATE_REEL_CSS = `
+${ROOT3} [data-reel-column][data-type=literal]{display:none!important}
+${ROOT3} [data-reel-column]:has(>input[data-empty]:not([data-pressed]))>[data-reel-drum]{visibility:hidden}
+${ROOT3} [data-reel-column]>input[data-empty]{text-align:center}
+${ROOT3} [data-reel-column]>input[data-empty]::placeholder{color:var(--color-neutral-500,#737373)}
+`;
 
 // js/counter-effect.ts
 var REEL = {

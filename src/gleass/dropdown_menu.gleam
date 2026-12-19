@@ -28,7 +28,7 @@ import gleam/option.{type Option, None, Some}
 import gleass/glass
 import gleass/menu.{type Item}
 import gleass/popup
-import lustre/attribute.{attribute}
+import lustre/attribute.{type Attribute, attribute}
 import lustre/element.{type Element}
 import lustre/element/html
 
@@ -44,6 +44,7 @@ pub opaque type DropdownMenu(msg) {
     side_offset: Option(Int),
     aria_label: Option(String),
     trigger_class: String,
+    attributes: List(Attribute(msg)),
     class: String,
     on_action: Option(fn(String) -> msg),
     open: Option(Bool),
@@ -66,6 +67,7 @@ pub fn new(label: String) -> DropdownMenu(msg) {
     side_offset: None,
     aria_label: None,
     trigger_class: "",
+    attributes: [],
     class: "",
     on_action: None,
     open: None,
@@ -127,12 +129,25 @@ pub fn trigger_class(
   menu: DropdownMenu(msg),
   class: String,
 ) -> DropdownMenu(msg) {
-  DropdownMenu(..menu, trigger_class: class)
+  DropdownMenu(
+    ..menu,
+    trigger_class: glass.add_class(menu.trigger_class, class),
+  )
 }
 
 /// Classes for the list's surface.
+/// Each call adds to the classes already given.
 pub fn class(menu: DropdownMenu(msg), class: String) -> DropdownMenu(msg) {
-  DropdownMenu(..menu, class:)
+  DropdownMenu(..menu, class: glass.add_class(menu.class, class))
+}
+
+/// Adds attributes to the trigger button in `view`. In `view_on`, put them on
+/// your own control.
+pub fn attributes(
+  menu: DropdownMenu(msg),
+  attributes: List(Attribute(msg)),
+) -> DropdownMenu(msg) {
+  DropdownMenu(..menu, attributes: list.append(menu.attributes, attributes))
 }
 
 /// The message sent with an action's `value` when it is chosen.
@@ -187,9 +202,12 @@ pub fn view(
           attribute.type_("button"),
           glass.host(),
           attribute.class(trigger <> " " <> dropdown.trigger_class),
-          ..option.values([
-            option.map(dropdown.aria_label, attribute.aria_label),
-          ])
+          ..list.append(
+            option.values([
+              option.map(dropdown.aria_label, attribute.aria_label),
+            ]),
+            dropdown.attributes,
+          )
         ],
         [
           popup.anchor(),

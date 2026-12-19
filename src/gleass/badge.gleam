@@ -56,6 +56,7 @@ pub fn tint(badge: Badge, tint: Float) -> Badge {
 
 /// Classes of your own: where it sits, its background and text colour, its
 /// size.
+/// Each call adds to the classes already given.
 pub fn class(badge: Badge, class: String) -> Badge {
   Badge(..badge, class: string.trim(badge.class <> " " <> class))
 }

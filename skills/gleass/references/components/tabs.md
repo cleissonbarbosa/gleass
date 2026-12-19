@@ -181,6 +181,7 @@ pub fn new(aria_label: String, tabs: List(Tab(msg))) -> Tabs(msg)
 ```
 
 Options named by `aria_label`, nothing selected yet.
+When tab values repeat, only the first tab for each value is shown.
 
 #### `value`
 
@@ -238,6 +239,18 @@ pub fn class(tabs: Tabs(msg), class: String) -> Tabs(msg)
 ```
 
 Classes of your own on the control. Only these are read for corners.
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  tabs: Tabs(msg),
+  attributes: List(Attribute(msg)),
+) -> Tabs(msg)
+```
+
+Adds attributes to the `ui-segmented-control` (the radio group).
 
 #### `view`
 

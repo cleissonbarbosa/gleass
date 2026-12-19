@@ -278,6 +278,7 @@ pub fn class(slide: SlideToConfirm(msg), class: String) -> SlideToConfirm(msg)
 ```
 
 Classes of your own on the track (its width: the whole line by default).
+Each call adds to the classes already given.
 
 #### `view`
 

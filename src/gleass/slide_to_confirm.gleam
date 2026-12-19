@@ -215,6 +215,7 @@ pub fn disabled(
 }
 
 /// Classes of your own on the track (its width: the whole line by default).
+/// Each call adds to the classes already given.
 pub fn class(slide: SlideToConfirm(msg), class: String) -> SlideToConfirm(msg) {
   SlideToConfirm(..slide, class: string.trim(slide.class <> " " <> class))
 }

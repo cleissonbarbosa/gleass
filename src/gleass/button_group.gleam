@@ -123,6 +123,7 @@ pub fn tempo(group: ButtonGroup, tempo: glass.Tempo) -> ButtonGroup {
 
 /// Classes for the group's body: a `bg-*` class colours its glass, a
 /// `rounded-*` class replaces its corners.
+/// Each call adds to the classes already given.
 pub fn class(group: ButtonGroup, class: String) -> ButtonGroup {
   ButtonGroup(..group, class: string.trim(group.class <> " " <> class))
 }

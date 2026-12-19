@@ -238,6 +238,7 @@ pub fn press_bounce(
 
 /// Classes of your own on the field around it (its width: `max-w-md` by
 /// default).
+/// Each call adds to the classes already given.
 pub fn class(slider: RangeSlider(msg), class: String) -> RangeSlider(msg) {
   RangeSlider(..slider, class: string.trim(slider.class <> " " <> class))
 }

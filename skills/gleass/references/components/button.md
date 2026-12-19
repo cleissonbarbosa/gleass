@@ -231,6 +231,7 @@ Classes of your own: a background for tinted glass, text colour, corners. A
 pill unless you bring your own corners: any `rounded-*` class given here
 replaces `rounded-full`. (Classes passed as attributes are merged too, but
 only these are read for corners.)
+Each call adds to the classes already given.
 
 #### `on_press`
 

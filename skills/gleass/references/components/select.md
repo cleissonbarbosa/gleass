@@ -116,8 +116,8 @@ A select named `label`, choosing among `options`.
 pub fn value(select: Select(msg), value: Option(String)) -> Select(msg)
 ```
 
-The chosen value, from your model (`None`: nothing yet): keep it in step
-with `on_change`.
+The chosen value from your model. `None` clears the selection. Keep it
+in step with `on_change`.
 
 #### `default_value`
 
@@ -154,6 +154,14 @@ pub fn disabled(select: Select(msg), disabled: Bool) -> Select(msg)
 
 Disables it like a native select: it can't be focused or changed, and
 its value isn't submitted.
+
+#### `required`
+
+```gleam
+pub fn required(select: Select(msg), required: Bool) -> Select(msg)
+```
+
+Whether the form requires a choice before it can be submitted.
 
 #### `name`
 
@@ -193,6 +201,19 @@ pub fn class(select: Select(msg), class: String) -> Select(msg)
 
 Classes for the select's column (its label and its button: `w-64` unless
 you say otherwise).
+Each call adds to the classes already given.
+
+#### `attributes`
+
+```gleam
+pub fn attributes(
+  select: Select(msg),
+  attributes: List(Attribute(msg)),
+) -> Select(msg)
+```
+
+Adds attributes to the button that takes focus (the combobox). Use
+`required` and `name` for form options.
 
 #### `view`
 

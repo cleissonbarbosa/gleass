@@ -177,13 +177,14 @@ pub fn label(toaster: Toaster, label: String) -> Toaster {
 }
 
 /// Classes for the stack (`w-[min(22.5rem,calc(100vw-2rem))]` by default).
+/// Each call adds to the classes already given.
 pub fn class(toaster: Toaster, class: String) -> Toaster {
-  Toaster(..toaster, class:)
+  Toaster(..toaster, class: glass.add_class(toaster.class, class))
 }
 
 /// Classes for each toast (`rounded-[22px]` unless they round it).
 pub fn toast_class(toaster: Toaster, class: String) -> Toaster {
-  Toaster(..toaster, toast_class: class)
+  Toaster(..toaster, toast_class: glass.add_class(toaster.toast_class, class))
 }
 
 /// The stack. Place it once, near the root of the page.

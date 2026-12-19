@@ -119,6 +119,7 @@ type Model {
     toasts: Int,
     toasts_below: Bool,
     picked: String,
+    day: Option(String),
     slide: Int,
     settled: Int,
     sign: action_button.State,
@@ -177,6 +178,7 @@ fn init(_: Nil) -> #(Model, Effect(Msg)) {
       toasts: 0,
       toasts_below: False,
       picked: "2026-12-10T09:00",
+      day: None,
       slide: 1,
       settled: 1,
       sign: action_button.Idle,
@@ -242,6 +244,7 @@ type Msg {
   UserClearedToasts
   UserFlippedToasts
   UserPickedDate(Option(String))
+  UserPickedDay(Option(String))
   UserTurnedSlide(Int)
   UserPressedSign
   SignFinished
@@ -421,6 +424,7 @@ fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
         |> toast.show,
     )
     UserClearedToasts -> #(model, toast.dismiss_all())
+    UserPickedDay(day) -> #(Model(..model, day:), effect.none())
     UserPickedDate(value) -> #(
       Model(..model, picked: option.unwrap(value, "vazio")),
       effect.none(),
@@ -983,10 +987,18 @@ fn popups_stage(model: Model) -> Element(Msg) {
             select.option("viewer", "Leitor"),
             select.disabled_option("owner", "Dono"),
           ])
-          |> select.placeholder("Escolha uma função")
-          |> select.value(model.role)
-          |> select.on_change(UserPickedRole)
-          |> select.view,
+            |> select.placeholder("Escolha uma função")
+            |> select.class("w-48")
+            |> select.class("max-w-full")
+            |> select.attributes([attribute.id("role-picker")])
+            |> select.attributes([attribute.aria_describedby("role-help")])
+            |> select.required(True)
+            |> select.value(model.role)
+            |> select.on_change(UserPickedRole)
+            |> select.view,
+          html.span([attribute.id("role-help"), attribute.class("sr-only")], [
+            html.text("Escolha a permissão de acesso."),
+          ]),
         ]),
         html.div([attribute.id("demo-dropdown")], [
           dropdown_menu.new("Opções")
@@ -1393,7 +1405,9 @@ fn reel_stage(model: Model) -> Element(Msg) {
         date_reel.new()
           |> date_reel.mode(date_reel.Date)
           |> date_reel.label("Data")
-          |> date_reel.default_value("2026-06-12")
+          |> date_reel.attributes([attribute.id("optional-date")])
+          |> date_reel.value(model.day)
+          |> date_reel.on_change(UserPickedDay)
           |> date_reel.min("2026-01-01")
           |> date_reel.max("2027-12-31")
           |> date_reel.locale("en-US")
@@ -1410,6 +1424,10 @@ fn reel_stage(model: Model) -> Element(Msg) {
           |> date_reel.view,
       ],
     ),
+    html.div([attribute.class("flex gap-4")], [
+      control("set-date", UserPickedDay(Some("2026-06-12")), "Definir data"),
+      control("clear-date", UserPickedDay(None), "Limpar data"),
+    ]),
     html.p([attribute.id("reel-status"), attribute.class("font-mono text-sm")], [
       html.text("data: " <> model.picked),
     ]),
