@@ -693,7 +693,6 @@ fn keys(
   top: Option(Row(msg)),
   completion: String,
 ) -> Attribute(msg) {
-  let length = string.length(search.query)
   event.advanced("keydown", {
     use key <- decode.field("key", decode.string)
     use shift <- decode.field("shiftKey", decode.bool)
@@ -705,6 +704,9 @@ fn keys(
       ["target", "selectionEnd"],
       decode.optional(decode.int),
     )
+    // DOM caret offsets count UTF-16 units in the current field value.
+    use value <- decode.subfield(["target", "value"], decode.string)
+    let length = string.code_unit_size(value)
     let at_end = start == Some(length) && end == Some(length)
     let complete = completion != "" && option.is_some(top)
     let take = fn(msg) {
