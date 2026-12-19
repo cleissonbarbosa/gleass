@@ -496,7 +496,7 @@ pub fn error_element(
     list.flatten([
       [
         attribute.class("relative h-0"),
-        attribute("data-glass-error", ""),
+        glass.marker("data-glass-error"),
         attribute("data-hide-after", int.to_string(hide_after)),
       ],
       option.values([
